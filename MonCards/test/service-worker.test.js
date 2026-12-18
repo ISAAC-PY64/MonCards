@@ -10,8 +10,11 @@ function loadServiceWorker() {
   const handlers = new Map();
   const deletedCaches = [];
   const calls = [];
+  const precachedRequests = [];
+  const fetchedRequests = [];
   const self = {
     addEventListener: (type, handler) => handlers.set(type, handler),
+    registration: { scope: 'https://example.test/MonCards/' },
     skipWaiting: () => {
       calls.push('skipWaiting');
       return Promise.resolve();
@@ -23,31 +26,52 @@ function loadServiceWorker() {
       }
     }
   };
+  const cache = {
+    put: (request, response) => {
+      precachedRequests.push(request);
+      return Promise.resolve();
+    }
+  };
   const caches = {
-    open: () => Promise.resolve({ addAll: () => Promise.resolve() }),
+    open: () => Promise.resolve(cache),
     keys: () => Promise.resolve([
       'moncards-suite-v1.1.9',
       'moncards-battle-v6.0.2',
-      'moncards-suite-v1.2.2'
+      'moncards-suite-v1.2.2',
+      'moncards-suite-v1.2.3'
     ]),
     delete: key => {
       deletedCaches.push(key);
       return Promise.resolve(true);
     }
   };
+  class Request {
+    constructor(url, options) {
+      this.url = String(url);
+      this.cache = options.cache;
+    }
+  }
+  const fetch = request => {
+    fetchedRequests.push(request);
+    return Promise.resolve({ ok: true, status: 200 });
+  };
   const source = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 
-  vm.runInNewContext(source, { self, caches, Promise, URL });
-  return { handlers, deletedCaches, calls };
+  vm.runInNewContext(source, { self, caches, Promise, URL, Request, fetch });
+  return { handlers, deletedCaches, calls, precachedRequests, fetchedRequests };
 }
 
 test('ativa imediatamente o service worker novo após pré-carregar os arquivos', async () => {
-  const { handlers, calls } = loadServiceWorker();
+  const { handlers, calls, precachedRequests, fetchedRequests } = loadServiceWorker();
   let installTask;
 
   handlers.get('install')({ waitUntil: task => { installTask = task; } });
   await installTask;
 
+  assert.ok(fetchedRequests.length > 0);
+  assert.equal(precachedRequests.length, fetchedRequests.length);
+  assert.ok(fetchedRequests.every(request => request.cache === 'reload'));
+  assert.ok(fetchedRequests.some(request => request.url.endsWith('/style.css')));
   assert.ok(calls.includes('skipWaiting'));
 });
 
@@ -58,6 +82,6 @@ test('reivindica os clientes e remove apenas caches antigos do MonCards', async 
   handlers.get('activate')({ waitUntil: task => { activationTask = task; } });
   await activationTask;
 
-  assert.deepEqual(deletedCaches, ['moncards-suite-v1.1.9']);
+  assert.deepEqual(deletedCaches, ['moncards-suite-v1.1.9', 'moncards-suite-v1.2.2']);
   assert.ok(calls.includes('claim'));
 });

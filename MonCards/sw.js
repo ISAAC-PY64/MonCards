@@ -1,4 +1,4 @@
-const CACHE = 'moncards-suite-v1.2.2';
+const CACHE = 'moncards-suite-v1.2.3';
 const FILES = [
   './',
   './index.html',
@@ -62,7 +62,12 @@ const FILES = [
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(FILES))
+    .then(cache => Promise.all(FILES.map(async file => {
+      const request = new Request(new URL(file, self.registration.scope), { cache: 'reload' });
+      const response = await fetch(request);
+      if (!response.ok) throw new Error(`Failed to precache ${file}: ${response.status}`);
+      await cache.put(request, response);
+    })))
     .then(() => self.skipWaiting()));
 });
 
