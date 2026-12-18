@@ -64,11 +64,7 @@
     }
   }
 
-  function render(model, size = 'medium', {
-    selectionId = null,
-    expanded = false,
-    selectionScope = 'collection'
-  } = {}) {
+  function render(model, size = 'medium', { selectionId = null } = {}) {
     if (!cardSizes.includes(size)) throw new Error(`Tamanho de carta inválido: ${size}`);
     const { monster, definition, ability, stats } = model;
     if (!monster || !definition || !ability || !stats) {
@@ -89,7 +85,7 @@
     const effect = escapeHtml(abilityDescription(ability, level));
     const selectionAttributes = selectionId === null
       ? ''
-      : `role="button" tabindex="0" aria-label="${expanded ? 'Recolher' : 'Ver'} carta de ${name}" aria-expanded="${expanded}" data-monster-select="${escapeHtml(selectionId)}" data-monster-select-scope="${escapeHtml(selectionScope)}"`;
+      : `role="button" tabindex="0" aria-label="Ampliar carta de ${name}" aria-haspopup="dialog" data-monster-select="${escapeHtml(selectionId)}"`;
     const detailSections = size === 'small' || size === 'mini'
       ? ''
       : `<section class="monster-card-ability" data-card-section="ability">

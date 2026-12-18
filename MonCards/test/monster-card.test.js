@@ -49,7 +49,7 @@ test('cartas compactas mostram imagem, nome e atributos; detalhes aparecem no ta
   assert.throws(() => renderFor(definition, 'extra-large'), /Tamanho de carta inválido/);
 });
 
-test('cartas selecionáveis expõem estado e identificador acessíveis', () => {
+test('cartas selecionáveis anunciam a ampliação em diálogo e identificam o exemplar', () => {
   const html = MonsterCard.render({
     monster: { id: monsters[0].id, level: 1 },
     definition: monsters[0],
@@ -57,16 +57,13 @@ test('cartas selecionáveis expõem estado e identificador acessíveis', () => {
     stats: { hp: 100, attack: 20, defense: 15, speed: 10 },
     description: 'Descrição de teste.'
   }, 'large', {
-    selectionId: 'instance-1',
-    expanded: true,
-    selectionScope: 'active-team'
+    selectionId: 'instance-1'
   });
 
   assert.match(html, /role="button"/);
-  assert.match(html, /aria-label="Recolher carta de Ignis"/);
-  assert.match(html, /aria-expanded="true"/);
+  assert.match(html, /aria-label="Ampliar carta de Ignis"/);
+  assert.match(html, /aria-haspopup="dialog"/);
   assert.match(html, /data-monster-select="instance-1"/);
-  assert.match(html, /data-monster-select-scope="active-team"/);
 });
 
 test('a descrição da habilidade usa os valores reais do nível e inclui os efeitos compostos', () => {

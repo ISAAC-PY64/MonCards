@@ -2,7 +2,6 @@
 
 let generatedTeamCode = '';
 let selectedMonsterInstanceId = null;
-let selectedActiveTeamMonsterInstanceId = null;
 
 function specimenById(id) {
   return S.monsters.find(monster => monster.instanceId === id) ||
@@ -23,7 +22,6 @@ function monsterCardByInstance(monster, size = 'medium', options = {}) {
 }
 
 function monsterCollectionEntry(monster) {
-  const expanded = selectedMonsterInstanceId === monster.instanceId;
   const slots = monster.level >= 30 ? 3 : monster.level >= 15 ? 2 : monster.level >= 5 ? 1 : 0;
   const requiredXp = xpNeed(monster.level);
   const progress = monster.level >= 50
@@ -31,11 +29,8 @@ function monsterCollectionEntry(monster) {
     : Math.max(0, Math.min(100, monster.xp / requiredXp * 100));
   const progressLabel = monster.level >= 50 ? 'Nível máximo' : `${monster.xp}/${requiredXp} XP`;
   const equipped = (monster.equipment || []).map(id => cardDef(id)?.name || id).join(', ') || 'nenhuma';
-  return `<div class="monster-collection-entry ${expanded ? 'monster-collection-entry--expanded' : ''} ${cosmeticClass()}">
-    ${monsterCardByInstance(monster, expanded ? 'large' : 'small', {
-      selectionId: monster.instanceId,
-      expanded
-    })}
+  return `<div class="monster-collection-entry ${cosmeticClass()}">
+    ${monsterCardByInstance(monster, 'small', { selectionId: monster.instanceId })}
     <div class="panel monster-entry-actions">
       <label><input style="width:auto" type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
       <div class="monster-progression">
@@ -51,14 +46,11 @@ function monsterCollectionEntry(monster) {
 function renderMonstersAndEggs() {
   const egg = C.discovery.eggs.basic;
   const active = S.monsters.filter(monster => monster.active);
-  const activeTeamCards = active.map(monster => {
-    const expanded = selectedActiveTeamMonsterInstanceId === monster.instanceId;
-    return `<div class="monster-active-team-entry ${expanded ? 'monster-active-team-entry--expanded' : ''}">${monsterCardByInstance(monster, expanded ? 'large' : 'small', {
-      selectionId: monster.instanceId,
-      expanded,
-      selectionScope: 'active-team'
-    })}</div>`;
-  }).join('');
+  const activeTeamCards = active.map(monster => monsterCardByInstance(
+    monster,
+    'small',
+    { selectionId: monster.instanceId }
+  )).join('');
   return `<h1>Monstros e descobertas</h1>
     <p class="muted">A coleção mostra somente espécies que você possui ou já descobriu. Cada exemplar tem um identificador próprio.</p>
     <div class="panel"><h2>Equipe ativa (${active.length}/3)</h2><p>Ative até três exemplares distintos para exportar uma equipe ao MonCards Battle.</p>
@@ -246,14 +238,50 @@ window.unequip = removeEquipment;
 let renderedDiscoveryKey = null;
 
 function toggleMonsterSelection(card) {
-  const activeTeam = card.dataset.monsterSelectScope === 'active-team';
-  const selectedId = activeTeam
-    ? selectedActiveTeamMonsterInstanceId
-    : selectedMonsterInstanceId;
-  const nextId = selectedId === card.dataset.monsterSelect ? null : card.dataset.monsterSelect;
-  if (activeTeam) selectedActiveTeamMonsterInstanceId = nextId;
-  else selectedMonsterInstanceId = nextId;
+  selectedMonsterInstanceId = card.dataset.monsterSelect;
   render();
+}
+
+function initializeServiceWorkerUpdates() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+
+  let lastUpdateCheck = 0;
+  let reloadPending = false;
+  let reloading = false;
+
+  const reloadWhenSafe = () => {
+    if (!reloadPending || reloading) return;
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement &&
+      activeElement.matches('input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), select:not([disabled])')) {
+      return;
+    }
+    reloading = true;
+    window.location.reload();
+  };
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    reloadPending = true;
+    reloadWhenSafe();
+  });
+  document.addEventListener('focusout', () => requestAnimationFrame(reloadWhenSafe));
+
+  navigator.serviceWorker.ready.then(registration => {
+    const checkForUpdates = () => {
+      reloadWhenSafe();
+      if (document.visibilityState !== 'visible' || Date.now() - lastUpdateCheck < 60000) return;
+      lastUpdateCheck = Date.now();
+      registration.update().catch(error => {
+        console.warn('MonCards: não foi possível verificar atualizações.', error);
+      });
+    };
+
+    checkForUpdates();
+    document.addEventListener('visibilitychange', checkForUpdates);
+    window.addEventListener('focus', checkForUpdates);
+  }).catch(error => {
+    console.warn('MonCards: não foi possível inicializar as atualizações automáticas.', error);
+  });
 }
 
 function renderDiscoveryOverlay() {
@@ -261,6 +289,25 @@ function renderDiscoveryOverlay() {
   if (!root) throw new Error('Contêiner da revelação de monstros ausente.');
   const discovery = S?.pendingDiscovery;
   if (!discovery) {
+    const monster = selectedMonsterInstanceId
+      ? specimenById(selectedMonsterInstanceId)
+      : null;
+    if (monster) {
+      document.body.classList.add('monster-reveal-open');
+      const key = `card:${monster.instanceId}`;
+      if (renderedDiscoveryKey === key) return;
+      const name = definitionName(monster.monsterId || monster.id);
+      root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-monster-card-backdrop>
+        <section class="monster-card-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta ampliada de ${esc(name)}">
+          <div class="monster-reveal-card">${monsterCardByInstance(monster, 'large')}</div>
+        </section>
+      </div>`;
+      renderedDiscoveryKey = key;
+      requestAnimationFrame(() => root.querySelector('.monster-card-modal-dialog')?.focus());
+      return;
+    }
+
+    selectedMonsterInstanceId = null;
     root.innerHTML = '';
     document.body.classList.remove('monster-reveal-open');
     renderedDiscoveryKey = null;
@@ -371,12 +418,28 @@ document.querySelector('#app').addEventListener('keydown', event => {
 
 document.querySelector('#monster-reveal-root').addEventListener('click', event => {
   const button = event.target.closest('[data-dismiss-discovery]');
-  if (!button || !S.pendingDiscovery) return;
-  view = validDiscoveryViews.includes(S.pendingDiscovery.returnView)
-    ? S.pendingDiscovery.returnView
-    : 'monstros';
-  S.pendingDiscovery = null;
-  save();
+  if (button && S.pendingDiscovery) {
+    view = validDiscoveryViews.includes(S.pendingDiscovery.returnView)
+      ? S.pendingDiscovery.returnView
+      : 'monstros';
+    S.pendingDiscovery = null;
+    selectedMonsterInstanceId = null;
+    save();
+    render();
+    return;
+  }
+
+  const backdrop = event.target.closest('[data-monster-card-backdrop]');
+  if (!S.pendingDiscovery && backdrop && event.target === backdrop) {
+    selectedMonsterInstanceId = null;
+    render();
+    return;
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !selectedMonsterInstanceId || S?.pendingDiscovery) return;
+  selectedMonsterInstanceId = null;
   render();
 });
 
@@ -387,3 +450,5 @@ document.querySelector('#app').addEventListener('change', event => {
     toast('Preferência de duplicatas salva.');
   }
 });
+
+initializeServiceWorkerUpdates();
