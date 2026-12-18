@@ -1,5 +1,11 @@
 'use strict';
 
+function battleStats(entries) {
+  return `<div class="battle-stats">${entries.map(([label, value]) =>
+    `<span><small>${label}</small><b>${esc(value)}</b></span>`
+  ).join('')}</div>`;
+}
+
 function teamCodeEntry(player) {
   const member = B.players[player];
   return `<h1>${esc(member.name)}: cole o código da equipe</h1>
@@ -115,9 +121,7 @@ function battleResultPage() {
             <div class="battle-monster-info">
               <b>${esc(monster.name)}</b>
               <span class="tag">${esc(monster.element)} · Nível ${monster.level}</span>
-              <div class="battle-stats">
-                <span>ATQ ${stats.attack}</span><span>DEF ${stats.defense}</span><span>VEL ${stats.speed}</span>
-              </div>
+              ${battleStats([['ATQ', stats.attack], ['DEF', stats.defense], ['VEL', stats.speed]])}
               <div class="hp"><i data-max="${monster.maxHp}" style="width:100%"></i></div>
               <small class="hp-label">HP ${currentHp}/${monster.maxHp}</small>
               <small class="shield-label"></small>
@@ -167,7 +171,7 @@ function confrontationPage() {
             <div class="battle-monster-info">
               <b>${esc(definition.name)}</b>
               <span class="tag">${esc(definition.element)} · Nível ${level}</span>
-              <div class="battle-stats"><span>HP ${stats.hp}</span><span>ATQ ${stats.attack}</span><span>DEF ${stats.defense}</span><span>VEL ${stats.speed}</span></div>
+              ${battleStats([['HP', stats.hp], ['ATQ', stats.attack], ['DEF', stats.defense], ['VEL', stats.speed]])}
               <div class="card-tags">${member.cardIds.map(cardBadge).join('') || '<span>Sem cartas</span>'}</div>
             </div>
           </article>`;
@@ -177,7 +181,7 @@ function confrontationPage() {
     </section>`).join('');
   return `<h1>Confronto</h1>
     <p class="muted">Equipes validadas. Os atributos individuais e bônus das cartas foram recalculados a partir dos catálogos.</p>
-    <div class="two">${teams}</div>
+    <div class="two confrontation-teams">${teams}</div>
     <div class="panel battle-launch">
       <p><b>Modo:</b> ${B.mode === 'normal' ? 'Arena normal — atributos reais' : 'Arena equilibrada — nível efetivo 25'}</p>
       <button class="btn gold" id="startBattle">Iniciar batalha</button>

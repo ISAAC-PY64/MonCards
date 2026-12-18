@@ -44,6 +44,12 @@
   animation: creature-idle 2.6s ease-in-out infinite;
 }
 
+.battle-monster .avatar img,
+.battle-arena .fighter .avatar img {
+  padding: 2px;
+  object-fit: contain;
+}
+
 .battle-monster:nth-child(2) .avatar {
   animation-delay: .25s;
 }
@@ -71,13 +77,40 @@
 }
 
 .battle-stats {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 6px;
   color: #d7d9e8;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
+}
+
+.battle-stats span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 5px;
+  border: 1px solid #ffffff1c;
+  border-radius: 6px;
+  background: #0c1222c9;
+  white-space: nowrap;
+}
+
+.battle-stats span small {
+  color: #e2c879;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.battle-stats span b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
 }
 
 .battle-monster .hp {
@@ -171,14 +204,28 @@
 @media (max-width: 700px) {
   .battle-arena .fighter { padding: 10px; }
   .battle-monster { padding: 8px 4px; }
-  .battle-stats { gap: 3px; font-size: 10px; }
+  .battle-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .battle-stats { gap: 3px; }
 }
 
 @media (max-width: 440px) {
   .battle-roster { grid-template-columns: 1fr; }
   .battle-monster { flex-direction: row; text-align: left; }
+  .battle-arena .battle-monster { flex-direction: column; text-align: center; }
   .battle-monster .avatar { flex: 0 0 82px; width: 82px; height: 82px; }
   .battle-monster .card-tags { justify-content: flex-start; }
+  .battle-arena .battle-monster .card-tags { justify-content: center; }
+}
+
+@media (max-width: 1000px) {
+  .confrontation-teams,
+  .battle-arena .fighters {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1100px) {
+  .battle-stats span { gap: 2px; padding-right: 3px; padding-left: 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
