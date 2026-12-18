@@ -28,7 +28,7 @@ function loadServiceWorker() {
     keys: () => Promise.resolve([
       'moncards-suite-v1.1.9',
       'moncards-battle-v6.0.2',
-      'moncards-suite-v1.2.0'
+      'moncards-suite-v1.2.2'
     ]),
     delete: key => {
       deletedCaches.push(key);

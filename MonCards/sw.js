@@ -1,4 +1,4 @@
-const CACHE = 'moncards-suite-v1.2.0';
+const CACHE = 'moncards-suite-v1.2.2';
 const FILES = [
   './',
   './index.html',
