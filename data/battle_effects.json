@@ -1,0 +1,87 @@
+{
+  "effectsVersion": "1.0.0",
+  "critical": {
+    "chance": 0.08,
+    "multiplier": 1.5
+  },
+  "damageVariance": {
+    "minimum": 0.95,
+    "maximum": 1.05
+  },
+  "elementMultipliers": {
+    "advantage": 1.25,
+    "disadvantage": 0.8,
+    "neutral": 1.0
+  },
+  "maxStatReduction": 0.5,
+  "stun": {
+    "preventsAction": true,
+    "consecutiveTurnsBlocked": true
+  },
+  "shields": {
+    "absorbBeforeHp": true,
+    "stacking": "largest-only"
+  },
+  "abilityTriggers": {
+    "Magmor": "reduces the first incoming hit",
+    "Nébulo": "first incoming hit arms a reduction for the next incoming hit",
+    "Bronti": {
+      "thresholdHp": 0.3,
+      "effect": "one shield"
+    },
+    "Granito": {
+      "thresholdHp": 0.4,
+      "effect": "damage reduction",
+      "durationTurns": 2
+    },
+    "Terrak": {
+      "effect": "defense reduction",
+      "durationTurns": 2
+    },
+    "Glacius": {
+      "effect": "speed reduction",
+      "durationTurns": 2
+    },
+    "Cryon": "shield is active at the start of each individual duel",
+    "Sylvi": {
+      "effect": "healing at end of own turns",
+      "durationByLevel": {
+        "base": 3,
+        "level35": 4,
+        "level50": 5
+      }
+    }
+  },
+  "randomEvents": {
+    "chancePerAction": 0.025,
+    "surgeDamageMultiplier": 1.1
+  },
+  "abilities": {
+    "Sylvi": {
+      "durationByLevel": {
+        "default": 3,
+        "level35": 4,
+        "level50": 5
+      },
+      "healAtEndOfOwnTurn": true
+    },
+    "Bronti": {
+      "thresholdHp": 0.3
+    },
+    "Terrak": {
+      "defenseReductionDuration": 2,
+      "minimumStatRatio": 0.5
+    },
+    "Granito": {
+      "thresholdHp": 0.4,
+      "damageReductionDuration": 2
+    },
+    "Glacius": {
+      "speedReductionDuration": 2,
+      "minimumStatRatio": 0.5
+    },
+    "Cryon": {
+      "trigger": "start-of-individual-duel"
+    }
+  }
+}

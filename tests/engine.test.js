@@ -1,0 +1,47 @@
+const assert=require('node:assert/strict');
+const E=require('../shared/engine.js');
+const monsters=require('../data/monsters.json').monsters;
+const cards=require('../data/cards.json').cards;
+const elements=require('../data/elements.json');
+const rules=require('../data/combat_rules.json');
+const abilities=require('../data/abilities.json').abilities;
+const battleEffects=require('../data/battle_effects.json');
+assert.equal(monsters.length,12);
+assert.equal(new Set(monsters.map(m=>m.id)).size,12);
+assert.equal(cards.filter(c=>c.rarity==='Bronze').length,12);
+assert.equal(cards.filter(c=>c.rarity==='Prata').length,12);
+assert.equal(cards.filter(c=>c.rarity==='Ouro').length,12);
+assert.equal(E.xpForNext(1),36);
+assert.equal(E.elementMultiplier('Fogo','Natureza',elements),1.25);
+assert.equal(E.elementMultiplier('Natureza','Fogo',elements),0.8);
+assert.equal(E.elementMultiplier('Gelo','Água',elements),1);
+const teamA=[{monsterId:'Ignis',level:10,cardIds:[]},{monsterId:'Magmor',level:10,cardIds:[]},{monsterId:'Aquilo',level:10,cardIds:[]}];
+const teamB=[{monsterId:'Nébulo',level:10,cardIds:[]},{monsterId:'Sylvi',level:10,cardIds:[]},{monsterId:'Bronti',level:10,cardIds:[]}];
+const input={mode:'normal',teams:[teamA,teamB]};
+const catalogs={monsters,cards,elements,rules,abilities,battleEffects};
+const one=E.simulateBattle(input,catalogs,123456),two=E.simulateBattle(input,catalogs,123456);
+assert.equal(one.winner,two.winner);
+assert.deepEqual(one.log,two.log);
+assert.deepEqual(one.randomDraws,two.randomDraws);
+assert.ok(one.turns>0&&one.log.length>0);
+for(let seed=1;seed<=1000;seed++){
+ const result=E.simulateBattle(input,catalogs,seed);
+ assert.ok(result.winner===0||result.winner===1||result.winner===null);
+ assert.ok(result.turns<=rules.turnLimit);
+ assert.equal(result.teams[0].length,3);
+}
+const mirror=[0,0];for(let seed=1;seed<=1000;seed++){const x=E.simulateBattle({mode:'normal',teams:[teamA,teamA]},catalogs,seed);if(x.winner!==null)mirror[x.winner]++;}assert.ok(mirror[0]>430&&mirror[0]<570,`Desempate espelhado enviesado: ${mirror}`);
+const oneLevelHigher=teamA.map(x=>({...x,level:11}));const strength=[0,0];for(let seed=1;seed<=1000;seed++){const x=E.simulateBattle({mode:'normal',teams:[oneLevelHigher,teamA]},catalogs,seed);if(x.winner!==null)strength[x.winner]++;}assert.ok(strength[0]>strength[1]&&strength[1]>0,`Diferença de força sem vantagem/surpresa: ${strength}`);
+assert.throws(()=>E.simulateBattle({mode:'normal',teams:[[teamA[0]],[teamB[0]]]},catalogs,1));
+assert.throws(()=>E.simulateBattle({mode:'normal',teams:[[{monsterId:'BAD',level:1,cardIds:[]},...teamA.slice(1)],teamB]},catalogs,1));
+const attackCard=cards.find(c=>c.id==='CARD-ATTACK-BRONZE');const elementalCard=cards.find(c=>c.id==='CARD-FIRE-BRONZE')||cards.find(c=>c.compatibility==='Fogo'&&c.rarity==='Bronze');const boosted=E.statsWithCards(monsters[0],10,[attackCard]);assert.ok(boosted.attack>E.levelStats(monsters[0],10).attack);
+const variedA=E.levelStats({...monsters[0],individualModifiers:{hp:.05,attack:.05,defense:.05,speed:.05}},10);
+const variedB=E.levelStats({...monsters[0],individualModifiers:{hp:-.05,attack:-.05,defense:-.05,speed:-.05}},10);
+assert.notDeepEqual(variedA,variedB);
+assert.ok(variedA.hp>variedB.hp&&variedA.attack>variedB.attack&&variedA.defense>variedB.defense&&variedA.speed>variedB.speed);
+const balanced=E.simulateBattle({mode:'balanced',teams:[teamA,teamB]},catalogs,42);assert.ok(balanced.teams.flat().every(m=>m.level===rules.arenaBalancedLevel));
+assert.throws(()=>E.simulateBattle({mode:'normal',teams:[[{monsterId:'Ignis',level:30,cardIds:['CARD-ATTACK-BRONZE','CARD-ATTACK-BRONZE','CARD-ATTACK-BRONZE','CARD-ATTACK-BRONZE']},...teamA.slice(1)],teamB]},catalogs,1));
+assert.throws(()=>E.simulateBattle({mode:'normal',teams:[[{monsterId:'Ignis',level:1,cardIds:['CARD-FAKE']},...teamA.slice(1)],teamB]},catalogs,1));
+assert.throws(()=>E.simulateBattle({mode:'normal',teams:[[teamA[0],teamA[0],teamA[2]],teamB]},catalogs,1));
+const groups=[['Ignis','Magmor','Aquilo'],['Nébulo','Sylvi','Bronti'],['Voltik','Zaptor','Terrak'],['Granito','Glacius','Cryon']];const seenAbilities=new Set(),abilityLogs=[];for(let seed=1;seed<=100;seed++){for(let pair=0;pair<2;pair++){const a=groups[pair*2].map(monsterId=>({monsterId,level:50,cardIds:[]})),b=groups[pair*2+1].map(monsterId=>({monsterId,level:50,cardIds:[]}));const match=E.simulateBattle({mode:'normal',teams:[a,b]},catalogs,seed*2+pair);for(const entry of match.log)if(entry.action){seenAbilities.add(entry.actor+': '+entry.action);abilityLogs.push(entry);}}}for(const monster of monsters)assert.ok([...seenAbilities].some(x=>x.startsWith(monster.name+': '+monster.ability.name)),`Habilidade não ativou nos testes: ${monster.name}`);assert.ok(abilityLogs.some(x=>x.actor==='Bronti'&&x.trigger==='30% HP ou menos'));assert.ok(abilityLogs.some(x=>x.actor==='Granito'&&x.duration===2));assert.ok(abilityLogs.some(x=>x.actor==='Terrak'&&x.duration===2));assert.ok(abilityLogs.some(x=>x.actor==='Glacius'&&x.duration===2));assert.ok(abilityLogs.some(x=>x.actor==='Cryon'&&x.effect==='escudo inicial'));for(const [level,duration] of [[1,3],[35,4],[50,5]]){const A=['Sylvi','Ignis','Aquilo'].map(monsterId=>({monsterId,level,cardIds:[]})),B=['Nébulo','Bronti','Magmor'].map(monsterId=>({monsterId,level,cardIds:[]}));const match=E.simulateBattle({mode:'normal',teams:[A,B]},catalogs,level+100);assert.ok(match.log.some(x=>x.actor==='Sylvi'&&x.action==='Raízes Vivas'&&x.duration===duration));}
+console.log('PASS: catálogo, elementos, determinismo, 3.200 simulações, 12 habilidades e gatilhos/durações, vantagem estatística e equilíbrio espelhado, modo equilibrado, cartas e validações básicas.');

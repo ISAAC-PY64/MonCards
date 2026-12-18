@@ -1,0 +1,522 @@
+{
+  "catalogVersion": "1.1.0",
+  "rarities": [
+    "Bronze",
+    "Prata",
+    "Ouro"
+  ],
+  "categories": [
+    "Ataque",
+    "Defesa",
+    "HP",
+    "Velocidade",
+    "Dano elemental",
+    "Resistência"
+  ],
+  "cards": [
+    {
+      "id": "CARD-ATTACK-BRONZE",
+      "name": "Ataque Bronze",
+      "category": "Ataque",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "attack": 3
+      },
+      "description": "Bônus de 3 em ataque.",
+      "image": "Cards/Icons/attack.svg",
+      "effect": "Bônus de 3 em ataque.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ATTACK-PRATA",
+      "name": "Ataque Prata",
+      "category": "Ataque",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "attack": 6
+      },
+      "description": "Bônus de 6 em ataque.",
+      "image": "Cards/Icons/attack.svg",
+      "effect": "Bônus de 6 em ataque.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ATTACK-OURO",
+      "name": "Ataque Ouro",
+      "category": "Ataque",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "attack": 10
+      },
+      "description": "Bônus de 10 em ataque.",
+      "image": "Cards/Icons/attack.svg",
+      "effect": "Bônus de 10 em ataque.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-DEFENSE-BRONZE",
+      "name": "Defesa Bronze",
+      "category": "Defesa",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "defense": 3
+      },
+      "description": "Bônus de 3 em defesa.",
+      "image": "Cards/Icons/defense.svg",
+      "effect": "Bônus de 3 em defesa.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-DEFENSE-PRATA",
+      "name": "Defesa Prata",
+      "category": "Defesa",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "defense": 6
+      },
+      "description": "Bônus de 6 em defesa.",
+      "image": "Cards/Icons/defense.svg",
+      "effect": "Bônus de 6 em defesa.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-DEFENSE-OURO",
+      "name": "Defesa Ouro",
+      "category": "Defesa",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "defense": 10
+      },
+      "description": "Bônus de 10 em defesa.",
+      "image": "Cards/Icons/defense.svg",
+      "effect": "Bônus de 10 em defesa.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-HP-BRONZE",
+      "name": "HP Bronze",
+      "category": "HP",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "hp": 3
+      },
+      "description": "Bônus de 3 em hp.",
+      "image": "Cards/Icons/hp.svg",
+      "effect": "Bônus de 3 em hp.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-HP-PRATA",
+      "name": "HP Prata",
+      "category": "HP",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "hp": 6
+      },
+      "description": "Bônus de 6 em hp.",
+      "image": "Cards/Icons/hp.svg",
+      "effect": "Bônus de 6 em hp.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-HP-OURO",
+      "name": "HP Ouro",
+      "category": "HP",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "hp": 10
+      },
+      "description": "Bônus de 10 em hp.",
+      "image": "Cards/Icons/hp.svg",
+      "effect": "Bônus de 10 em hp.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-SPEED-BRONZE",
+      "name": "Velocidade Bronze",
+      "category": "Velocidade",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "speed": 3
+      },
+      "description": "Bônus de 3 em velocidade.",
+      "image": "Cards/Icons/speed.svg",
+      "effect": "Bônus de 3 em velocidade.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-SPEED-PRATA",
+      "name": "Velocidade Prata",
+      "category": "Velocidade",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "speed": 6
+      },
+      "description": "Bônus de 6 em velocidade.",
+      "image": "Cards/Icons/speed.svg",
+      "effect": "Bônus de 6 em velocidade.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-SPEED-OURO",
+      "name": "Velocidade Ouro",
+      "category": "Velocidade",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "speed": 10
+      },
+      "description": "Bônus de 10 em velocidade.",
+      "image": "Cards/Icons/speed.svg",
+      "effect": "Bônus de 10 em velocidade.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELEMENTDAMAGE-BRONZE",
+      "name": "Dano elemental Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Bônus de 3 em dano elemental.",
+      "image": "Cards/Icons/elemental.svg",
+      "effect": "Bônus de 3 em dano elemental.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELEMENTDAMAGE-PRATA",
+      "name": "Dano elemental Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Bônus de 6 em dano elemental.",
+      "image": "Cards/Icons/elemental.svg",
+      "effect": "Bônus de 6 em dano elemental.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELEMENTDAMAGE-OURO",
+      "name": "Dano elemental Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Bônus de 10 em dano elemental.",
+      "image": "Cards/Icons/elemental.svg",
+      "effect": "Bônus de 10 em dano elemental.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-RESISTANCE-BRONZE",
+      "name": "Resistência Bronze",
+      "category": "Resistência",
+      "rarity": "Bronze",
+      "compatibility": "universal",
+      "bonus": {
+        "resistance": 3
+      },
+      "description": "Bônus de 3 em resistência.",
+      "image": "Cards/Icons/resistance.svg",
+      "effect": "Bônus de 3 em resistência.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-RESISTANCE-PRATA",
+      "name": "Resistência Prata",
+      "category": "Resistência",
+      "rarity": "Prata",
+      "compatibility": "universal",
+      "bonus": {
+        "resistance": 6
+      },
+      "description": "Bônus de 6 em resistência.",
+      "image": "Cards/Icons/resistance.svg",
+      "effect": "Bônus de 6 em resistência.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-RESISTANCE-OURO",
+      "name": "Resistência Ouro",
+      "category": "Resistência",
+      "rarity": "Ouro",
+      "compatibility": "universal",
+      "bonus": {
+        "resistance": 10
+      },
+      "description": "Bônus de 10 em resistência.",
+      "image": "Cards/Icons/resistance.svg",
+      "effect": "Bônus de 10 em resistência.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-FOGO-BRONZE",
+      "name": "Essência Fogo Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Fogo",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Fogo.",
+      "image": "Cards/Elements/fire.svg",
+      "effect": "Carta compatível com monstros de Fogo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-FOGO-PRATA",
+      "name": "Essência Fogo Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Fogo",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Fogo.",
+      "image": "Cards/Elements/fire.svg",
+      "effect": "Carta compatível com monstros de Fogo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-FOGO-OURO",
+      "name": "Essência Fogo Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Fogo",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Fogo.",
+      "image": "Cards/Elements/fire.svg",
+      "effect": "Carta compatível com monstros de Fogo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ÁGUA-BRONZE",
+      "name": "Essência Água Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Água",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Água.",
+      "image": "Cards/Elements/water.svg",
+      "effect": "Carta compatível com monstros de Água.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ÁGUA-PRATA",
+      "name": "Essência Água Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Água",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Água.",
+      "image": "Cards/Elements/water.svg",
+      "effect": "Carta compatível com monstros de Água.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ÁGUA-OURO",
+      "name": "Essência Água Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Água",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Água.",
+      "image": "Cards/Elements/water.svg",
+      "effect": "Carta compatível com monstros de Água.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NATUREZA-BRONZE",
+      "name": "Essência Natureza Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Natureza",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Natureza.",
+      "image": "Cards/Elements/nature.svg",
+      "effect": "Carta compatível com monstros de Natureza.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NATUREZA-PRATA",
+      "name": "Essência Natureza Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Natureza",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Natureza.",
+      "image": "Cards/Elements/nature.svg",
+      "effect": "Carta compatível com monstros de Natureza.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NATUREZA-OURO",
+      "name": "Essência Natureza Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Natureza",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Natureza.",
+      "image": "Cards/Elements/nature.svg",
+      "effect": "Carta compatível com monstros de Natureza.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELÉTRICO-BRONZE",
+      "name": "Essência Elétrico Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Elétrico",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Elétrico.",
+      "image": "Cards/Elements/electric.svg",
+      "effect": "Carta compatível com monstros de Elétrico.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELÉTRICO-PRATA",
+      "name": "Essência Elétrico Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Elétrico",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Elétrico.",
+      "image": "Cards/Elements/electric.svg",
+      "effect": "Carta compatível com monstros de Elétrico.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-ELÉTRICO-OURO",
+      "name": "Essência Elétrico Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Elétrico",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Elétrico.",
+      "image": "Cards/Elements/electric.svg",
+      "effect": "Carta compatível com monstros de Elétrico.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-TERRA-BRONZE",
+      "name": "Essência Terra Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Terra",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Terra.",
+      "image": "Cards/Elements/earth.svg",
+      "effect": "Carta compatível com monstros de Terra.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-TERRA-PRATA",
+      "name": "Essência Terra Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Terra",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Terra.",
+      "image": "Cards/Elements/earth.svg",
+      "effect": "Carta compatível com monstros de Terra.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-TERRA-OURO",
+      "name": "Essência Terra Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Terra",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Terra.",
+      "image": "Cards/Elements/earth.svg",
+      "effect": "Carta compatível com monstros de Terra.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-GELO-BRONZE",
+      "name": "Essência Gelo Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Gelo",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Gelo.",
+      "image": "Cards/Elements/ice.svg",
+      "effect": "Carta compatível com monstros de Gelo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-GELO-PRATA",
+      "name": "Essência Gelo Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Gelo",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Gelo.",
+      "image": "Cards/Elements/ice.svg",
+      "effect": "Carta compatível com monstros de Gelo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-GELO-OURO",
+      "name": "Essência Gelo Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Gelo",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Gelo.",
+      "image": "Cards/Elements/ice.svg",
+      "effect": "Carta compatível com monstros de Gelo.",
+      "version": "1.0.0"
+    }
+  ]
+}

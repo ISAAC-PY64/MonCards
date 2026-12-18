@@ -1,0 +1,60 @@
+{
+  "catalogVersion": "1.1.0",
+  "items": [
+    {
+      "id": "ITEM-POTION-S",
+      "name": "Poção pequena",
+      "type": "Consumível",
+      "rarity": "Comum",
+      "description": "Poção de uso único para recuperação em uma batalha.",
+      "effect": "Cura de HP; efeito de uso em batalha ainda precisa de regra de consumo definida.",
+      "image": "Items/potion.svg",
+      "stackable": true,
+      "version": "1.0.0"
+    },
+    {
+      "id": "ITEM-FUSION-DUST",
+      "name": "Pó de fusão",
+      "type": "Material de fusão",
+      "rarity": "Comum",
+      "description": "Material especial usado em processos de fusão.",
+      "effect": "Material acumulável para fusões e receitas.",
+      "image": "Items/fusion-dust.svg",
+      "stackable": true,
+      "version": "1.0.0"
+    },
+    {
+      "id": "ITEM-ARENA-TICKET",
+      "name": "Ingresso de Arena",
+      "type": "Item especial",
+      "rarity": "Raro",
+      "description": "Ingresso para eventos e torneios locais.",
+      "effect": "Permite participar de eventos locais quando a modalidade de torneio estiver habilitada.",
+      "image": "Items/arena-ticket.svg",
+      "stackable": true,
+      "version": "1.0.0"
+    },
+    {
+      "id": "ITEM-TRAINING-ESSENCE",
+      "name": "Essência de treino",
+      "type": "Recurso de progressão",
+      "rarity": "Incomum",
+      "description": "Essência concentrada de treinamento.",
+      "effect": "Recurso de progressão acumulável; não substitui XP obtido pelo estudo.",
+      "image": "Items/training-essence.svg",
+      "stackable": true,
+      "version": "1.0.0"
+    },
+    {
+      "id": "ITEM-FRAME-PIGMENT",
+      "name": "Pigmento de moldura",
+      "type": "Cosmético",
+      "rarity": "Raro",
+      "description": "Pigmento para personalização visual.",
+      "effect": "Recurso cosmético sem bônus de atributos.",
+      "image": "Items/frame-pigment.svg",
+      "stackable": true,
+      "version": "1.0.0"
+    }
+  ]
+}

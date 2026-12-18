@@ -1,0 +1,23 @@
+{
+  "rulesVersion": "1.0.0",
+  "criticalChance": 0.08,
+  "criticalMultiplier": 1.5,
+  "damageVariance": [
+    0.95,
+    1.05
+  ],
+  "maxDamageReduction": 0.5,
+  "teamSize": 3,
+  "format": "sequential-1v1",
+  "turnLimit": 200,
+  "arenaBalancedLevel": 25,
+  "stunCannotRepeatConsecutively": true,
+  "shieldPolicy": "largest-only",
+  "randomEventChance": 0.025,
+  "randomEventDamageMultiplier": 1.1,
+  "speedInitiative": {
+    "baseChance": 0.5,
+    "maxBonus": 0.25,
+    "perSpeedPoint": 0.02
+  }
+}

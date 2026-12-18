@@ -1,0 +1,179 @@
+{
+  "catalogVersion": "1.1.0",
+  "abilities": [
+    {
+      "monsterId": "Ignis",
+      "name": "Brasa Crescente",
+      "type": "firstDamage",
+      "values": [
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.5
+      ],
+      "secondary": null,
+      "trigger": "Primeiro ataque do duelo individual."
+    },
+    {
+      "monsterId": "Magmor",
+      "name": "Couraça Vulcânica",
+      "type": "firstReduce",
+      "values": [
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5
+      ],
+      "secondary": null,
+      "trigger": "Ao receber o primeiro ataque do duelo individual."
+    },
+    {
+      "monsterId": "Aquilo",
+      "name": "Maré Restauradora",
+      "type": "healAtHalf",
+      "values": [
+        0.15,
+        0.17,
+        0.2,
+        0.23,
+        0.27
+      ],
+      "secondary": null,
+      "trigger": "No próprio turno ao atingir 50% ou menos de HP; uma vez por duelo."
+    },
+    {
+      "monsterId": "Nébulo",
+      "name": "Véu de Névoa",
+      "type": "reduceNext",
+      "values": [
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45
+      ],
+      "secondary": null,
+      "trigger": "Ao receber o primeiro ataque; reduz o próximo dano recebido."
+    },
+    {
+      "monsterId": "Sylvi",
+      "name": "Raízes Vivas",
+      "type": "regen",
+      "values": [
+        0.03,
+        0.035,
+        0.04,
+        0.045,
+        0.05
+      ],
+      "secondary": null,
+      "trigger": "Ativação automática no primeiro turno; cura no fim dos próprios turnos por duração definida pelo nível."
+    },
+    {
+      "monsterId": "Bronti",
+      "name": "Casco Ancestral",
+      "type": "shieldLow",
+      "values": [
+        0.2,
+        0.23,
+        0.26,
+        0.3,
+        0.35
+      ],
+      "secondary": null,
+      "trigger": "Ao atingir 30% ou menos de HP."
+    },
+    {
+      "monsterId": "Voltik",
+      "name": "Descarga",
+      "type": "stun",
+      "values": [
+        0.2,
+        0.22,
+        0.25,
+        0.28,
+        0.32
+      ],
+      "secondary": null,
+      "trigger": "Primeiro ataque do duelo individual; chance de atordoar."
+    },
+    {
+      "monsterId": "Zaptor",
+      "name": "Campo Magnético",
+      "type": "counterBoost",
+      "values": [
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4
+      ],
+      "secondary": null,
+      "trigger": "Depois de receber dano; fortalece o próximo ataque."
+    },
+    {
+      "monsterId": "Terrak",
+      "name": "Abalo Sísmico",
+      "type": "quake",
+      "values": [
+        0.15,
+        0.18,
+        0.21,
+        0.25,
+        0.3
+      ],
+      "secondary": [
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35
+      ],
+      "trigger": "Primeiro ataque; reduz a DEF adversária por dois turnos."
+    },
+    {
+      "monsterId": "Granito",
+      "name": "Fortaleza",
+      "type": "guard",
+      "values": [
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45
+      ],
+      "secondary": null,
+      "trigger": "Ao atingir 40% ou menos de HP; reduz todo dano recebido por dois turnos."
+    },
+    {
+      "monsterId": "Glacius",
+      "name": "Geada",
+      "type": "slow",
+      "values": [
+        0.2,
+        0.23,
+        0.26,
+        0.3,
+        0.35
+      ],
+      "secondary": null,
+      "trigger": "Primeiro ataque; reduz a VEL adversária por dois turnos."
+    },
+    {
+      "monsterId": "Cryon",
+      "name": "Escudo Glacial",
+      "type": "shield",
+      "values": [
+        0.15,
+        0.18,
+        0.21,
+        0.25,
+        0.3
+      ],
+      "secondary": null,
+      "trigger": "No início do duelo individual, antes do primeiro ataque."
+    }
+  ]
+}

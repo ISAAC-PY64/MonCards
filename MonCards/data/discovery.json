@@ -1,0 +1,25 @@
+{
+  "discoveryVersion": "1.0.0",
+  "starterPool": ["Ignis", "Aquilo", "Sylvi"],
+  "eggs": {
+    "basic": {
+      "price": 100,
+      "duplicatePolicy": "keep",
+      "duplicateCoins": 50,
+      "weights": {
+        "Ignis": 1,
+        "Magmor": 1,
+        "Aquilo": 1,
+        "Nébulo": 1,
+        "Sylvi": 1,
+        "Bronti": 1,
+        "Voltik": 1,
+        "Zaptor": 1,
+        "Terrak": 1,
+        "Granito": 1,
+        "Glacius": 1,
+        "Cryon": 1
+      }
+    }
+  }
+}

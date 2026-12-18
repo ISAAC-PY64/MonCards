@@ -1,0 +1,11 @@
+node_modules/
+**/node_modules/
+
+backups/
+**/backups/
+backup-before-*/
+**/backup-before-*/
+*.zip
+
+.DS_Store
+Thumbs.db

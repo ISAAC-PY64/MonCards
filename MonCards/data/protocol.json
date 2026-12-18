@@ -1,0 +1,28 @@
+{
+  "protocolVersion": "2.1.0",
+  "teamTransfer": {
+    "type": "MONCARDS-TEAM-1",
+    "fields": ["formatVersion", "catalogVersion", "profileId", "exportedAt", "team", "checksum"],
+    "formatVersion": 2,
+    "codePrefix": "MCT1-",
+    "monsterFields": ["instanceId", "monsterId", "level", "xp", "individualModifiers", "cardIds"],
+    "integrity": "SHA-256 checksum detects accidental corruption; it does not authenticate ownership on an offline client"
+  },
+  "betAuthorization": {
+    "type": "MONCARDS-BET-1",
+    "fields": ["playerId", "amount", "nonce", "createdAt", "status", "checksum"],
+    "integrity": "SHA-256 checksum of canonical payload; no central signer or shared secret"
+  },
+  "battleResult": {
+    "type": "MONCARDS-RESULT-1",
+    "fields": ["proofId", "createdAt", "players", "authorizations", "result", "resultChecksum"],
+    "singleUse": "local nonce reservation and local proofId registry"
+  },
+  "settlement": {
+    "winner": "receives total of both stakes",
+    "loser": "loses own reserved stake",
+    "draw": "each player receives own stake back",
+    "arenaMedals": {"winner": 10, "loser": 3, "draw": 3}
+  },
+  "limitation": "Offline independent devices cannot enforce global uniqueness or prevent replay across copied/restored backups. Checksums detect accidental corruption, not a malicious party able to regenerate them."
+}
