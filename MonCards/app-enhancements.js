@@ -1,13 +1,15 @@
 'use strict';
 
 let generatedTeamCode = '';
+let selectedMonsterInstanceId = null;
+let selectedActiveTeamMonsterInstanceId = null;
 
 function specimenById(id) {
   return S.monsters.find(monster => monster.instanceId === id) ||
     S.monsters.find(monster => (monster.monsterId || monster.id) === id);
 }
 
-function monsterCardByInstance(monster, size = 'medium') {
+function monsterCardByInstance(monster, size = 'medium', options = {}) {
   const speciesId = monster.monsterId || monster.id;
   const definition = def(speciesId);
   const ability = C.abilities.find(item => item.monsterId === speciesId) || definition.ability;
@@ -17,10 +19,11 @@ function monsterCardByInstance(monster, size = 'medium') {
     ability,
     stats: stats(monster),
     description: `${definition.name} é uma espécie do elemento ${definition.element}, com função ${definition.role.toLowerCase()}.`
-  }, size);
+  }, size, options);
 }
 
 function monsterCollectionEntry(monster) {
+  const expanded = selectedMonsterInstanceId === monster.instanceId;
   const slots = monster.level >= 30 ? 3 : monster.level >= 15 ? 2 : monster.level >= 5 ? 1 : 0;
   const requiredXp = xpNeed(monster.level);
   const progress = monster.level >= 50
@@ -28,8 +31,11 @@ function monsterCollectionEntry(monster) {
     : Math.max(0, Math.min(100, monster.xp / requiredXp * 100));
   const progressLabel = monster.level >= 50 ? 'Nível máximo' : `${monster.xp}/${requiredXp} XP`;
   const equipped = (monster.equipment || []).map(id => cardDef(id)?.name || id).join(', ') || 'nenhuma';
-  return `<div class="monster-collection-entry ${cosmeticClass()}">
-    ${monsterCardByInstance(monster)}
+  return `<div class="monster-collection-entry ${expanded ? 'monster-collection-entry--expanded' : ''} ${cosmeticClass()}">
+    ${monsterCardByInstance(monster, expanded ? 'large' : 'small', {
+      selectionId: monster.instanceId,
+      expanded
+    })}
     <div class="panel monster-entry-actions">
       <label><input style="width:auto" type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
       <div class="monster-progression">
@@ -45,10 +51,18 @@ function monsterCollectionEntry(monster) {
 function renderMonstersAndEggs() {
   const egg = C.discovery.eggs.basic;
   const active = S.monsters.filter(monster => monster.active);
+  const activeTeamCards = active.map(monster => {
+    const expanded = selectedActiveTeamMonsterInstanceId === monster.instanceId;
+    return `<div class="monster-active-team-entry ${expanded ? 'monster-active-team-entry--expanded' : ''}">${monsterCardByInstance(monster, expanded ? 'large' : 'small', {
+      selectionId: monster.instanceId,
+      expanded,
+      selectionScope: 'active-team'
+    })}</div>`;
+  }).join('');
   return `<h1>Monstros e descobertas</h1>
     <p class="muted">A coleção mostra somente espécies que você possui ou já descobriu. Cada exemplar tem um identificador próprio.</p>
     <div class="panel"><h2>Equipe ativa (${active.length}/3)</h2><p>Ative até três exemplares distintos para exportar uma equipe ao MonCards Battle.</p>
-      <div class="monster-active-team-grid">${active.map(monster => monsterCardByInstance(monster, 'small')).join('') || '<p class="muted">Nenhum monstro ativo.</p>'}</div>
+      <div class="monster-active-team-grid">${activeTeamCards || '<p class="muted">Nenhum monstro ativo.</p>'}</div>
       <button class="btn gold" data-export-team ${active.length === 3 ? '' : 'disabled'}>Gerar código da equipe</button>
       <p class="muted">Copie o código gerado e cole no MonCards Battle. Inclui os três exemplares, níveis, variações individuais e cartas equipadas.</p>
       <textarea id="teamCodeOutput" rows="5" readonly aria-label="Código da equipe" placeholder="O código aparecerá aqui após gerar a equipe." ${generatedTeamCode ? '' : 'hidden'}>${esc(generatedTeamCode)}</textarea>
@@ -231,6 +245,17 @@ window.unequip = removeEquipment;
 
 let renderedDiscoveryKey = null;
 
+function toggleMonsterSelection(card) {
+  const activeTeam = card.dataset.monsterSelectScope === 'active-team';
+  const selectedId = activeTeam
+    ? selectedActiveTeamMonsterInstanceId
+    : selectedMonsterInstanceId;
+  const nextId = selectedId === card.dataset.monsterSelect ? null : card.dataset.monsterSelect;
+  if (activeTeam) selectedActiveTeamMonsterInstanceId = nextId;
+  else selectedMonsterInstanceId = nextId;
+  render();
+}
+
 function renderDiscoveryOverlay() {
   const root = document.querySelector('#monster-reveal-root');
   if (!root) throw new Error('Contêiner da revelação de monstros ausente.');
@@ -252,7 +277,7 @@ function renderDiscoveryOverlay() {
   const rewardContent = discovery.duplicateConverted
     ? `<p class="monster-reveal-message">Duplicata convertida em ${C.discovery.eggs.basic.duplicateCoins} moedas.</p>`
     : monster
-      ? `<div class="monster-reveal-card">${monsterCardByInstance(monster, 'large')}</div><p class="monster-reveal-message">Espécie: ${esc(definitionName(discovery.speciesId))} · Raridade Bronze</p>`
+      ? `<div class="monster-reveal-card">${monsterCardByInstance(monster, 'large')}</div>`
       : `<p class="monster-reveal-message" role="alert">A descoberta ${esc(discovery.speciesId)} foi registrada, mas o exemplar não foi encontrado nos dados salvos.</p>`;
   root.innerHTML = `<div class="monster-reveal-backdrop">
     <section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="monster-reveal-title">
@@ -294,6 +319,12 @@ document.addEventListener('error', event => {
 }, true);
 
 document.querySelector('#app').addEventListener('click', event => {
+  const card = event.target.closest('[data-monster-select]');
+  if (card) {
+    toggleMonsterSelection(card);
+    return;
+  }
+
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.buyEgg) buyEgg(button.dataset.buyEgg);
@@ -328,6 +359,14 @@ document.querySelector('#app').addEventListener('click', event => {
       toast('Código pronto. Selecione e copie o texto.');
     }
   }
+});
+
+document.querySelector('#app').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const card = event.target.closest('[data-monster-select]');
+  if (!card) return;
+  event.preventDefault();
+  toggleMonsterSelection(card);
 });
 
 document.querySelector('#monster-reveal-root').addEventListener('click', event => {

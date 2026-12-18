@@ -64,7 +64,11 @@
     }
   }
 
-  function render(model, size = 'medium') {
+  function render(model, size = 'medium', {
+    selectionId = null,
+    expanded = false,
+    selectionScope = 'collection'
+  } = {}) {
     if (!cardSizes.includes(size)) throw new Error(`Tamanho de carta inválido: ${size}`);
     const { monster, definition, ability, stats } = model;
     if (!monster || !definition || !ability || !stats) {
@@ -79,12 +83,22 @@
     const element = escapeHtml(definition.element);
     const emoji = escapeHtml(definition.emoji || '◈');
     const image = escapeHtml(monster.image || `./Assets/Monsters/${definition.id}.webp`);
-    const speciesId = escapeHtml(definition.id);
     const description = escapeHtml(model.description);
-    const rarity = escapeHtml(definition.cardRarity);
     const level = Number(monster.level);
     const abilityName = escapeHtml(ability.name);
     const effect = escapeHtml(abilityDescription(ability, level));
+    const selectionAttributes = selectionId === null
+      ? ''
+      : `role="button" tabindex="0" aria-label="${expanded ? 'Recolher' : 'Ver'} carta de ${name}" aria-expanded="${expanded}" data-monster-select="${escapeHtml(selectionId)}" data-monster-select-scope="${escapeHtml(selectionScope)}"`;
+    const detailSections = size === 'small' || size === 'mini'
+      ? ''
+      : `<section class="monster-card-ability" data-card-section="ability">
+          <h3>${abilityName}</h3>
+          <p>${effect}</p>
+        </section>
+        <section class="monster-card-description" data-card-section="description">
+          <p>${description}</p>
+        </section>`;
     const statEntries = [
       ['HP', stats.hp],
       ['ATQ', stats.attack],
@@ -92,18 +106,16 @@
       ['VEL', stats.speed]
     ];
 
-    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}" data-monster-card data-card-size="${size}">
+    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}" ${selectionAttributes} data-monster-card data-card-size="${size}">
       <header class="monster-card-header" data-card-section="header">
         <div class="monster-card-title">
           <span class="monster-card-element-icon" role="img" aria-label="Elemento ${element}">${emoji}</span>
           <div class="monster-card-title-copy">
-            <p class="monster-card-kicker">MONCARDS · ${element.toUpperCase()}</p>
             <h2>${name}</h2>
           </div>
         </div>
         <div class="monster-card-badges">
           <span class="monster-card-level" aria-label="Nível ${level}">N${level}</span>
-          <span class="monster-card-rarity">${rarity}</span>
         </div>
       </header>
       <div class="monster-card-illustration" data-card-section="art">
@@ -113,19 +125,7 @@
       <section class="monster-card-stats" aria-label="Atributos" data-card-section="stats">
         ${statEntries.map(([label, value]) => `<div class="monster-card-stat"><span>${label}</span><strong>${formatStat(value)}</strong></div>`).join('')}
       </section>
-      <section class="monster-card-ability" data-card-section="ability">
-        <p class="monster-card-section-label">HABILIDADE</p>
-        <h3>${abilityName}</h3>
-        <p>${effect}</p>
-      </section>
-      <section class="monster-card-description" data-card-section="description">
-        <p class="monster-card-section-label">ESPÉCIE</p>
-        <p>${description}</p>
-      </section>
-      <footer class="monster-card-footer" data-card-section="footer">
-        <span>IDENTIFICAÇÃO OFICIAL</span>
-        <strong>${speciesId}</strong>
-      </footer>
+      ${detailSections}
     </article>`;
   }
 

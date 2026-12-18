@@ -16,7 +16,7 @@ PWA local para iPadOS/Safari. Inclui estudo e coleção. Consulte o `README.md` 
 - Imagens importadas localmente pelo seletor de Arquivos.
 - Backup JSON, validação, restauração e importação de comprovantes.
 - Geração de código de equipe para copiar e colar no Battle, com exemplares, variações individuais e cartas equipadas.
-- Cartas de monstro reutilizáveis com atributos da instância, habilidade, elemento e raridade; ovos mostram a carta em uma revelação retomável após recarregar a página.
+- Cartas de monstro compactas na coleção e na equipe ativa; ao selecionar uma, a versão ampliada mostra atributos, habilidade e descrição, com raridade indicada pela borda. A revelação do ovo pode ser retomada após recarregar a página.
 
 Para transferir uma equipe, ative três exemplares, equipe as cartas e use **Gerar código da equipe**. Cole o código `MCT1-` no MonCards Battle. O Battle valida os dados e recalcula os atributos usando os mesmos catálogos.
 
