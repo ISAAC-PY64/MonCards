@@ -1,0 +1,479 @@
+.monster-card-design {
+  --element-primary: #ba6a42;
+  --element-secondary: #e89a52;
+  --element-deep: #2b1d1b;
+  --metal: #c88958;
+  --metal-light: #f0c28e;
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, var(--monster-card-width, 290px));
+  aspect-ratio: 2 / 3;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1.2fr) auto minmax(0, .9fr) minmax(0, .65fr) auto;
+  gap: 6px;
+  gap: clamp(4px, 1.7cqw, 8px);
+  padding: 12px;
+  padding: clamp(8px, 3.2cqw, 15px);
+  overflow: hidden;
+  border: 2px solid var(--metal-light);
+  border-radius: 18px;
+  border-radius: clamp(14px, 5cqw, 22px);
+  color: #f7f4ed;
+  background: linear-gradient(145deg, #725345, #181722 34%, #11141d);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--metal) 58%, #30253a), #181722 34%, #11141d);
+  box-shadow: inset 0 0 0 2px #ffffff18, 0 12px 28px #100d1c55;
+  font-size: 12px;
+  font-size: clamp(7px, 4cqw, 12px);
+  line-height: 1.25;
+}
+
+.monster-card-design::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 4px;
+  border: 1px solid #e0ad7970;
+  border: 1px solid color-mix(in srgb, var(--metal-light) 70%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.monster-element--fogo {
+  --element-primary: #f15c3e;
+  --element-secondary: #ff9a37;
+  --element-deep: #351c1b;
+}
+
+.monster-element--agua {
+  --element-primary: #3eacd9;
+  --element-secondary: #9ce8ff;
+  --element-deep: #142c3d;
+}
+
+.monster-element--natureza {
+  --element-primary: #66ae70;
+  --element-secondary: #c4cf81;
+  --element-deep: #1d3024;
+}
+
+.monster-element--eletrico {
+  --element-primary: #e5c347;
+  --element-secondary: #a891f4;
+  --element-deep: #282640;
+}
+
+.monster-element--terra {
+  --element-primary: #b48057;
+  --element-secondary: #e0c895;
+  --element-deep: #30271f;
+}
+
+.monster-element--gelo {
+  --element-primary: #8bdcf4;
+  --element-secondary: #f0fbff;
+  --element-deep: #203647;
+}
+
+.monster-rarity--bronze {
+  --metal: #b87345;
+  --metal-light: #e0ad79;
+}
+
+.monster-rarity--prata {
+  --metal: #aab8c9;
+  --metal-light: #eef4fa;
+}
+
+.monster-rarity--ouro {
+  --metal: #c99d35;
+  --metal-light: #ffe083;
+}
+
+.monster-card-header,
+.monster-card-title,
+.monster-card-badges {
+  display: flex;
+  align-items: center;
+}
+
+.monster-card-header {
+  min-width: 0;
+  justify-content: space-between;
+  gap: .45em;
+}
+
+.monster-card-title {
+  min-width: 0;
+  gap: .55em;
+}
+
+.monster-card-element-icon {
+  width: 2.35em;
+  height: 2.35em;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--element-secondary);
+  border-radius: 50%;
+  background: #392820;
+  background: color-mix(in srgb, var(--element-primary) 24%, #12131b);
+  font-size: 1.3em;
+}
+
+.monster-card-title-copy {
+  min-width: 0;
+}
+
+.monster-card-kicker,
+.monster-card-section-label {
+  margin: 0 0 .25em;
+  color: var(--element-secondary);
+  font-size: .68em;
+  font-weight: 850;
+  letter-spacing: .13em;
+}
+
+.monster-card-title h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 1.3em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.monster-card-badges {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .3em;
+  font-size: .78em;
+  font-weight: 850;
+}
+
+.monster-card-level,
+.monster-card-rarity {
+  padding: .3em .6em;
+  border: 1px solid var(--metal);
+  border-radius: 999px;
+  background: #10131bd9;
+  white-space: nowrap;
+}
+
+.monster-card-rarity {
+  color: var(--metal-light);
+}
+
+.monster-card-illustration {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--element-secondary);
+  border: 1px solid color-mix(in srgb, var(--element-secondary) 70%, var(--metal));
+  border-radius: 1em;
+  background:
+    radial-gradient(ellipse at 50% 42%, #34412f, transparent 65%),
+    linear-gradient(145deg, var(--element-deep), #10131b);
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--element-primary) 52%, transparent), transparent 65%),
+    linear-gradient(145deg, var(--element-deep), #10131b);
+  box-shadow: inset 0 0 22px #090a10a6;
+}
+
+.monster-card-illustration::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, transparent 0 22px, #ffffff08 23px 24px);
+}
+
+.monster-card-illustration img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 5px 8px #0008);
+}
+
+.monster-card-image-placeholder {
+  position: absolute;
+  display: none;
+  color: var(--element-secondary);
+  font-size: 4em;
+  opacity: .8;
+}
+
+.monster-card-illustration.image-missing .monster-card-image-placeholder {
+  display: block;
+}
+
+.monster-card-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .35em;
+}
+
+.monster-card-stat {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: .15em;
+  padding: .35em .15em;
+  border: 1px solid #ffffff20;
+  border: 1px solid color-mix(in srgb, var(--element-primary) 46%, #ffffff20);
+  border-radius: .55em;
+  background: #0e1119cc;
+}
+
+.monster-card-stat span {
+  color: var(--element-secondary);
+  font-size: .72em;
+  font-weight: 850;
+}
+
+.monster-card-stat strong {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: .88em;
+  text-overflow: ellipsis;
+}
+
+.monster-card-ability,
+.monster-card-description {
+  min-height: 0;
+  overflow: hidden;
+  padding: .45em .55em;
+  border-left: 2px solid var(--element-primary);
+  border-radius: .4em;
+  background: #0d1018b8;
+}
+
+.monster-card-ability h3 {
+  overflow: hidden;
+  margin: 0 0 .2em;
+  font-size: 1em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monster-card-ability > p:last-child,
+.monster-card-description > p:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: #e3dfeb;
+  font-size: .82em;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.monster-card-footer {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: .5em;
+  align-items: center;
+  color: #d3ccdd;
+  font-size: .67em;
+  letter-spacing: .08em;
+}
+
+.monster-card-footer strong {
+  color: var(--metal-light);
+  font-size: 1.1em;
+  letter-spacing: .04em;
+}
+
+.monster-card-design--large {
+  --monster-card-width: 360px;
+}
+
+.monster-card-design--medium {
+  --monster-card-width: 290px;
+}
+
+.monster-card-design--small {
+  --monster-card-width: 220px;
+}
+
+.monster-card-design--mini {
+  --monster-card-width: 155px;
+  grid-template-rows: auto minmax(0, 1.8fr) auto;
+}
+
+.monster-card-design--mini .monster-card-kicker,
+.monster-card-design--mini .monster-card-section-label,
+.monster-card-design--mini .monster-card-ability,
+.monster-card-design--mini .monster-card-description,
+.monster-card-design--mini .monster-card-footer {
+  display: none;
+}
+
+.monster-active-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  justify-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.monster-collection-entry {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.monster-collection-entry > .monster-entry-actions {
+  width: 100%;
+}
+
+.monster-collection-entry.cosmetic-frame .monster-card-design {
+  border: 2px solid #d6b65f;
+  box-shadow: 0 0 20px #d6b65f35;
+}
+
+.monster-collection-entry.cosmetic-spark .monster-card-design {
+  animation: cosmeticGlow 2s ease-in-out infinite alternate;
+}
+
+.monster-collection-entry.cosmetic-victory .monster-card-design {
+  animation: victoryPulse 1.8s ease-in-out infinite;
+}
+
+.monster-progression {
+  display: grid;
+  gap: 4px;
+}
+
+.monster-progression small {
+  text-align: right;
+}
+
+.monster-reveal-root:empty {
+  display: none;
+}
+
+.monster-reveal-root {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+}
+
+.monster-reveal-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  background: #090812a8;
+  -webkit-backdrop-filter: blur(9px) brightness(.66);
+  backdrop-filter: blur(9px) brightness(.66);
+}
+
+.monster-reveal-dialog {
+  width: min(100%, 450px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #242037f5, #14131df5);
+  box-shadow: 0 24px 80px #0009;
+  text-align: center;
+  animation: monsterRevealIn .48s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.monster-reveal-heading {
+  margin: 4px 0 10px;
+  color: #ffe28c;
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.monster-reveal-card {
+  display: flex;
+  justify-content: center;
+}
+
+.monster-reveal-card .monster-card-design--large {
+  width: min(100%, 360px);
+}
+
+.monster-reveal-message {
+  margin: 10px 0;
+  color: #f0edf7;
+  font-weight: 650;
+}
+
+.monster-reveal-dialog [data-dismiss-discovery] {
+  min-width: min(100%, 220px);
+  min-height: 46px;
+  margin: 4px 0 2px;
+}
+
+.monster-reveal-open {
+  overflow: hidden;
+}
+
+.monster-reveal-open #toast {
+  z-index: 1101;
+}
+
+@keyframes monsterRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 520px) {
+  .monster-reveal-backdrop {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .monster-reveal-dialog {
+    padding: 8px;
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monster-reveal-dialog {
+    animation: none;
+  }
+}
+
+@supports not (font-size: 1cqw) {
+  .monster-card-design--large,
+  .monster-card-design--medium {
+    font-size: 12px;
+  }
+
+  .monster-card-design--small {
+    font-size: 9px;
+  }
+
+  .monster-card-design--mini {
+    font-size: 7px;
+  }
+}

@@ -7,51 +7,61 @@ function specimenById(id) {
     S.monsters.find(monster => (monster.monsterId || monster.id) === id);
 }
 
-function monsterCardByInstance(monster) {
+function monsterCardByInstance(monster, size = 'medium') {
   const speciesId = monster.monsterId || monster.id;
   const definition = def(speciesId);
   const ability = C.abilities.find(item => item.monsterId === speciesId) || definition.ability;
-  const currentStats = stats(monster);
-  const requiredXp = xpNeed(monster.level);
-  const progress = monster.level >= 50 ? 100 : monster.xp / requiredXp * 100;
+  return MonCardsMonsterCard.render({
+    monster,
+    definition,
+    ability,
+    stats: stats(monster),
+    description: `${definition.name} é uma espécie do elemento ${definition.element}, com função ${definition.role.toLowerCase()}.`
+  }, size);
+}
+
+function monsterCollectionEntry(monster) {
   const slots = monster.level >= 30 ? 3 : monster.level >= 15 ? 2 : monster.level >= 5 ? 1 : 0;
-  const abilityTier = monster.level >= 50 ? 4 : monster.level >= 35 ? 3 : monster.level >= 20 ? 2 : monster.level >= 10 ? 1 : 0;
-  return `<article class="panel monster-card ${cosmeticClass()}">
-    <div class="monster"><div class="avatar">${monsterArt(monster)}</div><div>
-      <h3>${esc(definition.name)}</h3><span class="tag">${esc(speciesId)} · ${esc(definition.element)} · ${esc(definition.role)} · Nível ${monster.level}</span>
-    </div></div>
-    <div class="stats"><span>HP ${currentStats.hp}</span><span>ATQ ${currentStats.attack}</span><span>DEF ${currentStats.defense}</span><span>VEL ${currentStats.speed}</span></div>
-    <div class="bar"><i style="width:${progress}%"></i></div><small>${monster.level === 50 ? 'Nível máximo' : `${monster.xp}/${requiredXp} XP`}</small>
-    <p class="muted">${esc(definition.ability.name)} · ${Math.round(definition.ability.values[abilityTier] * 100)}%</p>
-    <p class="muted">${esc(ability?.trigger || 'Ativação automática')}</p>
-    <label><input style="width:auto" type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
-    <p class="tag">Exemplar ${esc(monster.instanceId)} · Slots: ${slots} · Equipadas: ${(monster.equipment || []).map(id => cardDef(id)?.name || id).join(', ') || 'nenhuma'}</p>
-    ${(monster.equipment || []).map(id => `<button class="btn warn" data-unequip="${esc(monster.instanceId)}" data-card="${esc(id)}">Remover ${esc(cardDef(id)?.name || id)}</button>`).join('')}
-  </article>`;
+  const requiredXp = xpNeed(monster.level);
+  const progress = monster.level >= 50
+    ? 100
+    : Math.max(0, Math.min(100, monster.xp / requiredXp * 100));
+  const progressLabel = monster.level >= 50 ? 'Nível máximo' : `${monster.xp}/${requiredXp} XP`;
+  const equipped = (monster.equipment || []).map(id => cardDef(id)?.name || id).join(', ') || 'nenhuma';
+  return `<div class="monster-collection-entry ${cosmeticClass()}">
+    ${monsterCardByInstance(monster)}
+    <div class="panel monster-entry-actions">
+      <label><input style="width:auto" type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
+      <div class="monster-progression">
+        <div class="bar" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><i style="width:${progress}%"></i></div>
+        <small>${esc(progressLabel)}</small>
+      </div>
+      <p class="tag">Exemplar ${esc(monster.instanceId)} · Slots: ${slots} · Equipadas: ${esc(equipped)}</p>
+      ${(monster.equipment || []).map(id => `<button class="btn warn" data-unequip="${esc(monster.instanceId)}" data-card="${esc(id)}">Remover ${esc(cardDef(id)?.name || id)}</button>`).join('')}
+    </div>
+  </div>`;
 }
 
 function renderMonstersAndEggs() {
   const egg = C.discovery.eggs.basic;
   const active = S.monsters.filter(monster => monster.active);
-  const pending = S.pendingDiscovery
-    ? `<div class="panel discovery-result"><h2>Descoberta registrada</h2><p>${esc(S.pendingDiscovery.speciesId)}${S.pendingDiscovery.duplicateConverted ? ' — duplicata convertida em moedas' : ' — novo exemplar adicionado à coleção'}</p><small>${esc(S.pendingDiscovery.instanceId)}</small><button class="btn" data-dismiss-discovery>Continuar</button></div>`
-    : '';
   return `<h1>Monstros e descobertas</h1>
     <p class="muted">A coleção mostra somente espécies que você possui ou já descobriu. Cada exemplar tem um identificador próprio.</p>
     <div class="panel"><h2>Equipe ativa (${active.length}/3)</h2><p>Ative até três exemplares distintos para exportar uma equipe ao MonCards Battle.</p>
+      <div class="monster-active-team-grid">${active.map(monster => monsterCardByInstance(monster, 'small')).join('') || '<p class="muted">Nenhum monstro ativo.</p>'}</div>
       <button class="btn gold" data-export-team ${active.length === 3 ? '' : 'disabled'}>Gerar código da equipe</button>
       <p class="muted">Copie o código gerado e cole no MonCards Battle. Inclui os três exemplares, níveis, variações individuais e cartas equipadas.</p>
       <textarea id="teamCodeOutput" rows="5" readonly aria-label="Código da equipe" placeholder="O código aparecerá aqui após gerar a equipe." ${generatedTeamCode ? '' : 'hidden'}>${esc(generatedTeamCode)}</textarea>
       <button class="btn alt" id="copyTeamCode" ${generatedTeamCode ? '' : 'hidden'}>Copiar código</button>
       <small>O código é codificado e validado contra os catálogos. Como o jogo é offline, não comprova criptograficamente a propriedade do perfil ou das cartas.</small>
     </div>
-    <div class="grid">${S.monsters.map(monsterCardByInstance).join('') || '<p class="panel">Nenhum monstro descoberto.</p>'}</div>
+    <div class="grid">${S.monsters.map(monsterCollectionEntry).join('') || '<p class="panel">Nenhum monstro descoberto.</p>'}</div>
     <div class="panel"><h2>Loja de ovos</h2><p>Ovo básico: ${egg.price} moedas. As probabilidades são configuradas no catálogo local.</p>
       <p>Ovos básicos: <b>${S.eggs.basic || 0}</b></p>
       <div class="row"><button class="btn" data-buy-egg="basic" ${S.profile.coins < egg.price ? 'disabled' : ''}>Comprar ovo</button>
       <button class="btn alt" data-open-egg="basic" ${!S.eggs.basic || S.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div>
       <label>Tratamento de duplicatas</label><select id="duplicatePolicy"><option value="keep" ${(S.settings.duplicatePolicy || egg.duplicatePolicy) === 'keep' ? 'selected' : ''}>Manter outro exemplar</option><option value="coins" ${(S.settings.duplicatePolicy || egg.duplicatePolicy) === 'coins' ? 'selected' : ''}>Converter em moedas (${egg.duplicateCoins})</option></select>
-    </div>${pending}
+    </div>
     <div class="panel"><h2>Histórico de descobertas</h2>${S.discoveryHistory.map(item => `<p><b>${esc(item.speciesId)}</b> · ${new Date(item.createdAt).toLocaleString('pt-BR')} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
 }
 
@@ -108,14 +118,82 @@ function buyEgg(type) {
   }
 }
 
-function openEgg(type) {
+function persistDiscoveryState() {
+  let localStorageError = null;
+  try {
+    localStorage.setItem('moncards-save', JSON.stringify(S));
+  } catch (error) {
+    localStorageError = error;
+  }
+
+  if (!('indexedDB' in window)) {
+    if (localStorageError) throw localStorageError;
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve, reject) => {
+    let request;
+    try {
+      request = indexedDB.open('MonCardsDB', 1);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('save')) request.result.createObjectStore('save');
+    };
+    request.onerror = () => reject(request.error || new Error('Falha ao abrir o armazenamento IndexedDB.'));
+    request.onblocked = () => reject(new Error('O armazenamento IndexedDB está bloqueado por outra aba.'));
+    request.onsuccess = () => {
+      const database = request.result;
+      let transaction;
+      try {
+        transaction = database.transaction('save', 'readwrite');
+        transaction.objectStore('save').put(S, 'main');
+      } catch (error) {
+        database.close();
+        reject(error);
+        return;
+      }
+      transaction.oncomplete = () => {
+        database.close();
+        resolve(localStorageError
+          ? 'A descoberta foi salva no IndexedDB, mas a cópia de contingência do navegador não pôde ser atualizada.'
+          : null);
+      };
+      transaction.onerror = () => {
+        database.close();
+        reject(transaction.error || new Error('Falha ao salvar a descoberta no IndexedDB.'));
+      };
+      transaction.onabort = () => {
+        database.close();
+        reject(transaction.error || new Error('O salvamento da descoberta foi cancelado.'));
+      };
+    };
+  });
+}
+
+async function openEgg(type) {
+  const previousState = JSON.stringify(S);
+  const previousTeamCode = generatedTeamCode;
+  let persisted = false;
   try {
     const result = MonCardsDiscovery.openEgg(S, type, { ...C.discovery, monsters: C.monsters });
+    S.pendingDiscovery = { ...S.pendingDiscovery, returnView: view };
     generatedTeamCode = '';
     log('Espécie descoberta', `${result.speciesId}${result.duplicateConverted ? ' · duplicata convertida' : ''}`);
     save();
+    const warning = await persistDiscoveryState();
+    persisted = true;
     render();
+    if (warning) toast(warning);
   } catch (error) {
+    if (!persisted) {
+      S = JSON.parse(previousState);
+      generatedTeamCode = previousTeamCode;
+      save();
+    }
     toast(`O ovo não pôde ser aberto: ${error.message}`);
   }
 }
@@ -151,6 +229,70 @@ window.cards = renderCardsWithSpecimens;
 window.decks = renderDecksWithEditing;
 window.unequip = removeEquipment;
 
+let renderedDiscoveryKey = null;
+
+function renderDiscoveryOverlay() {
+  const root = document.querySelector('#monster-reveal-root');
+  if (!root) throw new Error('Contêiner da revelação de monstros ausente.');
+  const discovery = S?.pendingDiscovery;
+  if (!discovery) {
+    root.innerHTML = '';
+    document.body.classList.remove('monster-reveal-open');
+    renderedDiscoveryKey = null;
+    return;
+  }
+
+  document.body.classList.add('monster-reveal-open');
+  const key = `${discovery.instanceId}:${discovery.createdAt}`;
+  if (renderedDiscoveryKey === key) return;
+
+  const monster = discovery.duplicateConverted
+    ? null
+    : S.monsters.find(item => item.instanceId === discovery.instanceId);
+  const rewardContent = discovery.duplicateConverted
+    ? `<p class="monster-reveal-message">Duplicata convertida em ${C.discovery.eggs.basic.duplicateCoins} moedas.</p>`
+    : monster
+      ? `<div class="monster-reveal-card">${monsterCardByInstance(monster, 'large')}</div><p class="monster-reveal-message">Espécie: ${esc(definitionName(discovery.speciesId))} · Raridade Bronze</p>`
+      : `<p class="monster-reveal-message" role="alert">A descoberta ${esc(discovery.speciesId)} foi registrada, mas o exemplar não foi encontrado nos dados salvos.</p>`;
+  root.innerHTML = `<div class="monster-reveal-backdrop">
+    <section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="monster-reveal-title">
+      <h2 class="monster-reveal-heading" id="monster-reveal-title">${discovery.duplicateConverted ? 'RECOMPENSA DO OVO' : 'NOVO MONSTRO OBTIDO!'}</h2>
+      ${rewardContent}
+      <button class="btn" type="button" data-dismiss-discovery>CONTINUAR</button>
+    </section>
+  </div>`;
+  renderedDiscoveryKey = key;
+  requestAnimationFrame(() => root.querySelector('[data-dismiss-discovery]')?.focus());
+}
+
+function definitionName(speciesId) {
+  const definition = def(speciesId);
+  return definition ? definition.name : speciesId;
+}
+
+const originalRender = window.render;
+const validDiscoveryViews = ['inicio', 'estudar', 'baralhos', 'monstros', 'cartas', 'baus', 'itens', 'arena', 'historico', 'config'];
+window.render = function renderWithDiscovery() {
+  if (S?.pendingDiscovery) {
+    const returnView = validDiscoveryViews.includes(S.pendingDiscovery.returnView)
+      ? S.pendingDiscovery.returnView
+      : 'monstros';
+    if (S.pendingDiscovery.returnView !== returnView) {
+      S.pendingDiscovery = { ...S.pendingDiscovery, returnView };
+      save();
+    }
+    view = returnView;
+  }
+  originalRender();
+  renderDiscoveryOverlay();
+};
+
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.matches('[data-monster-illustration]')) {
+    event.target.closest('.monster-card-illustration')?.classList.add('image-missing');
+  }
+}, true);
+
 document.querySelector('#app').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -170,11 +312,6 @@ document.querySelector('#app').addEventListener('click', event => {
       render();
     }
   }
-  if (button.dataset.dismissDiscovery !== undefined) {
-    S.pendingDiscovery = null;
-    save();
-    render();
-  }
   if (button.hasAttribute('data-export-team')) exportActiveTeam();
   if (button.id === 'copyTeamCode') {
     const output = document.querySelector('#teamCodeOutput');
@@ -191,6 +328,17 @@ document.querySelector('#app').addEventListener('click', event => {
       toast('Código pronto. Selecione e copie o texto.');
     }
   }
+});
+
+document.querySelector('#monster-reveal-root').addEventListener('click', event => {
+  const button = event.target.closest('[data-dismiss-discovery]');
+  if (!button || !S.pendingDiscovery) return;
+  view = validDiscoveryViews.includes(S.pendingDiscovery.returnView)
+    ? S.pendingDiscovery.returnView
+    : 'monstros';
+  S.pendingDiscovery = null;
+  save();
+  render();
 });
 
 document.querySelector('#app').addEventListener('change', event => {
