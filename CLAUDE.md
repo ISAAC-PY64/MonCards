@@ -15,6 +15,9 @@ A interface e as mensagens são em **português (pt-BR)**. Mantenha esse idioma 
 - Sincronizar as cópias de `shared/` e `data/`: `npm run sync`.
 - Servidor local: `start-local.bat` / `start-local.ps1` / `./start-local.sh` abre `http://localhost:8000/MonCards/index.html`. Não funciona por `file://`.
 - Deploy: todo push na `main` dispara `.github/workflows/pages.yml`, que faz os testes, depois o backend (migrações e Edge Function) e por fim o site. **Push na `main` vai direto para os usuários e para o banco de produção.**
+  - O Supabase CLI está fixado na 3.7.0 (as opções mudam entre versões principais). As migrações vão por `.github/scripts/db-push.mjs`, que usa o pooler IPv4 (`aws-1-eu-central-1`), porque os runners não têm IPv6 e o token não tem permissão para ler a configuração do pooler.
+  - O token também não tem permissão de secrets: a origem permitida da função é gravada em `supabase/functions/game/origins.ts` no deploy, a partir de `vars.SITE_ORIGIN`.
+  - A migração `20261222000000_moncards_online.sql` **já foi aplicada em produção** (22/12/2026). Mudanças no banco vão em arquivos novos.
 
 ## Arquitetura: o servidor decide a economia
 
