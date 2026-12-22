@@ -193,7 +193,8 @@ function leaveGame() {
 // ---------- telas de acesso ----------
 
 function authScreen() {
-  const notice = App.authNotice ? `<p class="panel notice" role="status">${esc(App.authNotice)}</p>` : '';
+  const resend = App.pendingEmail ? `<br><button class="link" type="button" data-resend-confirmation>Reenviar e-mail de confirmação</button>` : '';
+  const notice = App.authNotice ? `<p class="panel notice" role="status">${esc(App.authNotice)}${resend}</p>` : '';
   const local = Backend.mode === 'local' ? '<p class="muted">Modo local de desenvolvimento: as contas ficam só neste navegador.</p>' : '';
   const views = {
     login: `<h1>Entrar</h1>${local}
@@ -666,7 +667,13 @@ document.addEventListener('click', async event => {
   if (App.busy && target.tagName === 'BUTTON' && !target.matches('[data-view], [data-auth-view]')) return;
   const data = target.dataset;
 
-  if (data.authView) { App.authView = data.authView; App.authNotice = ''; render(); return; }
+  if (data.authView) { App.authView = data.authView; App.authNotice = ''; App.pendingEmail = null; render(); return; }
+  if (target.hasAttribute('data-resend-confirmation')) {
+    target.disabled = true;
+    try { await Backend.auth.resendConfirmation(App.pendingEmail); toast('E-mail de confirmação reenviado. Veja também o spam.'); }
+    catch (error) { toast(error.message); target.disabled = false; }
+    return;
+  }
   if (target.hasAttribute('data-sign-out')) { await Backend.auth.signOut(); return; }
   if (data.view) { App.view = data.view; App.selectedMonster = null; if (data.view === 'historico') App.activity = null; if (data.view === 'batalha') battleOpened(); render(); window.scrollTo({ top: 0 }); return; }
   if (data.monsterSelect) { App.selectedMonster = App.overlayOpener = data.monsterSelect; render(); return; }
@@ -782,14 +789,27 @@ document.addEventListener('submit', async event => {
     try { await task(); } catch (error) { toast(error.message); } finally { if (submit && document.body.contains(submit)) submit.disabled = false; }
   };
 
-  if (form.id === 'loginForm') return withButton(() => Backend.auth.signIn(fields.email.trim(), fields.password));
+  if (form.id === 'loginForm') {
+    if (submit) submit.disabled = true;
+    try {
+      await Backend.auth.signIn(fields.email.trim(), fields.password);
+      App.pendingEmail = null;
+    } catch (error) {
+      if (error.code === 'email_not_confirmed') { App.pendingEmail = fields.email.trim(); App.authNotice = error.message; render(); }
+      else toast(error.message);
+    } finally {
+      if (submit && document.body.contains(submit)) submit.disabled = false;
+    }
+    return;
+  }
   if (form.id === 'signupForm') {
     if (fields.password !== fields.password2) return toast('As senhas não são iguais.');
     return withButton(async () => {
       const { needsConfirmation } = await Backend.auth.signUp(fields.email.trim(), fields.password);
       if (needsConfirmation) {
         App.authView = 'login';
-        App.authNotice = 'Conta criada! Enviamos um e-mail de confirmação. Abra o link e depois entre com sua senha.';
+        App.pendingEmail = fields.email.trim();
+        App.authNotice = 'Conta criada! Enviamos um e-mail de confirmação: toque no link (pode ser em qualquer aparelho). Não chegou em alguns minutos? Veja o spam.';
         render();
       }
     });

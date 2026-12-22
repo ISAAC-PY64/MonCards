@@ -6,7 +6,7 @@
 //   e guarda tudo no localStorage. Serve para desenvolver e testar sem o Supabase.
 //
 // Interface:
-//   mode, auth.{session, onChange, signUp, signIn, verifyEmailLink, signOut, requestPasswordReset, updatePassword}
+//   mode, auth.{session, onChange, signUp, signIn, resendConfirmation, verifyEmailLink, signOut, requestPasswordReset, updatePassword}
 //   act(action, payload) -> { state, version, result }   (erro: Error com .code)
 //   loadPlayer() -> { profile, state, version } | null
 //   decks.{list, create, update, remove}, flashcards.{list, create, update, remove}
@@ -23,17 +23,18 @@ const MonCardsBackend = (() => {
     const message = String(error?.message || error || '');
     const known = [
       [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
-      [/email not confirmed/i, 'Confirme seu e-mail antes de entrar. Procure a mensagem na sua caixa de entrada.'],
+      [/email not confirmed/i, 'Seu e-mail ainda não foi confirmado. Procure a mensagem na caixa de entrada e no spam.', 'email_not_confirmed'],
       [/otp_expired|expired|(token|otp|link)\b.*invalid/i, 'Este link expirou ou já foi usado. Entre com seu e-mail e senha ou peça um novo link.'],
       [/user already registered/i, 'Já existe uma conta com este e-mail.'],
       [/password should be at least/i, 'A senha precisa ter pelo menos 8 caracteres.'],
+      [/security purposes|after \d+ seconds/i, 'Aguarde um minuto antes de pedir outro e-mail.'],
       [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'],
       [/not authorized/i, 'O envio de e-mails do site ainda não está liberado para este endereço. Avise o responsável pelo MonCards.'],
       [/error sending|sending (confirmation|recovery) email/i, 'Não foi possível enviar o e-mail agora. Tente novamente mais tarde.'],
       [/failed to fetch|network/i, 'Sem conexão com o servidor. Verifique sua internet.']
     ];
     const match = known.find(([pattern]) => pattern.test(message));
-    return gameError(match ? match[1] : `Não foi possível concluir: ${message}`, 'auth');
+    return gameError(match ? match[1] : `Não foi possível concluir: ${message}`, match?.[2] || 'auth');
   }
 
   // ---------------- Supabase ----------------
@@ -64,7 +65,16 @@ const MonCardsBackend = (() => {
       async signUp(email, password) {
         const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: siteUrl() } });
         if (error) throw translateAuthError(error);
+        // E-mail já cadastrado e confirmado: o Supabase não envia nada e devolve um usuário sem
+        // identidades (para não revelar quem tem conta). Avisamos o próprio jogador.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          throw gameError('Já existe uma conta com este e-mail. Entre com sua senha ou use "Esqueci minha senha".', 'already_registered');
+        }
         return { needsConfirmation: !data.session };
+      },
+      async resendConfirmation(email) {
+        const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: siteUrl() } });
+        if (error) throw translateAuthError(error);
       },
       async signIn(email, password) {
         const { error } = await client.auth.signInWithPassword({ email, password });
@@ -203,6 +213,9 @@ const MonCardsBackend = (() => {
         if (!entry) throw gameError('E-mail ou senha incorretos.', 'auth');
         localStorage.setItem(SESSION_KEY, entry[0]);
         emit('SIGNED_IN');
+      },
+      async resendConfirmation() {
+        throw gameError('No modo local não há e-mails de confirmação.', 'auth');
       },
       async verifyEmailLink() {
         throw gameError('Links de e-mail só funcionam no site publicado.', 'auth');

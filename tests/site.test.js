@@ -75,3 +75,10 @@ test('links de e-mail funcionam em qualquer aparelho (token_hash, não PKCE)', (
   assert.match(read('js/backend.js'), /verifyOtp\(\{ token_hash: tokenHash, type \}\)/);
   assert.doesNotMatch(read('js/app.js'), /mesmo (aparelho|navegador)/);
 });
+
+test('cadastro com e-mail já existente avisa em vez de dizer que enviou o e-mail', () => {
+  const backend = read('js/backend.js');
+  assert.match(backend, /identities\.length === 0/);
+  assert.match(backend, /auth\.resend\(\{ type: 'signup'/);
+  assert.match(read('js/app.js'), /data-resend-confirmation/);
+});
