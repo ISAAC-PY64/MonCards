@@ -2,6 +2,7 @@
 // Recebe { action, payload } de um jogador logado, aplica as regras de shared/ e grava
 // com public.commit_game (transação única, com verificação de versão).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { DEFAULT_ALLOWED_ORIGINS } from './origins.ts';
 
 // Módulos compartilhados (cópias geradas por `npm run sync`). A ordem importa.
 import '../_shared/moncards/economy.js';
@@ -53,7 +54,7 @@ const admin = createClient(
 );
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || '*').split(',').map(origin => origin.trim());
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || DEFAULT_ALLOWED_ORIGINS.join(',') || '*').split(',').map(origin => origin.trim()).filter(Boolean);
 
 function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get('origin') || '';

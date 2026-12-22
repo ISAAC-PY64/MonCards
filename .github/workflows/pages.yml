@@ -70,8 +70,17 @@ jobs:
         # Pelo pooler IPv4 (os runners do GitHub não têm IPv6). Veja .github/scripts/db-push.mjs.
         run: node .github/scripts/db-push.mjs
       - name: Restrict the function to the site address
+        # Grava SITE_ORIGIN no código da função (não exige permissão de secrets no token).
         if: vars.SITE_ORIGIN != ''
-        run: supabase secrets set ALLOWED_ORIGINS="${{ vars.SITE_ORIGIN }}" --yes
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          node -e '
+            const origins = process.env.SITE_ORIGIN.split(",").map(o => o.trim()).filter(Boolean);
+            if (!origins.every(o => /^https?:\/\/[^/\s]+$/.test(o))) throw new Error("SITE_ORIGIN inválido: use só esquema e domínio, sem barra no fim.");
+            require("fs").writeFileSync("supabase/functions/game/origins.ts",
+              "export const DEFAULT_ALLOWED_ORIGINS: string[] = " + JSON.stringify(origins) + ";\n");
+          '
       - name: Deploy Edge Function
         run: supabase functions deploy game --use-api --no-verify-jwt --yes
 

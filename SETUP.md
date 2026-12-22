@@ -110,7 +110,6 @@ Se preferir não usar o GitHub Actions para o backend, instale o [Node.js](https
 npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase db push --remote
-npx supabase secrets set ALLOWED_ORIGINS=https://isaac-py64.github.io
 npx supabase functions deploy game --use-api --no-verify-jwt
 ```
 
