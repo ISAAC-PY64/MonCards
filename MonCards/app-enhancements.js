@@ -28,17 +28,18 @@ function monsterCollectionEntry(monster) {
     ? 100
     : Math.max(0, Math.min(100, monster.xp / requiredXp * 100));
   const progressLabel = monster.level >= 50 ? 'Nível máximo' : `${monster.xp}/${requiredXp} XP`;
-  const equipped = (monster.equipment || []).map(id => cardDef(id)?.name || id).join(', ') || 'nenhuma';
   return `<div class="monster-collection-entry ${cosmeticClass()}">
-    ${monsterCardByInstance(monster, 'small', { selectionId: monster.instanceId })}
+    <div class="collection-monster-card">
+      ${monsterCardByInstance(monster, 'small', { selectionId: monster.instanceId })}
+      <span class="equipped-card-count">Cartas equipadas: ${(monster.equipment || []).length}/${slots}</span>
+    </div>
     <div class="panel monster-entry-actions">
       <label><input style="width:auto" type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
       <div class="monster-progression">
         <div class="bar" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><i style="width:${progress}%"></i></div>
         <small>${esc(progressLabel)}</small>
       </div>
-      <p class="tag">Exemplar ${esc(monster.instanceId)} · Slots: ${slots} · Equipadas: ${esc(equipped)}</p>
-      ${(monster.equipment || []).map(id => `<button class="btn warn" data-unequip="${esc(monster.instanceId)}" data-card="${esc(id)}">Remover ${esc(cardDef(id)?.name || id)}</button>`).join('')}
+      <small>${slots} espaço(s) para cartas</small>
     </div>
   </div>`;
 }
@@ -52,17 +53,15 @@ function renderMonstersAndEggs() {
     { selectionId: monster.instanceId }
   )).join('');
   return `<h1>Monstros e descobertas</h1>
-    <p class="muted">A coleção mostra somente espécies que você possui ou já descobriu. Cada exemplar tem um identificador próprio.</p>
     <div class="panel"><h2>Equipe ativa (${active.length}/3)</h2><p>Ative até três exemplares distintos para exportar uma equipe ao MonCards Battle.</p>
       <div class="monster-active-team-grid">${activeTeamCards || '<p class="muted">Nenhum monstro ativo.</p>'}</div>
       <button class="btn gold" data-export-team ${active.length === 3 ? '' : 'disabled'}>Gerar código da equipe</button>
-      <p class="muted">Copie o código gerado e cole no MonCards Battle. Inclui os três exemplares, níveis, variações individuais e cartas equipadas.</p>
       <textarea id="teamCodeOutput" rows="5" readonly aria-label="Código da equipe" placeholder="O código aparecerá aqui após gerar a equipe." ${generatedTeamCode ? '' : 'hidden'}>${esc(generatedTeamCode)}</textarea>
       <button class="btn alt" id="copyTeamCode" ${generatedTeamCode ? '' : 'hidden'}>Copiar código</button>
-      <small>O código é codificado e validado contra os catálogos. Como o jogo é offline, não comprova criptograficamente a propriedade do perfil ou das cartas.</small>
     </div>
-    <div class="grid">${S.monsters.map(monsterCollectionEntry).join('') || '<p class="panel">Nenhum monstro descoberto.</p>'}</div>
-    <div class="panel"><h2>Loja de ovos</h2><p>Ovo básico: ${egg.price} moedas. As probabilidades são configuradas no catálogo local.</p>
+    <h2>Minha coleção de monstros</h2>
+    <div class="monster-collection-grid">${S.monsters.map(monsterCollectionEntry).join('') || '<p class="panel">Nenhum monstro descoberto.</p>'}</div>
+    <div class="panel"><h2>Loja de ovos</h2><p>Ovo básico: ${egg.price} moedas.</p>
       <p>Ovos básicos: <b>${S.eggs.basic || 0}</b></p>
       <div class="row"><button class="btn" data-buy-egg="basic" ${S.profile.coins < egg.price ? 'disabled' : ''}>Comprar ovo</button>
       <button class="btn alt" data-open-egg="basic" ${!S.eggs.basic || S.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div>
@@ -71,7 +70,7 @@ function renderMonstersAndEggs() {
     <div class="panel"><h2>Histórico de descobertas</h2>${S.discoveryHistory.map(item => `<p><b>${esc(item.speciesId)}</b> · ${new Date(item.createdAt).toLocaleString('pt-BR')} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
 }
 
-function renderCardsWithSpecimens() {
+function visibleCollectionCards() {
   const rarities = ['Todos', 'Bronze', 'Prata', 'Ouro'];
   const categories = ['Todos', ...new Set(C.cards.map(card => card.category))];
   const elements = ['Todos', 'Universal', ...new Set(C.cards.filter(card => card.compatibility !== 'universal').map(card => card.compatibility))];
@@ -82,15 +81,82 @@ function renderCardsWithSpecimens() {
       (cardFilter.element === 'Todos' || (cardFilter.element === 'Universal'
         ? item.card.compatibility === 'universal'
         : item.card.compatibility === cardFilter.element)));
-  return `<h1>Coleção de cartas</h1><p class="muted">Cartas universais e elementais. Cartas equipadas não podem ser fundidas.</p>
+  return { rarities, categories, elements, visible };
+}
+
+function renderCardsWithSpecimens() {
+  const { rarities, categories, elements, visible } = visibleCollectionCards();
+  return `<h1>Coleção</h1>
+    <h2>Monstros</h2>
+    <div class="monster-collection-grid">${S.monsters.map(monsterCollectionEntry).join('') || '<p class="panel">Nenhum monstro na coleção.</p>'}</div>
+    <div class="collection-effect-cards">
+      <h2>Cartas de efeito</h2>
+      <p class="muted">Toque em um monstro para ver a carta e escolher quais efeitos equipar.</p>
     <div class="panel"><h2>Filtros</h2><div class="row">
       <div><label>Raridade</label><select id="cardRarity">${rarities.map(value => `<option ${cardFilter.rarity === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div>
       <div><label>Categoria</label><select id="cardCategory">${categories.map(value => `<option ${cardFilter.category === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div>
       <div><label>Elemento</label><select id="cardElement">${elements.map(value => `<option ${cardFilter.element === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div>
     </div></div>
-    <div class="panel"><h2>Equipar carta</h2><label>Exemplar</label><select id="equipMonster">${S.monsters.map(monster => `<option value="${esc(monster.instanceId)}">${esc(def(monster.monsterId || monster.id).name)} · N${monster.level} · ${esc(monster.instanceId)}</option>`).join('')}</select>
-      <label>Carta</label><select id="equipCard">${S.collection.map((id, index) => `<option value="${index}">${esc(cardDef(id)?.name || id)} (${esc(cardDef(id)?.rarity || '?')})</option>`).join('')}</select><button class="btn" id="equipBtn" ${!S.collection.length ? 'disabled' : ''}>Equipar</button>
-    </div><div class="grid">${visible.map(item => cardVisual(item.card, item.index)).join('') || '<p class="panel">Nenhuma carta corresponde aos filtros atuais.</p>'}</div>`;
+    <div class="effect-card-collection-grid">${visible.map(item => cardVisual(item.card, item.index)).join('') || '<p class="panel">Nenhuma carta corresponde aos filtros atuais.</p>'}</div>
+    </div>`;
+}
+
+function equipmentCardChoice(card, actionAttributes, buttonLabel) {
+  const bonus = Object.entries(card.bonus || {}).map(([key, value]) =>
+    `+${value} ${({ attack: 'ATQ', defense: 'DEF', hp: 'HP', speed: 'VEL', elementDamage: 'Dano elemental', resistance: 'Resistência' })[key] || key}`
+  ).join(' · ');
+  return `<article class="card ${esc(card.rarity)} equipment-card-choice">
+    <div class="card-head"><span>${esc(card.category)}</span><small>${esc(card.rarity)}</small></div>
+    <div class="card-art"><img src="./Assets/${esc(card.image)}" alt=""></div>
+    <h3>${esc(card.name)}</h3><div class="card-bonus">${esc(bonus)}</div>
+    <p>${esc(card.description)}</p><button class="btn alt" type="button" ${actionAttributes}>${buttonLabel}</button>
+  </article>`;
+}
+
+function monsterEquipmentOptions(monster) {
+  const slots = monster.level >= 30 ? 3 : monster.level >= 15 ? 2 : monster.level >= 5 ? 1 : 0;
+  const equipped = monster.equipment || [];
+  const compatible = (card) => card.compatibility === 'universal' ||
+    card.compatibility === def(monster.monsterId || monster.id).element;
+  const available = visibleCollectionCards().visible.filter(item => compatible(item.card));
+  const canEquip = equipped.length < slots;
+  return `<section class="monster-equipment-options" aria-label="Cartas de efeito">
+    <h2>Cartas de efeito</h2>
+    <p>Cartas equipadas: ${equipped.length}/${slots}</p>
+    ${!slots ? '<p class="muted">O primeiro espaço é liberado no nível 5.</p>' : ''}
+    <div class="equipment-card-grid">${available.map(item => equipmentCardChoice(
+      item.card,
+      `data-equip-card-index="${item.index}" data-monster-instance="${esc(monster.instanceId)}" ${canEquip ? '' : 'disabled'}`,
+      'Equipar'
+    )).join('') || '<p class="panel">Não há cartas compatíveis disponíveis.</p>'}</div>
+    ${equipped.length ? `<h3>Equipadas</h3><div class="equipment-card-grid">${equipped.map((id, index) => {
+      const card = cardDef(id);
+      return card ? equipmentCardChoice(card,
+        `data-unequip-card-index="${index}" data-monster-instance="${esc(monster.instanceId)}"`,
+        'Desequipar'
+      ) : '';
+    }).join('')}</div>` : ''}
+  </section>`;
+}
+
+function equipCollectionCard(instanceId, index) {
+  const monster = specimenById(instanceId);
+  const cardId = S.collection[index];
+  const card = cardDef(cardId);
+  if (!monster || !card) return toast('Esta carta não está mais disponível.');
+  const slots = monster.level >= 30 ? 3 : monster.level >= 15 ? 2 : monster.level >= 5 ? 1 : 0;
+  if ((monster.equipment || []).length >= slots) return toast('Não há espaço livre neste monstro.');
+  if (card.compatibility !== 'universal' &&
+    card.compatibility !== def(monster.monsterId || monster.id).element) {
+    return toast('Esta carta não combina com o elemento do monstro.');
+  }
+  monster.equipment = monster.equipment || [];
+  monster.equipment.push(cardId);
+  S.collection.splice(index, 1);
+  generatedTeamCode = '';
+  log('Carta equipada', `${card.name} em ${def(monster.monsterId || monster.id).name}`);
+  save();
+  render();
 }
 
 function renderDecksWithEditing() {
@@ -105,7 +171,9 @@ function removeEquipment(instanceId, cardId) {
   const monster = specimenById(instanceId);
   if (!monster) return;
   generatedTeamCode = '';
-  monster.equipment = (monster.equipment || []).filter(id => id !== cardId);
+  const index = (monster.equipment || []).indexOf(cardId);
+  if (index < 0) return;
+  monster.equipment.splice(index, 1);
   S.collection.push(cardId);
   log('Carta removida', `${cardDef(cardId)?.name || cardId} de ${def(monster.monsterId || monster.id).name}`);
   save();
@@ -294,12 +362,18 @@ function renderDiscoveryOverlay() {
       : null;
     if (monster) {
       document.body.classList.add('monster-reveal-open');
-      const key = `card:${monster.instanceId}`;
+      const key = `card:${monster.instanceId}:${JSON.stringify({
+        equipment: monster.equipment || [],
+        collection: S.collection,
+        active: monster.active
+      })}`;
       if (renderedDiscoveryKey === key) return;
       const name = definitionName(monster.monsterId || monster.id);
       root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-monster-card-backdrop>
-        <section class="monster-card-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta ampliada de ${esc(name)}">
+        <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
+          <div class="equipment-modal-heading"><h2>${esc(name)}</h2><button class="btn alt" type="button" data-close-monster-card>Fechar</button></div>
           <div class="monster-reveal-card">${monsterCardByInstance(monster, 'large')}</div>
+          ${monsterEquipmentOptions(monster)}
         </section>
       </div>`;
       renderedDiscoveryKey = key;
@@ -343,7 +417,7 @@ function definitionName(speciesId) {
 }
 
 const originalRender = window.render;
-const validDiscoveryViews = ['inicio', 'estudar', 'baralhos', 'monstros', 'cartas', 'baus', 'itens', 'arena', 'historico', 'config'];
+const validDiscoveryViews = ['inicio', 'estudar', 'baralhos', 'monstros', 'cartas', 'baus', 'historico', 'config'];
 window.render = function renderWithDiscovery() {
   if (S?.pendingDiscovery) {
     const returnView = validDiscoveryViews.includes(S.pendingDiscovery.returnView)
@@ -417,6 +491,27 @@ document.querySelector('#app').addEventListener('keydown', event => {
 });
 
 document.querySelector('#monster-reveal-root').addEventListener('click', event => {
+  const equipButton = event.target.closest('[data-equip-card-index]');
+  if (equipButton) {
+    equipCollectionCard(equipButton.dataset.monsterInstance, Number(equipButton.dataset.equipCardIndex));
+    return;
+  }
+
+  const unequipButton = event.target.closest('[data-unequip-card-index]');
+  if (unequipButton) {
+    const monster = specimenById(unequipButton.dataset.monsterInstance);
+    const cardId = monster?.equipment?.[Number(unequipButton.dataset.unequipCardIndex)];
+    if (monster && cardId) removeEquipment(monster.instanceId, cardId);
+    return;
+  }
+
+  const closeButton = event.target.closest('[data-close-monster-card]');
+  if (closeButton) {
+    selectedMonsterInstanceId = null;
+    render();
+    return;
+  }
+
   const button = event.target.closest('[data-dismiss-discovery]');
   if (button && S.pendingDiscovery) {
     view = validDiscoveryViews.includes(S.pendingDiscovery.returnView)

@@ -1,4 +1,4 @@
-const CACHE = 'moncards-suite-v1.2.3';
+const CACHE = 'moncards-suite-v1.2.5';
 const FILES = [
   './',
   './index.html',
@@ -36,17 +36,12 @@ const FILES = [
   './Assets/Cards/Elements/electric.svg',
   './Assets/Cards/Elements/earth.svg',
   './Assets/Cards/Elements/ice.svg',
-  './Assets/Items/potion.svg',
-  './Assets/Items/fusion-dust.svg',
-  './Assets/Items/arena-ticket.svg',
-  './Assets/Items/training-essence.svg',
-  './Assets/Items/frame-pigment.svg',
-  './Assets/Backgrounds/arena.svg',
   './Assets/Effects/impact.svg',
   './shared/identity.js',
   './shared/team-transfer.js',
   './shared/engine.js',
   './shared/progression.js',
+  './shared/study-rewards.js',
   './data/monsters.json',
   './data/cards.json',
   './data/elements.json',

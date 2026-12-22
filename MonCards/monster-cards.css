@@ -482,3 +482,251 @@
     font-size: 7px;
   }
 }
+
+.monster-collection-grid,
+.effect-card-collection-grid,
+.equipment-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.monster-collection-entry {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid #d5c6a9;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #fffdf8, #f3ead9);
+  box-shadow: 0 7px 18px #3a32240c;
+}
+
+.collection-monster-card {
+  width: min(100%, 245px);
+}
+
+.collection-monster-card .monster-card-design--small {
+  width: 100%;
+}
+
+.equipped-card-count {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 6px 11px;
+  border: 1px solid #bda56f;
+  border-radius: 999px;
+  background: #f0e5cd;
+  color: #435844;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.monster-entry-actions {
+  align-self: stretch;
+  margin: 10px 0 0;
+  padding: 12px;
+}
+
+.monster-entry-actions label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.monster-entry-actions label input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.monster-progression {
+  margin: 10px 0 6px;
+}
+
+.collection-effect-cards {
+  margin-top: 28px;
+}
+
+.collection-effect-cards > h2 {
+  margin-bottom: 5px;
+}
+
+.effect-card-collection-grid .card {
+  width: 100%;
+}
+
+.equipment-modal-dialog {
+  width: min(100%, 1040px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid #c6a968;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #293a36f5, #202633f5);
+  box-shadow: 0 24px 80px #0009, inset 0 0 0 3px #ffffff0a;
+}
+
+.equipment-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.equipment-modal-heading h2 {
+  margin: 0;
+  color: #f1d59a;
+  font-family: var(--heading);
+}
+
+.equipment-modal-dialog .monster-reveal-card .monster-card-design--large {
+  width: min(100%, 360px);
+}
+
+.monster-equipment-options {
+  margin: 20px auto 0;
+}
+
+.monster-equipment-options > h2,
+.monster-equipment-options > h3 {
+  color: #f1d59a;
+}
+
+.monster-equipment-options > p {
+  color: #e3dfeb;
+}
+
+.equipment-card-grid .equipment-card-choice {
+  min-width: 0;
+}
+
+.equipment-card-choice > button {
+  width: 100%;
+  margin-top: auto;
+}
+
+.equipment-modal-dialog .equipment-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
+.chest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+}
+
+.chest-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  overflow: hidden;
+  border: 2px solid #9a8056;
+  border-radius: 20px;
+  background: linear-gradient(155deg, #6d4b35, #302a2b 55%, #1f2928);
+  color: #fff7e6;
+  text-align: center;
+  box-shadow: inset 0 0 0 3px #ffffff12, 0 12px 24px #30231624;
+}
+
+.chest-card::before {
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #f3d58c60;
+  border-radius: 14px;
+  content: "";
+  pointer-events: none;
+}
+
+.chest-card--intermediario {
+  border-color: #9fb6c5;
+  background: linear-gradient(155deg, #45647b, #293647 56%, #1c282b);
+}
+
+.chest-card--avancado {
+  border-color: #e5bf61;
+  background: radial-gradient(ellipse at 50% 0, #eac45b44, transparent 50%), linear-gradient(155deg, #574677, #302c40 56%, #211f2d);
+  box-shadow: inset 0 0 0 3px #f4d9851a, 0 12px 26px #3023162c;
+}
+
+.chest-art {
+  display: grid;
+  width: 108px;
+  height: 92px;
+  place-items: center;
+  margin: 8px 0 12px;
+  border: 1px solid #f3d58c72;
+  border-radius: 18px 18px 25px 25px;
+  background: linear-gradient(145deg, #d2a35a, #81532e 52%, #49342c);
+  box-shadow: inset 0 0 0 5px #38292155, 0 8px 18px #0005;
+  font-size: 48px;
+}
+
+.chest-card--intermediario .chest-art {
+  border-color: #d7efff;
+  background: linear-gradient(145deg, #d7e6ed, #7191a9 52%, #3b5167);
+}
+
+.chest-card--avancado .chest-art {
+  border-color: #ffe58f;
+  background: linear-gradient(145deg, #ffeb9d, #c99b39 52%, #7c552b);
+  box-shadow: inset 0 0 0 5px #5d442e55, 0 0 24px #f6d05c45;
+}
+
+.chest-ribbon {
+  padding: 4px 11px;
+  border: 1px solid #f1d59a88;
+  border-radius: 999px;
+  background: #111a1ccc;
+  color: #f3d994;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+
+.chest-card h2 {
+  margin: 10px 0 2px;
+  color: #fff3d4;
+  font-family: var(--heading);
+}
+
+.chest-card p {
+  min-height: 2.8em;
+  margin: 4px 0 10px;
+  color: #e5dfd1;
+}
+
+.chest-price {
+  margin: auto 0 12px;
+  color: #f3d994;
+  font-size: 1.3rem;
+  font-weight: 850;
+}
+
+.chest-card .btn {
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .equipment-modal-dialog {
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .monster-collection-grid,
+  .effect-card-collection-grid,
+  .equipment-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .collection-monster-card {
+    width: min(100%, 270px);
+  }
+}

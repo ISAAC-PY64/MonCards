@@ -38,7 +38,8 @@ function loadServiceWorker() {
       'moncards-suite-v1.1.9',
       'moncards-battle-v6.0.2',
       'moncards-suite-v1.2.2',
-      'moncards-suite-v1.2.3'
+      'moncards-suite-v1.2.3',
+      'moncards-suite-v1.2.4'
     ]),
     delete: key => {
       deletedCaches.push(key);
@@ -72,6 +73,7 @@ test('ativa imediatamente o service worker novo após pré-carregar os arquivos'
   assert.equal(precachedRequests.length, fetchedRequests.length);
   assert.ok(fetchedRequests.every(request => request.cache === 'reload'));
   assert.ok(fetchedRequests.some(request => request.url.endsWith('/style.css')));
+  assert.ok(fetchedRequests.some(request => request.url.endsWith('/shared/study-rewards.js')));
   assert.ok(calls.includes('skipWaiting'));
 });
 
@@ -82,6 +84,11 @@ test('reivindica os clientes e remove apenas caches antigos do MonCards', async 
   handlers.get('activate')({ waitUntil: task => { activationTask = task; } });
   await activationTask;
 
-  assert.deepEqual(deletedCaches, ['moncards-suite-v1.1.9', 'moncards-suite-v1.2.2']);
+  assert.deepEqual(deletedCaches, [
+    'moncards-suite-v1.1.9',
+    'moncards-suite-v1.2.2',
+    'moncards-suite-v1.2.3',
+    'moncards-suite-v1.2.4'
+  ]);
   assert.ok(calls.includes('claim'));
 });
