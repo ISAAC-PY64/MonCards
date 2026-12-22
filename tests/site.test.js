@@ -63,3 +63,15 @@ test('o progresso do app antigo é só lido, nunca apagado', () => {
   assert.match(source, /function detectLegacySave/);
   assert.doesNotMatch(source, /deleteDatabase|localStorage\.(removeItem|clear)\(/);
 });
+
+test('links de e-mail funcionam em qualquer aparelho (token_hash, não PKCE)', () => {
+  const root = path.join(__dirname, '..', 'supabase', 'templates');
+  for (const [file, type] of [['confirmacao.html', 'email'], ['recuperacao.html', 'recovery']]) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(html, new RegExp(`\\{\\{ \\.SiteURL \\}\\}\\?token_hash=\\{\\{ \\.TokenHash \\}\\}&type=${type}"`), file);
+    assert.doesNotMatch(html, /ConfirmationURL|mesmo (aparelho|navegador)/, file);
+  }
+  assert.match(read('js/app.js'), /params\.get\('token_hash'\)/);
+  assert.match(read('js/backend.js'), /verifyOtp\(\{ token_hash: tokenHash, type \}\)/);
+  assert.doesNotMatch(read('js/app.js'), /mesmo (aparelho|navegador)/);
+});

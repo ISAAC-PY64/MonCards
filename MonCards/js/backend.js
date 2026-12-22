@@ -6,7 +6,7 @@
 //   e guarda tudo no localStorage. Serve para desenvolver e testar sem o Supabase.
 //
 // Interface:
-//   mode, auth.{session, onChange, signUp, signIn, signOut, requestPasswordReset, updatePassword}
+//   mode, auth.{session, onChange, signUp, signIn, verifyEmailLink, signOut, requestPasswordReset, updatePassword}
 //   act(action, payload) -> { state, version, result }   (erro: Error com .code)
 //   loadPlayer() -> { profile, state, version } | null
 //   decks.{list, create, update, remove}, flashcards.{list, create, update, remove}
@@ -24,6 +24,7 @@ const MonCardsBackend = (() => {
     const known = [
       [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
       [/email not confirmed/i, 'Confirme seu e-mail antes de entrar. Procure a mensagem na sua caixa de entrada.'],
+      [/otp_expired|expired|(token|otp|link)\b.*invalid/i, 'Este link expirou ou já foi usado. Entre com seu e-mail e senha ou peça um novo link.'],
       [/user already registered/i, 'Já existe uma conta com este e-mail.'],
       [/password should be at least/i, 'A senha precisa ter pelo menos 8 caracteres.'],
       [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'],
@@ -67,6 +68,12 @@ const MonCardsBackend = (() => {
       },
       async signIn(email, password) {
         const { error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw translateAuthError(error);
+      },
+      // Links dos e-mails (modelos em supabase/templates): ?token_hash=...&type=email|recovery.
+      // Funciona em qualquer aparelho, não só no navegador em que a conta foi criada.
+      async verifyEmailLink(tokenHash, type) {
+        const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
         if (error) throw translateAuthError(error);
       },
       async signOut() {
@@ -196,6 +203,9 @@ const MonCardsBackend = (() => {
         if (!entry) throw gameError('E-mail ou senha incorretos.', 'auth');
         localStorage.setItem(SESSION_KEY, entry[0]);
         emit('SIGNED_IN');
+      },
+      async verifyEmailLink() {
+        throw gameError('Links de e-mail só funcionam no site publicado.', 'auth');
       },
       async signOut() {
         localStorage.removeItem(SESSION_KEY);

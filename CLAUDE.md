@@ -69,7 +69,7 @@ Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha
 - `monster-card.js` desenha a carta de monstro, e `monster-cards.css` tem o estilo dela e dos modais.
 - Na Conta, se o navegador ainda tiver o progresso do app offline antigo (IndexedDB `MonCardsDB`, localStorage `moncards-*`), aparece um botão para baixar uma cópia. Esses dados são só lidos, nunca apagados. `MonCards-Battle/index.html` redireciona o endereço antigo do Battle para o site.
 - `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). O responsável e o contato (`moncards.app@gmail.com`) foram informados pelo dono do projeto; não os altere sem pedido.
-- E-mails de login saem pelo SMTP do Gmail do projeto, configurado no painel do Supabase. Os modelos em português ficam em `supabase/templates/` e são colados no painel.
+- E-mails de login saem pelo SMTP do Gmail do projeto, configurado no painel do Supabase. Os modelos em português ficam em `supabase/templates/` e são colados no painel. Os links usam `{{ .SiteURL }}?token_hash=…&type=email|recovery`, e o `boot` do `app.js` chama `verifyOtp`; assim a confirmação e a nova senha funcionam em qualquer aparelho, não só no navegador do cadastro (o fluxo PKCE com `?code=` continua aceito).
 
 ### Service worker (`MonCards/sw.js`)
 

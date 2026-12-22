@@ -805,9 +805,11 @@ document.addEventListener('submit', async event => {
   if (form.id === 'newPasswordForm' || form.id === 'passwordForm') {
     return withButton(async () => {
       await Backend.auth.updatePassword(fields.password);
+      const wasRecovery = App.recovery;
       App.recovery = false;
       toast('Senha atualizada.');
-      render();
+      if (wasRecovery && App.session && !App.state) await enterGame(App.session);
+      else render();
     });
   }
   if (form.id === 'onboardingForm') {
@@ -916,12 +918,28 @@ async function loadCatalogs() {
   const hash = new URLSearchParams(location.hash.slice(1));
   const urlError = params.get('error_description') || hash.get('error_description');
   const cameFromEmail = params.has('code') || hash.has('access_token');
+  const tokenHash = params.get('token_hash');
+  const linkType = params.get('type');
 
   Backend.auth.onChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') { App.recovery = true; App.session = session; render(); return; }
     if (event === 'SIGNED_OUT' || !session) { leaveGame(); return; }
+    if (App.recovery) { App.session = session; render(); return; }
     if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') enterGame(session);
   });
+
+  // Link do e-mail de confirmação ou de nova senha: vale em qualquer aparelho e já entra na conta.
+  if (tokenHash && ['email', 'signup', 'recovery'].includes(linkType)) {
+    if (linkType === 'recovery') App.recovery = true;
+    renderMessage(linkType === 'recovery' ? 'Verificando o link…' : 'Confirmando seu e-mail…');
+    try {
+      await Backend.auth.verifyEmailLink(tokenHash, linkType);
+      if (linkType !== 'recovery') toast('E-mail confirmado. Bem-vindo ao MonCards!');
+    } catch (error) {
+      App.recovery = false;
+      App.authNotice = error.message;
+    }
+  }
 
   let session = null;
   try {
@@ -930,8 +948,8 @@ async function loadCatalogs() {
     App.authNotice = error.message;
   }
   if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;
-  else if (cameFromEmail && !session) App.authNotice = 'Link verificado. Se você confirmou o cadastro, entre com seu e-mail e senha. Para criar uma nova senha, abra o link no mesmo navegador em que fez o pedido.';
-  if (params.has('code') || params.has('error_description') || location.hash) history.replaceState(null, '', location.pathname);
+  else if (cameFromEmail && !session) App.authNotice = 'Seu e-mail foi confirmado. Entre com seu e-mail e senha.';
+  if (params.has('code') || tokenHash || params.has('error_description') || location.hash) history.replaceState(null, '', location.pathname);
 
   if (session && !App.recovery) await enterGame(session);
   else render();
