@@ -67,8 +67,8 @@ jobs:
       - name: Link project
         run: supabase link --project-ref "$PROJECT_REF"
       - name: Apply database migrations
-        # A senha vem de SUPABASE_DB_PASSWORD; --remote aplica no projeto vinculado (não no banco local).
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+        # Pelo pooler IPv4 (os runners do GitHub não têm IPv6). Veja .github/scripts/db-push.mjs.
+        run: node .github/scripts/db-push.mjs
       - name: Restrict the function to the site address
         if: vars.SITE_ORIGIN != ''
         run: supabase secrets set ALLOWED_ORIGINS="${{ vars.SITE_ORIGIN }}" --yes
