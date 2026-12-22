@@ -1,296 +1,421 @@
-/* Batalhas online: arena e replay (vindo do antigo MonCards Battle).
-   O visual escuro fica restrito à .battle-arena para não afetar o resto do site. */
-.battle-arena {
-  --line: #39415f;
-  --muted: #a9aec4;
-  --gold: #e7bf62;
-  position: relative;
-  overflow: hidden;
-  margin-bottom: 14px;
-  padding: 20px;
-  border: 1px solid #536080;
-  border-radius: 18px;
-  color: #f4f3fa;
-  background-image:
-    radial-gradient(circle at 18% 20%, #f0d48a20 0 2px, transparent 3px),
-    radial-gradient(circle at 78% 28%, #a9d8ff25 0 2px, transparent 3px),
-    radial-gradient(circle at 60% 78%, #c2a6ff20 0 2px, transparent 3px),
-    linear-gradient(110deg, #3b2b51, #203a4c);
-  background-size: 120px 110px, 150px 140px, 180px 160px, auto;
-}
-.battle-arena small, .battle-arena .muted { color: var(--muted); }
-.battle-arena .tag { color: var(--gold); font-size: 10px; }
-.battle-arena .result { font-size: 22px; font-weight: 850; color: var(--gold); }
-.battle-arena .fighters { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
-.battle-arena .fighter { background: #12192caa; border: 1px solid #ffffff20; border-radius: 15px; padding: 14px; text-align: center; }
-.battle-arena .fighter h2 { margin: 0 0 8px; font-size: 18px; }
-.fighter.victory { border-color: var(--gold); box-shadow: 0 0 24px #e7bf6240; }
-.monster-line { display: flex; align-items: center; gap: 10px; text-align: left; background: #151c30; border: 1px solid #39415f; border-radius: 12px; padding: 8px; margin: 8px 0; }
-.monster-line .avatar { width: 44px; height: 44px; font-size: 25px; flex-shrink: 0; overflow: hidden; border-radius: 13px; display: grid; place-items: center; background: #343452; }
-.monster-line .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
-.monster-line small { font-size: 10px; }
-.monster-line.defeated { filter: grayscale(1); opacity: .45; }
-.monster-line.entering { animation: enterMonster .45s ease-out; }
-.element-Fogo { border-color: #b86b55; }
-.element-Água { border-color: #5b9fc5; }
-.element-Natureza { border-color: #6fa77b; }
-.element-Elétrico { border-color: #c4a94d; }
-.element-Terra { border-color: #a88b62; }
-.element-Gelo { border-color: #91c7d7; }
-.battle-arena .hp { height: 9px; border-radius: 8px; background: #4d3344; margin-top: 8px; overflow: hidden; }
-.battle-arena .hp i { height: 100%; display: block; background: linear-gradient(90deg, #d65d73, #eebc69); transition: width .2s; }
-.card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.card-tags span { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #e8ddff; background: #40365e; border: 1px solid #62548c; border-radius: 6px; padding: 3px 6px; }
-.card-tags img { width: 18px; height: 18px; object-fit: contain; }
-.battle-log { max-height: 360px; overflow: auto; }
-.battle-log p { font-size: 13px; padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line, #e7e2ef); }
+/* Batalha: listas de desafios e o palco do replay (arena com os seis monstros).
+   O visual escuro fica restrito ao palco (.bf-stage) para não afetar o resto do site. */
+
 .challenge-list { display: grid; gap: 10px; }
 .challenge-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
 .challenge-item > div:first-child { flex: 1 1 220px; }
 .challenge-item .row { flex: 0 1 auto; }
 .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background: #c0392b; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
-@keyframes enterMonster { from { transform: translateX(32px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-@media (max-width: 700px) { .battle-arena .fighters { grid-template-columns: 1fr; } }
+#battleHeading:focus { outline: none; }
 
-/* ---- efeitos de batalha (antigo battle-effects.css) ---- */
-.battle-arena .fighters {
-  align-items: stretch;
-  gap: 12px;
-}
+/* ---------- palco (diálogo em tela cheia) ---------- */
 
-.battle-arena .fighter {
-  min-width: 0;
-  animation: team-idle 2.8s ease-in-out infinite;
-}
+.battle-stage-open { overflow: hidden; }
+.battle-stage-open #toast { z-index: 1201; }
 
-.battle-arena .fighter:nth-child(2) {
-  animation-delay: .35s;
-}
-
-.battle-roster {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 8px;
-}
-
-.battle-monster {
-  position: relative;
+.bf-stage {
+  --near: #5fb6ff;
+  --far: #ff7a8a;
+  --gold: #e7bf62;
+  --text: #f4f3fa;
+  --muted: #a9aec4;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  color: var(--text);
+  background: #0d0b19;
+}
+.bf-stage small { color: var(--muted); }
+
+.bf-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.bf-title {
+  display: flex;
+  flex: 1 1 260px;
   min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(15px, 2.2vw, 20px);
+}
+.bf-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-team--near { color: var(--near); }
+.bf-team--far { color: var(--far); }
+.bf-vs { color: var(--gold); font-weight: 900; }
+.bf-meta { order: 3; flex: 1 1 100%; font-size: 12px; }
+.bf-controls { display: flex; gap: 6px; }
+.bf-controls .btn { min-height: 40px; padding: 8px 12px; background: #2a2645; color: #ece8ff; }
+.bf-controls .btn:focus-visible, .bf-result .btn:focus-visible, .bf-unit:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- arena ---------- */
+
+.bf-arena {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid #3c3a64;
+  border-radius: 18px;
+}
+.bf-scene { position: absolute; inset: 0; }
+.bf-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, #6a55b04d, transparent 70%),
+    radial-gradient(circle at 15% 22%, #f0d48a26 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 72% 14%, #a9d8ff2e 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 44% 30%, #c2a6ff26 0 1.5px, transparent 2.5px),
+    linear-gradient(180deg, #1d1838 0%, #2a2350 38%, #1b2a3b 100%);
+  background-size: auto, 140px 120px, 170px 150px, 200px 170px, auto;
+}
+/* Chão em perspectiva (câmera superior inclinada). Só o chão é inclinado; os monstros não. */
+.bf-floor {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 34%;
+  bottom: -30%;
+  transform: perspective(700px) rotateX(52deg);
+  transform-origin: 50% 0;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+  background:
+    radial-gradient(ellipse at 50% 30%, #8b7fd855, transparent 60%),
+    repeating-linear-gradient(90deg, #ffffff10 0 2px, transparent 2px 70px),
+    repeating-linear-gradient(0deg, #ffffff10 0 2px, transparent 2px 70px),
+    linear-gradient(90deg, #2b4f7a, #34305c 50%, #6b2f4a);
+  box-shadow: inset 0 30px 60px #0007;
+}
+.bf-floor span {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  width: 22%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border: 3px solid #e7bf6255;
+  border-radius: 50%;
+  box-shadow: 0 0 30px #e7bf6233, inset 0 0 30px #e7bf6222;
+}
+.bf-arena[data-layout="tall"] .bf-floor {
+  top: 18%;
+  background:
+    radial-gradient(ellipse at 50% 40%, #8b7fd855, transparent 60%),
+    repeating-linear-gradient(90deg, #ffffff10 0 2px, transparent 2px 60px),
+    repeating-linear-gradient(0deg, #ffffff10 0 2px, transparent 2px 60px),
+    linear-gradient(180deg, #6b2f4a, #34305c 45%, #2b4f7a);
+}
+.bf-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bf-fx--back { z-index: 1; }
+.bf-units { position: absolute; inset: 0; z-index: 2; }
+.bf-fx--front { z-index: 1500; }
+.bf-texts { position: absolute; inset: 0; z-index: 1600; pointer-events: none; }
+
+/* ---------- unidades (monstro + placa) ---------- */
+
+.bf-unit {
+  --size: 110px;
+  position: absolute;
+  display: flex;
+  width: var(--size);
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  margin: 0;
-  padding: 10px 7px;
-  overflow: hidden;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: center;
-  background: #10172bdc;
+  transform: translate(-50%, -100%);
+  -webkit-tap-highlight-color: transparent;
 }
-
-.battle-monster .avatar {
+.bf-plate {
   position: relative;
-  width: clamp(84px, 9.5vw, 138px);
-  height: clamp(84px, 9.5vw, 138px);
-  margin: 0 auto;
-  font-size: clamp(48px, 6vw, 78px);
-  filter: drop-shadow(0 10px 12px #0007);
-  animation: creature-idle 2.6s ease-in-out infinite;
+  width: max(100%, 96px);
+  padding: 4px 6px 3px;
+  border: 1px solid #ffffff22;
+  border-left: 3px solid var(--team);
+  border-radius: 9px;
+  background: #0d1124d9;
+  box-shadow: 0 4px 12px #0006;
+  font-size: 11px;
+  line-height: 1.15;
+  transition: box-shadow .25s, border-color .25s, opacity .4s;
 }
+.bf-unit--near { --team: var(--near); }
+.bf-unit--far { --team: var(--far); }
+.bf-plate-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.bf-el { width: 15px; height: 15px; flex: 0 0 auto; font-size: 11px; line-height: 15px; }
+.bf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.bf-lv { flex: 0 0 auto; color: var(--gold); font-weight: 800; font-size: 10px; }
+.bf-adv { flex: 0 0 auto; width: 15px; height: 15px; border-radius: 50%; font-size: 9px; line-height: 15px; text-align: center; font-weight: 900; }
+.bf-adv[data-kind="up"] { background: #2f9e5b; color: #eaffef; }
+.bf-adv[data-kind="down"] { background: #a8384c; color: #ffe9ec; }
+.bf-plate-sub { justify-content: space-between; }
+.bf-plate-sub small { font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.bf-evo { color: #d8cdfa !important; }
+.bf-unit.is-acting { z-index: 1000 !important; }
+.bf-hp { position: relative; height: 7px; margin: 3px 0 2px; overflow: hidden; border-radius: 6px; background: #3b2433; }
+.bf-hp i { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; border-radius: inherit; }
+.bf-hp-lag { background: #ffe3a3; transition: width .55s ease .35s; }
+.bf-hp-fill { background: linear-gradient(90deg, #36c46f, #8ee07a); transition: width .3s ease-out; }
+.bf-plate[data-hp="mid"] .bf-hp-fill { background: linear-gradient(90deg, #e2a63a, #f3d36b); }
+.bf-plate[data-hp="low"] .bf-hp-fill { background: linear-gradient(90deg, #d4425b, #f0776a); }
+.bf-hp .bf-hp-shield { left: auto; right: 0; width: 0; background: repeating-linear-gradient(45deg, #9fe3ffcc 0 3px, #ffffffcc 3px 5px); transition: width .3s; }
 
-.battle-monster .avatar img,
-.battle-arena .fighter .avatar img {
-  padding: 2px;
-  object-fit: contain;
-}
+.bf-unit.is-active .bf-plate { border-color: #e7bf6288; border-left-color: var(--team); box-shadow: 0 0 0 1px #e7bf6255, 0 4px 14px #0008; }
+.bf-unit.is-acting .bf-plate { box-shadow: 0 0 0 2px var(--gold), 0 0 18px #e7bf6277; }
+.bf-unit.is-defeated .bf-plate { opacity: .55; }
+.bf-unit.is-defeated .bf-hp-text::after { content: " · fora"; }
 
-.battle-monster:nth-child(2) .avatar {
-  animation-delay: .25s;
-}
+/* ---------- sprite ---------- */
 
-.battle-monster:nth-child(3) .avatar {
-  animation-delay: .5s;
-}
-
-.battle-monster-info {
-  width: 100%;
-  min-width: 0;
-}
-
-.battle-monster-info > b,
-.battle-monster-info > .tag,
-.battle-monster-info > small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.battle-monster-info > b {
-  font-size: clamp(12px, 1.15vw, 16px);
-}
-
-.battle-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 6px;
-  color: #d7d9e8;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.battle-stats span {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 4px 5px;
-  border: 1px solid #ffffff1c;
-  border-radius: 6px;
-  background: #0c1222c9;
-  white-space: nowrap;
-}
-
-.battle-stats span small {
-  color: #e2c879;
-  font-size: 9px;
-  line-height: 1;
-}
-
-.battle-stats span b {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-}
-
-.battle-monster .hp {
-  height: 10px;
-  margin-top: 7px;
-}
-
-.battle-monster .hp-label,
-.battle-monster .shield-label {
-  display: block;
-  font-size: 10px;
-}
-
-.battle-monster .card-tags {
-  justify-content: center;
-  min-height: 23px;
-}
-
-.battle-monster.attacking[data-side="0"] {
-  z-index: 3;
-  animation: strike-right .38s ease-in-out;
-}
-
-.battle-monster.attacking[data-side="1"] {
-  z-index: 3;
-  animation: strike-left .38s ease-in-out;
-}
-
-.battle-monster.damage-flash {
-  z-index: 2;
-  animation: receive-hit .44s ease-out;
-}
-
-.battle-monster.defeated {
-  filter: grayscale(1);
-  opacity: .48;
-}
-
-.battle-monster.entering {
-  animation: monster-arrive .55s ease-out;
-}
-
-.battle-projectile {
+.bf-sprite { position: relative; width: var(--size); height: var(--size); }
+.bf-shadow {
   position: absolute;
-  z-index: 8;
+  left: 14%;
+  right: 14%;
+  bottom: -2%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #000a, transparent 70%);
+}
+.bf-ring {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: -7%;
+  height: 26%;
+  border: 3px solid var(--team);
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow: 0 0 16px var(--team), inset 0 0 12px var(--team);
+  transition: opacity .3s;
+}
+.bf-unit.is-active .bf-ring { opacity: .8; }
+.bf-unit.is-acting .bf-ring { opacity: 1; border-color: var(--gold); box-shadow: 0 0 22px var(--gold), inset 0 0 14px var(--gold); }
+.bf-unit.is-defeated .bf-ring { opacity: 0; }
+.bf-motion, .bf-idle { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.bf-idle { animation: bf-idle 3.2s ease-in-out infinite; animation-delay: var(--idle-delay, 0s); }
+.bf-unit.is-defeated .bf-idle { animation: none; }
+.bf-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 6px 6px #0007);
+}
+/* Arte com fundo opaco: mostrada num medalhão (cantos arredondados, sem cortar a arte). */
+.bf-sprite[data-cutout="no"] .bf-art {
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  border-radius: 22%;
+  background: #fff;
+  box-shadow: 0 0 0 3px #ffffff30, 0 0 0 5px var(--team), 0 8px 18px #0009;
+  filter: none;
+}
+.bf-sprite[data-cutout="missing"] .bf-art { opacity: 0; }
+.bf-hitglow {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ff3b5a88, transparent 65%);
+  opacity: 0;
+}
+.bf-shield {
+  position: absolute;
+  inset: -10%;
+  border-radius: 50%;
+  border: 2px solid #bfeaffcc;
+  background: radial-gradient(circle, transparent 58%, #9fe3ff33 72%, #c8f1ff66);
+  opacity: 0;
+  transform: scale(.9);
+  transition: opacity .3s, transform .3s;
   pointer-events: none;
-  font-size: clamp(28px, 4vw, 48px);
-  line-height: 1;
-  animation: projectile-flight .48s cubic-bezier(.2,.8,.25,1) forwards;
-  filter: drop-shadow(0 0 12px #fff9);
+}
+.bf-sprite.has-shield .bf-shield { opacity: 1; transform: scale(1); }
+
+/* ---------- textos flutuantes, faixa e habilidades ---------- */
+
+.bf-float {
+  position: absolute;
+  font-weight: 900;
+  font-size: clamp(15px, 2vw, 20px);
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 2px 0 #0009, 0 0 10px #000a;
+  pointer-events: none;
+}
+.bf-float--damage { color: #ffffff; }
+.bf-float--crit { color: #ffd35c; font-size: clamp(20px, 2.8vw, 28px); }
+.bf-float--crit-label { color: #ffd35c; font-size: 13px; letter-spacing: .06em; }
+.bf-float--heal { color: #7dffa8; }
+.bf-float--shield { color: #bfeaff; font-size: 13px; }
+.bf-float--advantage { color: #8dffb5; font-size: 13px; }
+.bf-float--resist { color: #c3c0d6; font-size: 13px; }
+.bf-float--stun { color: #fff07a; font-size: 14px; }
+.bf-float--info { color: #e6dcff; font-size: 13px; }
+
+.bf-skill {
+  position: absolute;
+  padding: 4px 10px;
+  border: 1px solid var(--skill, #e7bf62);
+  border-radius: 999px;
+  background: #120f22e6;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--skill, #e7bf62) 50%, transparent);
+  pointer-events: none;
+}
+.bf-skill.element-Fogo { --skill: #ff8a3d; }
+.bf-skill.element-Água { --skill: #4fb4ff; }
+.bf-skill.element-Natureza { --skill: #6bd36b; }
+.bf-skill.element-Elétrico { --skill: #ffd93b; }
+.bf-skill.element-Terra { --skill: #c99a5f; }
+.bf-skill.element-Gelo { --skill: #9fe9ff; }
+
+.bf-banner {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  z-index: 1700;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: #120f22d9;
+  color: var(--gold);
+  font-weight: 900;
+  font-size: clamp(14px, 2vw, 18px);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+.bf-banner[data-kind="start"] { font-size: clamp(20px, 3.4vw, 30px); letter-spacing: .12em; }
+.bf-banner[data-kind="near"] { color: var(--near); }
+.bf-banner[data-kind="far"] { color: var(--far); }
+.bf-banner.show { animation: bf-banner 1.3s ease-out both; }
+
+/* ---------- inspeção de um monstro ---------- */
+
+.bf-inspect {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1800;
+  display: grid;
+  gap: 4px;
+  max-width: min(320px, calc(100% - 20px));
+  padding: 10px 12px;
+  border: 1px solid #ffffff2a;
+  border-left: 3px solid var(--near);
+  border-radius: 12px;
+  background: #0d1124f0;
+  font-size: 13px;
+}
+.bf-inspect[hidden] { display: none; }
+.bf-inspect[data-side="far"] { left: auto; right: 10px; border-left-color: var(--far); }
+.bf-inspect small { display: block; }
+.bf-inspect-stats { display: flex; flex-wrap: wrap; gap: 4px; }
+.bf-inspect-stats span { padding: 2px 6px; border-radius: 6px; background: #ffffff12; font-size: 12px; }
+
+/* ---------- resultado ---------- */
+
+.bf-result {
+  position: absolute;
+  inset: 0;
+  z-index: 1900;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #07061099;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.bf-result[hidden] { display: none; }
+.bf-result-card {
+  width: min(100%, 420px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid #e7bf6288;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #2a2350f5, #171a2ef5);
+  box-shadow: 0 20px 60px #000a;
+  text-align: center;
+  animation: bf-result-in .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+.bf-result-card h3 { margin: 0 0 4px; color: var(--gold); font-size: clamp(26px, 5vw, 36px); letter-spacing: .06em; }
+.bf-result-card[data-outcome="loss"] h3 { color: #ff9aa8; }
+.bf-result-card[data-outcome="draw"] h3 { color: #d8cdfa; }
+.bf-result-card p { margin: 0 0 10px; color: var(--muted); }
+.bf-rewards { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; list-style: none; font-weight: 700; }
+.bf-survivors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; text-align: left; }
+.bf-survivors > div { display: grid; gap: 3px; align-content: start; }
+.bf-survivors span { font-size: 13px; }
+.bf-survivors span.is-out { opacity: .5; text-decoration: line-through; }
+.bf-result .btn { min-height: 44px; }
+
+/* ---------- rodapé: acontecimentos recentes e registro ---------- */
+
+.bf-bottom { display: grid; gap: 6px; }
+.bf-ticker { display: grid; gap: 2px; min-height: 3.9em; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.3; }
+.bf-ticker li { overflow: hidden; padding-left: 8px; border-left: 3px solid var(--far); text-overflow: ellipsis; white-space: nowrap; opacity: .6; }
+.bf-ticker li.is-near { border-left-color: var(--near); }
+.bf-ticker li:last-child { opacity: 1; font-weight: 650; }
+.bf-log-panel summary { min-height: 32px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.bf-log-panel .battle-log { max-height: 30vh; overflow: auto; }
+.battle-log p { margin: 0; padding: 6px 0 6px 8px; border-bottom: 1px solid #ffffff14; border-left: 3px solid var(--far, #ff7a8a); font-size: 13px; }
+.battle-log p.is-near { border-left-color: var(--near, #5fb6ff); }
+
+/* ---------- animações de interface ---------- */
+
+/* Respiração de repouso: deslocamento vertical de 3px e rotação mínima, sem deformar. */
+@keyframes bf-idle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(.4deg); }
+}
+@keyframes bf-banner {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  15%, 75% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+@keyframes bf-result-in {
+  from { opacity: 0; transform: translateY(12px) scale(.96); }
+  to { opacity: 1; transform: none; }
 }
 
-.battle-projectile[data-element="Fogo"]::before { content: "🔥"; }
-.battle-projectile[data-element="Água"]::before { content: "💧"; }
-.battle-projectile[data-element="Natureza"]::before { content: "🍃"; }
-.battle-projectile[data-element="Elétrico"]::before { content: "⚡"; }
-.battle-projectile[data-element="Terra"]::before { content: "🪨"; }
-.battle-projectile[data-element="Gelo"]::before { content: "❄️"; }
-
-@keyframes team-idle {
-  50% { transform: translateY(-3px); }
-}
-
-@keyframes creature-idle {
-  50% { transform: translateY(-7px) scale(1.025); }
-}
-
-@keyframes strike-right {
-  45% { transform: translateX(14px) scale(1.06); }
-}
-
-@keyframes strike-left {
-  45% { transform: translateX(-14px) scale(1.06); }
-}
-
-@keyframes receive-hit {
-  15%, 55% { background: #8b2838; box-shadow: 0 0 28px #ff334a99; filter: saturate(1.5) brightness(1.25); }
-  35%, 75% { transform: translateX(-5px); }
-}
-
-@keyframes monster-arrive {
-  from { transform: translateX(24px) scale(.92); opacity: .25; }
-  to { transform: translateX(0) scale(1); opacity: 1; }
-}
-
-@keyframes projectile-flight {
-  from { transform: translate(-50%, -50%) scale(.6) rotate(-12deg); opacity: 1; }
-  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25) rotate(24deg); opacity: .15; }
-}
-
-@media (max-width: 700px) {
-  .battle-arena .fighter { padding: 10px; }
-  .battle-monster { padding: 8px 4px; }
-  .battle-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .battle-stats { gap: 3px; }
-}
-
-@media (max-width: 440px) {
-  .battle-roster { grid-template-columns: 1fr; }
-  .battle-monster { flex-direction: row; text-align: left; }
-  .battle-arena .battle-monster { flex-direction: column; text-align: center; }
-  .battle-monster .avatar { flex: 0 0 82px; width: 82px; height: 82px; }
-  .battle-monster .card-tags { justify-content: flex-start; }
-  .battle-arena .battle-monster .card-tags { justify-content: center; }
-}
-
-@media (max-width: 1000px) {
-  .confrontation-teams,
-  .battle-arena .fighters {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 1100px) {
-  .battle-stats span { gap: 2px; padding-right: 3px; padding-left: 3px; }
+@media (max-width: 640px) {
+  .bf-stage { gap: 6px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .bf-controls .btn { padding: 8px 10px; }
+  .bf-plate { width: max(100%, 84px); padding: 3px 5px 2px; font-size: 10px; }
+  .bf-plate-sub small { font-size: 9px; }
+  .bf-ticker { font-size: 12px; }
+  .bf-arena { border-radius: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .battle-arena .fighter,
-  .battle-monster .avatar,
-  .battle-monster.attacking,
-  .battle-monster.damage-flash,
-  .battle-monster.entering,
-  .battle-projectile {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-  }
+  .bf-idle { animation: none; }
+  .bf-banner.show { animation-duration: 1.3s; animation-name: bf-fade; }
+  .bf-result-card { animation: none; }
+  .bf-hp-fill, .bf-hp-lag { transition-duration: .01s; transition-delay: 0s; }
+}
+@keyframes bf-fade {
+  0%, 100% { opacity: 0; transform: translate(-50%, 0); }
+  15%, 75% { opacity: 1; transform: translate(-50%, 0); }
 }

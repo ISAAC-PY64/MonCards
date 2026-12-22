@@ -28,7 +28,7 @@ A interface e as mensagens são em **português (pt-BR)**. Mantenha esse idioma 
   - `game-actions.js` (`MonCardsGame`): reducers puros por jogador, como `applyAction(state, action, payload, ctx)`, `createInitialState`, SM-2 e `teamFromState`.
   - `game-server.js` (`MonCardsServer.handleAction`): autorização, desafios entre jogadores, nova tentativa em caso de conflito de versão e erros (`ServerError` com `code`).
   - `memory-store.js`: store em memória com a mesma interface do Supabase, usado nos testes e no modo local.
-  - `engine.js` (combate), `progression.js` (XP), `discovery.js` (ovos), `identity.js` (IDs e modificadores individuais) e `study-rewards.js`.
+  - `engine.js` (combate e estágios de evolução), `progression.js` (XP), `discovery.js` (ovos), `identity.js` (IDs e modificadores individuais) e `study-rewards.js`.
 - A interface de store (`getPlayer`, `getProfileByUsername`, `getChallenge`, `listChallenges`, `getFlashcard`, `createPlayer`, `commit`, `deleteUser`) é implementada em `shared/memory-store.js` e em `supabase/functions/game/index.ts`. Ao mudar a interface, mude as duas.
 - `commit` grava tudo numa transação, pela RPC `public.commit_game`, com bloqueio otimista: cada `game_state` tem `version`, e um commit com versão velha falha com `conflict`. O `handleAction` tenta de novo até 3 vezes.
 - A aleatoriedade (baús, ovos, semente da batalha) vem do servidor (`crypto`). O cliente nunca manda resultados, só intenções (`{action, payload}`).
@@ -61,11 +61,17 @@ Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha
 
 ## Site (`MonCards/`)
 
-- `index.html` carrega `vendor/supabase.js` (supabase-js 2, UMD, licença MIT em `vendor/supabase-LICENSE.txt`), `config.js`, os módulos de `shared/`, `monster-card.js`, `js/backend.js`, `js/app.js` e `js/battle.js`.
+- `index.html` carrega `vendor/supabase.js` (supabase-js 2, UMD, licença MIT em `vendor/supabase-LICENSE.txt`), `config.js`, os módulos de `shared/`, `monster-card.js`, `js/backend.js`, `js/app.js`, `js/battle-particles.js`, `js/battle-effects.js`, `js/battle-animator.js`, `js/battle.js` e `js/dev-tools.js`.
 - `config.js` tem só a URL do projeto e a chave **pública** (anon/publishable). No repositório ela fica vazia, e o workflow a preenche a partir de `vars.SUPABASE_URL` e `vars.SUPABASE_ANON_KEY`. **Nunca** coloque ali `service_role`, `sb_secret_` ou a senha do banco; `tests/site.test.js` e o workflow recusam isso.
 - `js/backend.js` (`MonCardsBackend.create`) devolve o backend Supabase ou o **modo local**. O modo local é ativado em localhost quando o `config.js` está vazio, ou com `?backend=local`, e roda `game-server.js` no navegador com localStorage (`moncards-dev-db`, `moncards-dev-session`).
 - `js/app.js` (objeto `App`) cuida das telas de acesso (login, cadastro com aceite da política e idade ≥ 14, recuperação e troca de senha, criação de perfil) e das seções Início, Estudar, Baralhos, Monstros, Cartas, Baús, Batalha, Histórico e Conta. Todas as ações passam por `run()`, que trata `busy`, `unauthorized`, `no_profile` e `conflict`.
-- `js/battle.js` (objeto `Battle`) tem o formulário de desafio, as listas de desafios recebidos e enviados e o replay animado. `battle.css` tem o estilo da arena.
+- `js/dev-tools.js` é a aba **Testes**, que só aparece no modo local (`Backend.devTools` existe só em `createLocalBackend`). Ela dá espécies, nível, moedas e cartas, e faz uma batalha rápida contra `@rival_teste`, que aceita o desafio na hora pelo `game-server.js` de verdade. Mexe só no store local; nunca crie ações equivalentes na Edge Function. `tests/site.test.js` confere isso.
+- `js/battle.js` (objeto `Battle`) tem o formulário de desafio, as listas de desafios recebidos e enviados e o replay, que abre num diálogo em tela cheia (`#battle-stage-root`, fora do `#app`, para o `render()` não apagar a arena). `battle.css` tem o estilo da arena.
+- O replay mostra os seis monstros ao mesmo tempo, numa câmera inclinada: lado a lado em telas largas, e adversário em cima e a sua equipe embaixo em telas altas. O sistema visual é procedural e separado em módulos: `battle-particles.js` (partículas em canvas), `battle-effects.js` (efeitos por elemento e por **tipo** de habilidade, nunca por espécie), `battle-animator.js` (sprite e animações) e `battle.js` (interface e direção do replay).
+  - **A arte nunca é deformada.** Só valem deslocamento, rotação de até 3°, escala **uniforme**, opacidade e brilho, além de efeitos ao redor do monstro. Não use squash and stretch, escala diferente por eixo, espelhamento, malha nem animação por espécie. O `prefers-reduced-motion` desliga os deslocamentos e as partículas.
+  - Arte com fundo opaco aparece num medalhão. Arte com fundo transparente aparece solta; a detecção é automática, pelos cantos da imagem.
+  - Dentro de cada ação, o replay reordena o registro do motor (preparação → golpe → reações → derrota/entrada) só para apresentar. O resultado gravado não muda.
+- Cada espécie tem 3 estágios de evolução (inicial, jovem e adulto), e o estágio vem só do nível (`MonCardsEngine.stageForLevel`), sem campo novo no estado. A arte de cada estágio fica em `images` no `monsters.json`, e `MonCardsMonsterCard.imageFor` usa a do estágio mais próximo quando falta a arte. As artes atuais são do estágio jovem. Quando um monstro muda de estágio, `setState` no `app.js` põe a evolução numa fila, e ela aparece num diálogo animado.
 - `monster-card.js` desenha a carta de monstro, e `monster-cards.css` tem o estilo dela e dos modais.
 - Na Conta, se o navegador ainda tiver o progresso do app offline antigo (IndexedDB `MonCardsDB`, localStorage `moncards-*`), aparece um botão para baixar uma cópia. Esses dados são só lidos, nunca apagados. `MonCards-Battle/index.html` redireciona o endereço antigo do Battle para o site.
 - `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). O responsável e o contato (`moncards.app@gmail.com`) foram informados pelo dono do projeto; não os altere sem pedido.
@@ -88,6 +94,7 @@ Todos os valores ficam em `shared/economy.js`:
 - **Baús:** 100, 250 e 500 moedas, com proteção contra azar. A fusão custa 25 moedas.
 - **Sequência:** conta um dia com pelo menos 20 minutos de estudo geral. Tem marcos em 3, 5, 7, 10, 14, 21, 30, 45, 60, 90 e 100 dias e, depois disso, a cada 30. Quando a sequência quebra, os marcos podem ser ganhos de novo.
 - **Monstros:** slots de cartas abrem nos níveis 5, 15 e 30. O nível máximo é 50, e o jogador tem no máximo 3 monstros ativos.
+- **Evolução** (em `shared/engine.js`, `evolutionStages`): o estágio é jovem no nível 15 e adulto no 30. O bônus multiplica HP, ATQ, DEF e VEL do nível, antes das cartas, e não se acumula: jovem ×1,08 e adulto ×1,15. Na Arena Equilibrada, os atributos seguem o nível da arena (25, jovem) e a aparência segue o nível real. Mudar esses valores altera o equilíbrio das batalhas e exige aumentar `rulesVersion` em `data/combat_rules.json`.
 
 ## Segurança e privacidade
 

@@ -161,6 +161,19 @@
   white-space: nowrap;
 }
 
+.monster-card-stage {
+  padding: .2em .55em;
+  border-radius: 999px;
+  background: #10131bd9;
+  color: #d9d4ea;
+  font-size: .9em;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.monster-stage--jovem { color: #bfe6ff; box-shadow: inset 0 0 0 1px #6fb6e3; }
+.monster-stage--adulto { color: #ffe39a; box-shadow: inset 0 0 0 1px #d8ad4a; }
+
 .monster-card-illustration {
   position: relative;
   min-height: 0;
@@ -729,4 +742,81 @@
   .collection-monster-card {
     width: min(100%, 270px);
   }
+}
+
+/* ---- evolução de estágio (inicial → jovem → adulto) ----
+   Só opacidade, brilho e escala uniforme: a arte nunca é deformada. */
+.evolution-scene {
+  position: relative;
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  margin: 6px auto 4px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 50%, #fff9e8 0 38%, #e9e0ff 62%, #b9a7e6);
+  box-shadow: 0 0 0 2px #e7bf62aa, 0 12px 40px #0008;
+  --evolution-glow: #ffe28c;
+}
+.evolution-scene.element-Fogo { --evolution-glow: #ff9b4a; }
+.evolution-scene.element-Água { --evolution-glow: #6cc8ff; }
+.evolution-scene.element-Natureza { --evolution-glow: #8ee07a; }
+.evolution-scene.element-Elétrico { --evolution-glow: #ffe45c; }
+.evolution-scene.element-Terra { --evolution-glow: #d7a86a; }
+.evolution-scene.element-Gelo { --evolution-glow: #bdf1ff; }
+.evolution-scene img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px #0004);
+}
+.evolution-rays {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--evolution-glow) 55%, transparent) 0 8deg, transparent 8deg 22deg);
+  opacity: 0;
+  animation: evolutionRays 2.6s ease-out .2s both;
+}
+.evolution-from { animation: evolutionFrom 2.6s ease-in-out both; }
+.evolution-to { opacity: 0; animation: evolutionTo 2.6s ease-out both; }
+.evolution-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #fff 0 30%, color-mix(in srgb, var(--evolution-glow) 70%, #fff) 60%, transparent 80%);
+  opacity: 0;
+  pointer-events: none;
+  animation: evolutionFlash 2.6s ease-out both;
+}
+.evolution-bonus { margin: 0 0 10px; color: #ffe28c; font-size: 14px; font-weight: 700; }
+.evolution-dialog [data-dismiss-evolution] { min-width: min(100%, 220px); min-height: 46px; margin: 4px 0 2px; }
+.evolution-hint { display: block; margin-top: 4px; color: var(--muted, #6c6680); }
+
+@keyframes evolutionFrom {
+  0% { opacity: 1; filter: brightness(1); transform: scale(1); }
+  20%, 40% { filter: brightness(1.25); transform: scale(1.02); }
+  30%, 50% { filter: brightness(1); transform: scale(1); }
+  58% { opacity: 1; filter: brightness(2.2); transform: scale(1.04); }
+  66%, 100% { opacity: 0; filter: brightness(2.2); transform: scale(1.04); }
+}
+@keyframes evolutionTo {
+  0%, 60% { opacity: 0; transform: scale(.94); filter: brightness(2.2); }
+  80% { opacity: 1; transform: scale(1.02); filter: brightness(1.2); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+@keyframes evolutionFlash {
+  0%, 52% { opacity: 0; }
+  64% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes evolutionRays {
+  0% { opacity: 0; transform: rotate(0deg); }
+  60% { opacity: .9; }
+  100% { opacity: .35; transform: rotate(40deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evolution-from, .evolution-flash { display: none; }
+  .evolution-to { opacity: 1; animation: none; }
+  .evolution-rays { opacity: .35; animation: none; }
 }

@@ -28,6 +28,7 @@ const App = {
   cardFilter: { rarity: 'Todos', category: 'Todos', element: 'Todos' },
   review: { queue: [], current: null, revealed: false, active: false },
   selectedMonster: null,
+  evolutions: [],
   lastRefresh: 0,
   timerTick: null
 };
@@ -52,6 +53,25 @@ const cardDef = id => C.cards.find(card => card.id === id);
 const speciesOf = monster => monster.monsterId || monster.id;
 const slotsFor = level => MonCardsEconomy.slotsForLevel(level);
 const myId = () => App.session?.user?.id;
+const stageOf = monster => MonCardsEngine.stageForLevel(monster.level);
+const monsterImage = monster => MonCardsMonsterCard.imageFor(def(speciesOf(monster)), stageOf(monster).id);
+
+// Guarda as evoluções que aconteceram entre o estado anterior e o novo, para mostrar a animação.
+function setState(next) {
+  const previous = App.state;
+  App.state = next;
+  if (!previous || !next || previous.profile?.username !== next.profile?.username) return;
+  for (const monster of next.monsters || []) {
+    const before = previous.monsters?.find(item => item.instanceId === monster.instanceId);
+    if (!before) continue;
+    const from = stageOf(before);
+    const to = stageOf(monster);
+    if (to.minLevel <= from.minLevel) continue;
+    const queued = App.evolutions.find(item => item.instanceId === monster.instanceId);
+    if (queued) queued.to = to.id;
+    else App.evolutions.push({ instanceId: monster.instanceId, from: from.id, to: to.id });
+  }
+}
 
 function playerToday() {
   return MonCardsServer.localDate(Date.now(), App.state?.timeZone);
@@ -82,6 +102,7 @@ function monsterCardHtml(monster, size = 'medium', options = {}) {
   const ability = C.abilities.find(item => item.monsterId === definition.id) || definition.ability;
   return MonCardsMonsterCard.render({
     monster,
+    stage: stageOf(monster),
     definition,
     ability,
     stats: monsterStats(monster),
@@ -107,7 +128,7 @@ async function run(action, payload = {}, { quiet = false } = {}) {
   try {
     const response = await Backend.act(action, payload);
     if (response.state) {
-      App.state = response.state;
+      setState(response.state);
       App.version = response.version;
     }
     return response.result;
@@ -140,7 +161,7 @@ async function refreshPlayer({ force = false } = {}) {
     const player = await Backend.loadPlayer();
     if (!player) return;
     App.profile = player.profile;
-    App.state = player.state;
+    setState(player.state);
     App.version = player.version;
     App.challenges = await Backend.challenges.list();
     // Não interrompe um replay de batalha em andamento.
@@ -181,9 +202,10 @@ async function enterGame(session) {
 }
 
 function leaveGame() {
+  if (typeof Battle !== 'undefined' && Battle.replay) closeReplay();
   Object.assign(App, {
     session: null, profile: null, state: null, version: null, decks: [], flashcards: [], challenges: [],
-    activity: null, view: 'inicio', loadingUser: null, selectedMonster: null,
+    activity: null, view: 'inicio', loadingUser: null, selectedMonster: null, evolutions: [],
     review: { queue: [], current: null, revealed: false, active: false }
   });
   clearInterval(App.timerTick);
@@ -328,6 +350,14 @@ function decksView() {
     <button class="btn alt" data-edit-card="${esc(card.id)}">Editar</button><button class="btn danger" data-delete-card="${esc(card.id)}">Excluir</button></div>`).join('') || '<small>Nenhum cartão cadastrado.</small>'}</div>`;
 }
 
+function evolutionHint(monster) {
+  const next = MonCardsEngine.nextStage(monster.level);
+  const current = stageOf(monster);
+  return next
+    ? `Estágio ${esc(current.name)} · evolui para ${esc(next.name)} no nível ${next.minLevel}`
+    : `Estágio ${esc(current.name)} · evolução completa`;
+}
+
 function monsterEntry(monster) {
   const slots = slotsFor(monster.level);
   const need = MonCardsEngine.xpForNext(monster.level);
@@ -340,6 +370,7 @@ function monsterEntry(monster) {
       <div class="monster-progression"><div class="bar" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><i style="width:${progress}%"></i></div>
       <small>${monster.level >= ECON.maxLevel ? 'Nível máximo' : `${monster.xp}/${need} XP`}</small></div>
       <small>${slots} espaço(s) para cartas</small>
+      <small class="evolution-hint">${evolutionHint(monster)}</small>
     </div></div>`;
 }
 
@@ -531,11 +562,42 @@ function equipmentOptions(monster) {
   </section>`;
 }
 
+function currentEvolution() {
+  while (App.evolutions.length) {
+    const evolution = App.evolutions[0];
+    const monster = App.state?.monsters.find(item => item.instanceId === evolution.instanceId);
+    if (monster) return { ...evolution, monster };
+    App.evolutions.shift();
+  }
+  return null;
+}
+
+function evolutionDialog(evolution) {
+  const definition = def(speciesOf(evolution.monster));
+  const stages = MonCardsEngine.evolutionStages;
+  const to = stages.find(stage => stage.id === evolution.to);
+  const from = stages.find(stage => stage.id === evolution.from);
+  const bonus = Math.round((to.statMultiplier - 1) * 100);
+  const image = id => esc(MonCardsMonsterCard.imageFor(definition, id));
+  return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog evolution-dialog" role="dialog" aria-modal="true" aria-labelledby="evolutionTitle" aria-describedby="evolutionText">
+    <h2 class="monster-reveal-heading" id="evolutionTitle">EVOLUÇÃO!</h2>
+    <div class="evolution-scene element-${esc(definition.element)}" aria-hidden="true">
+      <span class="evolution-rays"></span>
+      <img class="evolution-from" src="${image(from.id)}" alt="">
+      <img class="evolution-to" src="${image(to.id)}" alt="">
+      <span class="evolution-flash"></span>
+    </div>
+    <p class="monster-reveal-message" id="evolutionText">${esc(definition.name)} evoluiu do estágio ${esc(from.name)} para o estágio <b>${esc(to.name)}</b>!</p>
+    <p class="evolution-bonus">HP, ATQ, DEF e VEL ${bonus}% maiores que no estágio inicial.</p>
+    <button class="btn" type="button" data-dismiss-evolution>CONTINUAR</button></section></div>`;
+}
+
 function renderOverlay() {
   const root = $('#monster-reveal-root');
   const discovery = App.state?.pendingDiscovery;
-  const monster = !discovery && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
-  if (!discovery && !monster) {
+  const evolution = !discovery ? currentEvolution() : null;
+  const monster = !discovery && !evolution && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
+  if (!discovery && !evolution && !monster) {
     App.selectedMonster = null;
     if (renderedOverlayKey !== null) {
       root.innerHTML = '';
@@ -549,6 +611,7 @@ function renderOverlay() {
   document.body.classList.add('monster-reveal-open');
   const key = discovery
     ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
+    : evolution ? `evolution:${evolution.instanceId}:${evolution.to}`
     : `card:${monster.instanceId}:${JSON.stringify([monster.equipment, App.state.collection, monster.level])}`;
   if (key === renderedOverlayKey) return;
   const isNew = !renderedOverlayKey || renderedOverlayKey.split(':')[0] !== key.split(':')[0];
@@ -564,6 +627,11 @@ function renderOverlay() {
     if (isNew) requestAnimationFrame(() => root.querySelector('[data-dismiss-discovery]')?.focus());
     return;
   }
+  if (evolution) {
+    root.innerHTML = evolutionDialog(evolution);
+    requestAnimationFrame(() => root.querySelector('[data-dismiss-evolution]')?.focus());
+    return;
+  }
   const name = def(speciesOf(monster)).name;
   root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-close-backdrop>
     <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
@@ -575,6 +643,11 @@ function renderOverlay() {
 
 // Mantém o foco do teclado dentro do diálogo aberto.
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && App.evolutions.length && !App.state?.pendingDiscovery) {
+    App.evolutions.shift();
+    render();
+    return;
+  }
   if (event.key === 'Escape' && App.selectedMonster && !App.state?.pendingDiscovery) {
     App.selectedMonster = null;
     render();
@@ -613,8 +686,11 @@ function render() {
   if (!App.session) { nav.innerHTML = ''; app.innerHTML = authScreen(); renderOverlay(); return; }
   if (!App.state) { nav.innerHTML = ''; app.innerHTML = onboardingScreen(); return; }
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
-  nav.innerHTML = Object.entries(VIEWS).map(([id, label]) => `<button data-view="${id}" class="${App.view === id ? 'active' : ''}" ${App.view === id ? 'aria-current="page"' : ''}>${label}${id === 'batalha' && incoming ? `<span class="badge" aria-label="${incoming} desafios pendentes">${incoming}</span>` : ''}</button>`).join('');
-  const pages = { inicio: homeView, estudar: studyView, baralhos: decksView, monstros: monstersView, cartas: cardsView, baus: chestsView, batalha: battleView, historico: historyView, conta: accountView };
+  // A aba "Testes" só existe no modo local (Backend.devTools).
+  const views = Backend.devTools ? { ...VIEWS, testes: 'Testes' } : VIEWS;
+  if (!(App.view in views)) App.view = 'inicio';
+  nav.innerHTML = Object.entries(views).map(([id, label]) => `<button data-view="${id}" class="${App.view === id ? 'active' : ''}" ${App.view === id ? 'aria-current="page"' : ''}>${label}${id === 'batalha' && incoming ? `<span class="badge" aria-label="${incoming} desafios pendentes">${incoming}</span>` : ''}</button>`).join('');
+  const pages = { inicio: homeView, estudar: studyView, baralhos: decksView, monstros: monstersView, cartas: cardsView, baus: chestsView, batalha: battleView, historico: historyView, conta: accountView, testes: devToolsView };
   const focusedId = document.activeElement?.id;
   app.innerHTML = (pages[App.view] || homeView)();
   if (focusedId && document.getElementById(focusedId)) document.getElementById(focusedId).focus({ preventScroll: true });
@@ -679,6 +755,7 @@ document.addEventListener('click', async event => {
   if (data.monsterSelect) { App.selectedMonster = App.overlayOpener = data.monsterSelect; render(); return; }
   if (target.matches('[data-close-backdrop]') || target.hasAttribute('data-close-monster')) { App.selectedMonster = null; render(); return; }
   if (target.hasAttribute('data-dismiss-discovery')) { await run('discovery.dismiss'); return; }
+  if (target.hasAttribute('data-dismiss-evolution')) { App.evolutions.shift(); render(); return; }
 
   if (target.id === 'flashCard') { App.review.revealed = true; render(); return; }
   if (target.id === 'startReview') { startReview($('#reviewDeck').value); return; }
@@ -759,6 +836,7 @@ document.addEventListener('click', async event => {
     return;
   }
 
+  if (data.dev) { devToolsClick(data.dev); return; }
   battleClick(target, data);
 });
 
@@ -866,6 +944,7 @@ document.addEventListener('submit', async event => {
     });
   }
   battleSubmit(form, fields);
+  devToolsSubmit(form, fields);
 });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPlayer(); });

@@ -267,8 +267,131 @@ const MonCardsBackend = (() => {
       }
     });
 
+    // Ferramentas de teste: existem SÓ neste backend local (localhost, dados no localStorage).
+    // Mexem direto no store local; o servidor real (Edge Function) não tem nenhuma ação assim.
+    const RIVAL = 'rival_teste';
+    const clampLevel = value => Math.max(1, Math.min(50, Math.round(Number(value) || 1)));
+    const speciesId = monster => monster.monsterId || monster.id;
+    const newMonster = (id, level, active = false) => ({
+      id, monsterId: id,
+      instanceId: MonCardsIdentity.createInstanceId(),
+      individualModifiers: MonCardsIdentity.generateIndividualModifiers(),
+      level, xp: 0, active, images: null, equipment: []
+    });
+    const shuffled = list => {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
+    function editState(userId, title, edit) {
+      const saved = store.db.states[userId];
+      if (!saved) throw gameError('Crie o perfil antes de usar as ferramentas de teste.');
+      const state = JSON.parse(JSON.stringify(saved.state));
+      const detail = edit(state);
+      store.db.states[userId] = { state, version: saved.version + 1 };
+      store.db.activity.unshift({ user_id: userId, title: `Teste: ${title}`, detail: detail || '', created_at: new Date().toISOString() });
+      persist();
+      return detail;
+    }
+
+    function setLevels(state, monsters, level) {
+      for (const monster of monsters) {
+        monster.level = level;
+        monster.xp = 0;
+        const slots = MonCardsEconomy.slotsForLevel(level);
+        const extra = (monster.equipment || []).splice(slots);
+        state.collection.push(...extra);
+      }
+    }
+
+    function rivalId() {
+      return Object.values(store.db.profiles).find(profile => profile.username === RIVAL)?.user_id || null;
+    }
+
+    async function ensureRival(level) {
+      let id = rivalId();
+      if (!id) {
+        id = crypto.randomUUID();
+        store.db.users[id] = { email: `${RIVAL}@teste.local`, password: crypto.randomUUID() };
+        await MonCardsServer.handleAction(store, id, 'player.bootstrap', { username: RIVAL, displayName: 'Rival de Teste', timeZone: 'UTC' }, base());
+      }
+      editState(id, 'equipe do rival', state => {
+        const species = shuffled(catalogs.monsters.map(monster => monster.id)).slice(0, 3);
+        state.monsters = species.map(monsterId => newMonster(monsterId, clampLevel(level), true));
+        state.discoveredSpecies = species;
+        return `${species.join(', ')} no nível ${clampLevel(level)}`;
+      });
+      return id;
+    }
+
+    const devTools = {
+      rivalUsername: RIVAL,
+      grantAllSpecies(level) {
+        const target = clampLevel(level);
+        return editState(requireUser(), 'todas as espécies', state => {
+          const owned = new Set(state.monsters.map(speciesId));
+          const missing = catalogs.monsters.filter(monster => !owned.has(monster.id));
+          for (const monster of missing) state.monsters.push(newMonster(monster.id, target));
+          state.discoveredSpecies = [...new Set([...(state.discoveredSpecies || []), ...catalogs.monsters.map(monster => monster.id)])];
+          return missing.length ? `${missing.length} espécie(s) no nível ${target}` : 'Você já tinha todas as espécies';
+        });
+      },
+      setLevel(level, { onlyActive = false } = {}) {
+        const target = clampLevel(level);
+        return editState(requireUser(), `nível ${target}`, state => {
+          const monsters = state.monsters.filter(monster => !onlyActive || monster.active);
+          setLevels(state, monsters, target);
+          return `${monsters.length} monstro(s) no nível ${target}`;
+        });
+      },
+      activateFirstThree() {
+        return editState(requireUser(), 'equipe ativa', state => {
+          state.monsters.forEach((monster, index) => { monster.active = index < 3; });
+          return state.monsters.slice(0, 3).map(speciesId).join(', ');
+        });
+      },
+      addCoins(amount) {
+        const value = Math.max(0, Math.min(1000000, Math.round(Number(amount) || 0)));
+        return editState(requireUser(), 'moedas', state => {
+          state.profile.coins += value;
+          return `+${value} moedas`;
+        });
+      },
+      addAllCards() {
+        return editState(requireUser(), 'cartas', state => {
+          state.collection.push(...catalogs.cards.map(card => card.id));
+          return `+${catalogs.cards.length} cartas (uma de cada)`;
+        });
+      },
+      async createRival(level) {
+        await ensureRival(level);
+        persist();
+        return `@${RIVAL} pronto, com 3 monstros no nível ${clampLevel(level)}`;
+      },
+      // Desafio de verdade (mesmo fluxo do servidor): você desafia o rival e ele aceita na hora.
+      async quickBattle({ level, mode = 'normal', newTeam = false }) {
+        const me = requireUser();
+        let rival = rivalId();
+        if (!rival || newTeam) rival = await ensureRival(level);
+        try {
+          const created = await MonCardsServer.handleAction(store, me, 'challenge.create', { opponent: RIVAL, bet: 0, mode }, base());
+          await MonCardsServer.handleAction(store, rival, 'challenge.accept', { challengeId: created.result.challengeId }, base());
+          return created.result.challengeId;
+        } catch (error) {
+          throw gameError(error.message, error.code || 'invalid');
+        } finally {
+          persist();
+        }
+      }
+    };
+
     return {
       mode: 'local',
+      devTools,
       auth,
       async act(action, payload = {}) {
         try {

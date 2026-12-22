@@ -82,3 +82,27 @@ test('cadastro com e-mail já existente avisa em vez de dizer que enviou o e-mai
   assert.match(backend, /auth\.resend\(\{ type: 'signup'/);
   assert.match(read('js/app.js'), /data-resend-confirmation/);
 });
+
+test('o estilo da barra do topo não vaza para <header>/<nav> de dentro das cartas', () => {
+  // A carta do monstro usa <header>; uma regra global "header { ... }" com padding em 100vw
+  // quebrava a carta no computador, principalmente com zoom-out.
+  for (const file of ['style.css', 'monster-cards.css', 'battle.css']) {
+    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+    const bare = css.match(/(?<![\w-])(?<!body > )(header|nav|footer)(?=\s*[{:.,>[]|\s+[a-z.#[])/g) || [];
+    assert.deepEqual(bare, [], `${file} tem seletor global de header/nav/footer (use "body > header")`);
+  }
+});
+
+test('as ferramentas de teste existem só no backend local, nunca no Supabase nem no servidor', () => {
+  const backend = read('js/backend.js');
+  const local = backend.slice(backend.indexOf('function createLocalBackend'), backend.indexOf('function create(catalogs)'));
+  const supabase = backend.slice(0, backend.indexOf('function createLocalBackend'));
+  assert.match(local, /devTools/);
+  assert.doesNotMatch(supabase, /devTools/);
+  // O backend local só é criado em localhost.
+  assert.match(backend, /if \(isLocalHost && \(forceLocal \|\| !configured\)\) return createLocalBackend/);
+  // O servidor de jogo não tem nenhuma ação de teste.
+  const serverSource = fs.readFileSync(path.join(__dirname, '..', 'shared', 'game-server.js'), 'utf8') +
+    fs.readFileSync(path.join(__dirname, '..', 'shared', 'game-actions.js'), 'utf8');
+  assert.doesNotMatch(serverSource, /devTools|rival_teste|grantAllSpecies/);
+});

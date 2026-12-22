@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.0.3';
+const CACHE = 'moncards-suite-v2.2.1';
 const FILES = [
   './',
   './index.html',
@@ -13,7 +13,11 @@ const FILES = [
   './monster-card.js',
   './js/backend.js',
   './js/app.js',
+  './js/battle-particles.js',
+  './js/battle-effects.js',
+  './js/battle-animator.js',
   './js/battle.js',
+  './js/dev-tools.js',
   './shared/economy.js',
   './shared/engine.js',
   './shared/progression.js',

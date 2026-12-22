@@ -94,10 +94,15 @@
   }
 
   function distributeXp(state, amount, ctx, events) {
-    const result = dep('MonCardsProgression').distributeXP(state.monsters, amount, dep('MonCardsEngine').xpForNext);
+    const engine = dep('MonCardsEngine');
+    const result = dep('MonCardsProgression').distributeXP(state.monsters, amount, engine.xpForNext);
     for (const levelUp of result.levelUps) {
       const monster = state.monsters.find(item => item.instanceId === levelUp.instanceId);
       events.push({ title: `${monsterName(ctx, monster)} alcançou nível ${levelUp.level}`, detail: 'Progressão por estudo' });
+      const stage = engine.stageForLevel(levelUp.level);
+      if (stage.minLevel === levelUp.level && levelUp.level > 1) {
+        events.push({ title: `${monsterName(ctx, monster)} evoluiu para o estágio ${stage.name}`, detail: `Atributos ${Math.round((stage.statMultiplier - 1) * 100)}% maiores que no estágio inicial` });
+      }
     }
     return result.awarded;
   }

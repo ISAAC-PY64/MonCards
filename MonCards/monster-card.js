@@ -64,6 +64,22 @@
     }
   }
 
+  // Imagem de um estágio de evolução. Se o catálogo ainda não tiver a arte desse estágio,
+  // usa a do estágio mais próximo que existir (preferindo o jovem, a arte original).
+  const stageOrder = ['inicial', 'jovem', 'adulto'];
+  const fallbackOrder = {
+    inicial: ['inicial', 'jovem', 'adulto'],
+    jovem: ['jovem', 'inicial', 'adulto'],
+    adulto: ['adulto', 'jovem', 'inicial']
+  };
+
+  function imageFor(definition, stageId = 'jovem') {
+    const images = definition?.images || {};
+    const order = fallbackOrder[stageId] || stageOrder;
+    const found = order.find(id => typeof images[id] === 'string' && images[id]);
+    return found ? `./Assets/${images[found]}` : `./Assets/Monsters/${definition?.id}.webp`;
+  }
+
   function render(model, size = 'medium', { selectionId = null } = {}) {
     if (!cardSizes.includes(size)) throw new Error(`Tamanho de carta inválido: ${size}`);
     const { monster, definition, ability, stats } = model;
@@ -78,7 +94,8 @@
     const name = escapeHtml(definition.name);
     const element = escapeHtml(definition.element);
     const emoji = escapeHtml(definition.emoji || '◈');
-    const image = escapeHtml(monster.image || `./Assets/Monsters/${definition.id}.webp`);
+    const stage = model.stage || null;
+    const image = escapeHtml(monster.image || imageFor(definition, stage?.id));
     const description = escapeHtml(model.description);
     const level = Number(monster.level);
     const abilityName = escapeHtml(ability.name);
@@ -102,7 +119,7 @@
       ['VEL', stats.speed]
     ];
 
-    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}" ${selectionAttributes} data-monster-card data-card-size="${size}">
+    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}" ${selectionAttributes} data-monster-card data-card-size="${size}"${stage ? ` data-stage="${escapeHtml(stage.id)}"` : ''}>
       <header class="monster-card-header" data-card-section="header">
         <div class="monster-card-title">
           <span class="monster-card-element-icon" role="img" aria-label="Elemento ${element}">${emoji}</span>
@@ -112,6 +129,7 @@
         </div>
         <div class="monster-card-badges">
           <span class="monster-card-level" aria-label="Nível ${level}">N${level}</span>
+          ${stage ? `<span class="monster-card-stage monster-stage--${escapeHtml(stage.id)}">${escapeHtml(stage.name)}</span>` : ''}
         </div>
       </header>
       <div class="monster-card-illustration" data-card-section="art">
@@ -125,5 +143,5 @@
     </article>`;
   }
 
-  return { abilityDescription, render };
+  return { abilityDescription, imageFor, render };
 });

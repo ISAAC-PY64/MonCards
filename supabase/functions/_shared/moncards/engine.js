@@ -9,6 +9,26 @@
     Suporte: [1.1, .65, .85, .55]
   };
 
+  // Estágios de evolução. O estágio vem só do nível, então não há campo novo no estado.
+  // O bônus multiplica os atributos do nível (antes das cartas) e não se acumula:
+  // o valor do adulto já é o total em relação ao estágio inicial.
+  const evolutionStages = Object.freeze([
+    Object.freeze({ id: 'inicial', name: 'Inicial', minLevel: 1, statMultiplier: 1 }),
+    Object.freeze({ id: 'jovem', name: 'Jovem', minLevel: 15, statMultiplier: 1.08 }),
+    Object.freeze({ id: 'adulto', name: 'Adulto', minLevel: 30, statMultiplier: 1.15 })
+  ]);
+
+  function stageForLevel(level) {
+    const value = Number(level) || 1;
+    let stage = evolutionStages[0];
+    for (const candidate of evolutionStages) if (value >= candidate.minLevel) stage = candidate;
+    return stage;
+  }
+
+  function nextStage(level) {
+    return evolutionStages.find(stage => stage.minLevel > (Number(level) || 1)) || null;
+  }
+
   function xpForNext(level) {
     return Math.round(35 + level * level * 1.35);
   }
@@ -24,11 +44,12 @@
       defense: Number(base.defense) * (1 + (Number(modifiers.defense) || 0)),
       speed: Number(base.speed) * (1 + (Number(modifiers.speed) || 0))
     };
+    const evolution = stageForLevel(level).statMultiplier;
     return {
-      hp: Math.round((individual.hp + n * curve[0] * 1.7) * 100) / 100,
-      attack: Math.round((individual.attack + n * curve[1] * .9) * 100) / 100,
-      defense: Math.round((individual.defense + n * curve[2] * .8) * 100) / 100,
-      speed: Math.round((individual.speed + n * curve[3] * .55) * 100) / 100
+      hp: Math.round((individual.hp + n * curve[0] * 1.7) * evolution * 100) / 100,
+      attack: Math.round((individual.attack + n * curve[1] * .9) * evolution * 100) / 100,
+      defense: Math.round((individual.defense + n * curve[2] * .8) * evolution * 100) / 100,
+      speed: Math.round((individual.speed + n * curve[3] * .55) * evolution * 100) / 100
     };
   }
 
@@ -137,6 +158,8 @@
         ability,
         effectConfig,
         level,
+        // A aparência segue o nível real, mesmo na Arena Equilibrada.
+        stage: stageForLevel(originalLevel).id,
         stats,
         hp: stats.hp,
         maxHp: stats.hp,
@@ -398,6 +421,7 @@
         name: monster.name,
         element: monster.element,
         level: monster.level,
+        stage: monster.stage,
         cardIds: monster.cardIds,
         stats: { ...monster.stats },
         maxHp: monster.maxHp,
@@ -412,7 +436,7 @@
     };
   }
 
-  const api = { xpForNext, levelStats, statsWithCards, elementMultiplier, simulateBattle };
+  const api = { evolutionStages, stageForLevel, nextStage, xpForNext, levelStats, statsWithCards, elementMultiplier, simulateBattle };
   root.MonCardsEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

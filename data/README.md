@@ -2,7 +2,7 @@
 
 Os arquivos nesta pasta são a fonte canônica. Cópias idênticas são geradas por `npm run sync` em `MonCards/data/` (site) e `supabase/functions/_shared/moncards/data/` (Edge Function).
 
-- `monsters.json`: códigos, atributos-base, arquétipos e referências de habilidades.
+- `monsters.json`: códigos, atributos-base, arquétipos, referências de habilidades e `images` (a arte de cada estágio de evolução: `inicial`, `jovem`, `adulto`, caminhos relativos a `MonCards/Assets/`). Estágio sem arte usa a do estágio mais próximo.
 - `abilities.json`: valores e tipos de habilidade por monstro.
 - `cards.json`: identidades, categorias, raridades, compatibilidade e bônus.
 - `items.json`: inventário de itens do MonCards.

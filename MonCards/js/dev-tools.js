@@ -1,0 +1,97 @@
+'use strict';
+
+// Aba "Testes": ferramentas para testar o jogo no MODO LOCAL (localhost, dados só neste navegador).
+// Só aparece quando o backend local está em uso (Backend.devTools). No site publicado esse
+// objeto não existe, e a Edge Function não tem nenhuma ação equivalente.
+
+function devToolsAvailable() {
+  return Boolean(Backend?.devTools);
+}
+
+function devToolsView() {
+  if (!devToolsAvailable()) return '<p class="panel">As ferramentas de teste só existem no modo local.</p>';
+  const tools = Backend.devTools;
+  const active = App.state.monsters.filter(monster => monster.active);
+  const average = active.length ? Math.round(active.reduce((sum, monster) => sum + monster.level, 0) / active.length) : 15;
+  const stages = MonCardsEngine.evolutionStages;
+  return `<h1>Ferramentas de teste</h1>
+    <div class="panel notice"><b>Só no modo local.</b> Tudo aqui vale apenas para este navegador (${esc(location.host)}). Nada disso existe no site publicado nem mexe no banco de produção.</div>
+    <div class="two">
+      <section class="panel"><h2>Monstros</h2>
+        <label for="devLevel">Nível</label>
+        <input id="devLevel" type="number" min="1" max="${ECON.maxLevel}" step="1" value="30" inputmode="numeric">
+        <small>Estágios: ${stages.map((stage, index) => `${esc(stage.name)} ${index < stages.length - 1 ? `${stage.minLevel}–${stages[index + 1].minLevel - 1}` : `${stage.minLevel}+`}`).join(' · ')}</small>
+        <div class="dev-actions">
+          <button class="btn" type="button" data-dev="species">Ganhar todas as espécies neste nível</button>
+          <button class="btn alt" type="button" data-dev="levelAll">Pôr todos os meus monstros neste nível</button>
+          <button class="btn alt" type="button" data-dev="levelActive">Pôr só a equipe ativa neste nível</button>
+          <button class="btn alt" type="button" data-dev="activate">Ativar os 3 primeiros monstros</button>
+        </div>
+        <p class="muted">Dica: com um monstro no nível 14, ponha-o no 15 (ou no 30) para ver a animação de evolução.</p>
+      </section>
+      <section class="panel"><h2>Recursos</h2>
+        <div class="dev-actions">
+          <button class="btn alt" type="button" data-dev="coins">+1.000 moedas</button>
+          <button class="btn alt" type="button" data-dev="cards">Uma carta de cada tipo</button>
+        </div>
+      </section>
+    </div>
+    <form class="panel" id="devBattleForm"><h2>Batalha rápida contra o rival</h2>
+      <p>Cria (ou reaproveita) o jogador <b>@${esc(tools.rivalUsername)}</b>, que aceita o desafio na hora. A luta passa pelo mesmo servidor de jogo das batalhas reais, sem aposta, e fica na lista de resultados da aba Batalha.</p>
+      <p>Sua equipe ativa: <b>${active.length}/${ECON.maxActiveMonsters}</b>${active.length ? ` — ${active.map(monster => `${esc(def(speciesOf(monster))?.name || speciesOf(monster))} (N${monster.level})`).join(', ')}` : ''}</p>
+      <div class="row">
+        <div><label for="devRivalLevel">Nível do rival</label><input id="devRivalLevel" name="level" type="number" min="1" max="${ECON.maxLevel}" step="1" value="${average}" inputmode="numeric"></div>
+        <div><label for="devMode">Arena</label><select id="devMode" name="mode"><option value="normal">Normal — níveis reais</option><option value="balanced">Equilibrada — todos no nível ${C.rules.arenaBalancedLevel}</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" name="newTeam" checked> Sortear uma nova equipe para o rival</label>
+      <button class="btn gold" ${active.length === ECON.maxActiveMonsters ? '' : 'disabled'}>Batalhar agora</button>
+      ${active.length === ECON.maxActiveMonsters ? '' : '<small>Ative exatamente três monstros (use os botões acima ou a aba Monstros).</small>'}
+    </form>`;
+}
+
+async function devToolsRun(task) {
+  if (App.busy) return null;
+  App.busy = true;
+  document.body.classList.add('busy');
+  try {
+    const result = await task();
+    await refreshPlayer({ force: true });
+    return result;
+  } catch (error) {
+    toast(error.message);
+    return null;
+  } finally {
+    App.busy = false;
+    document.body.classList.remove('busy');
+    render();
+  }
+}
+
+async function devToolsClick(action) {
+  if (!devToolsAvailable()) return;
+  const tools = Backend.devTools;
+  const level = Number($('#devLevel')?.value);
+  const tasks = {
+    species: () => tools.grantAllSpecies(level),
+    levelAll: () => tools.setLevel(level),
+    levelActive: () => tools.setLevel(level, { onlyActive: true }),
+    activate: () => tools.activateFirstThree(),
+    coins: () => tools.addCoins(1000),
+    cards: () => tools.addAllCards()
+  };
+  if (!tasks[action]) return;
+  const detail = await devToolsRun(async () => tasks[action]());
+  if (detail) toast(detail);
+}
+
+async function devToolsSubmit(form, fields) {
+  if (form.id !== 'devBattleForm' || !devToolsAvailable()) return;
+  const challengeId = await devToolsRun(() => Backend.devTools.quickBattle({
+    level: Number(fields.level),
+    mode: fields.mode,
+    newTeam: fields.newTeam === 'on'
+  }));
+  if (!challengeId) return;
+  App.challenges = await Backend.challenges.list();
+  openReplay(challengeId);
+}
