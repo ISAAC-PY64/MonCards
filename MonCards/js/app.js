@@ -194,18 +194,16 @@ function leaveGame() {
 
 function authScreen() {
   const notice = App.authNotice ? `<p class="panel notice" role="status">${esc(App.authNotice)}</p>` : '';
-  const google = Backend.mode === 'supabase'
-    ? `<button class="btn alt google-button" type="button" data-auth="google">Entrar com Google</button><p class="auth-divider"><span>ou</span></p>`
-    : '<p class="muted">Modo local de desenvolvimento: as contas ficam só neste navegador.</p>';
+  const local = Backend.mode === 'local' ? '<p class="muted">Modo local de desenvolvimento: as contas ficam só neste navegador.</p>' : '';
   const views = {
-    login: `<h1>Entrar</h1>${google}
+    login: `<h1>Entrar</h1>${local}
       <form id="loginForm" class="auth-form">
         <label for="loginEmail">E-mail</label><input id="loginEmail" name="email" type="email" autocomplete="email" required>
         <label for="loginPassword">Senha</label><input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
         <button class="btn">Entrar</button>
       </form>
       <div class="row auth-links"><button class="link" type="button" data-auth-view="signup">Criar conta</button><button class="link" type="button" data-auth-view="forgot">Esqueci minha senha</button></div>`,
-    signup: `<h1>Criar conta</h1>${google}
+    signup: `<h1>Criar conta</h1>${local}
       <form id="signupForm" class="auth-form">
         <label for="signupEmail">E-mail</label><input id="signupEmail" name="email" type="email" autocomplete="email" required>
         <label for="signupPassword">Senha (mínimo 8 caracteres)</label><input id="signupPassword" name="password" type="password" minlength="8" autocomplete="new-password" required>
@@ -416,6 +414,75 @@ function historyView() {
   <div class="panel log">${App.activity === null ? '<p>Carregando…</p>' : App.activity.map(entry => `<p><b>${esc(entry.title)}</b><br><small>${esc(new Date(entry.created_at).toLocaleString('pt-BR'))} · ${esc(entry.detail)}</small></p>`).join('') || '<p>Nenhuma atividade registrada.</p>'}</div>`;
 }
 
+// ---------- progresso do app antigo (somente leitura) ----------
+// O app offline anterior guardava o progresso neste navegador (IndexedDB "MonCardsDB" e
+// localStorage "moncards-*"). Nada disso é apagado: a Conta oferece baixar uma cópia.
+
+const NEW_SITE_KEYS = /^(moncards-dev-|sb-)/;
+
+function readLegacyIndexedDB() {
+  return new Promise(resolve => {
+    if (!('indexedDB' in window)) { resolve(null); return; }
+    let request;
+    try { request = indexedDB.open('MonCardsDB'); } catch { resolve(null); return; }
+    // Banco inexistente: cancela a criação para não deixar um banco vazio para trás.
+    request.onupgradeneeded = () => request.transaction.abort();
+    request.onerror = () => resolve(null);
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        if (!db.objectStoreNames.contains('save')) { db.close(); resolve(null); return; }
+        const store = db.transaction('save', 'readonly').objectStore('save');
+        const out = {};
+        const cursor = store.openCursor();
+        cursor.onsuccess = () => {
+          const item = cursor.result;
+          if (item) { out[String(item.key)] = item.value; item.continue(); return; }
+          db.close();
+          resolve(Object.keys(out).length ? out : null);
+        };
+        cursor.onerror = () => { db.close(); resolve(null); };
+      } catch { db.close(); resolve(null); }
+    };
+  });
+}
+
+async function detectLegacySave() {
+  const localStorageCopy = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (/moncards/i.test(key) && !NEW_SITE_KEYS.test(key)) localStorageCopy[key] = localStorage.getItem(key);
+    }
+  } catch { /* armazenamento bloqueado */ }
+  const indexedDBCopy = await readLegacyIndexedDB();
+  if (!Object.keys(localStorageCopy).length && !indexedDBCopy) return null;
+  return { format: 'moncards-legacy-export-1', exportedAt: new Date().toISOString(), origin: location.origin, localStorage: localStorageCopy, indexedDB: indexedDBCopy };
+}
+
+function isAppleMobile() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+// Baixa um JSON; no iPhone/iPad abre a folha de compartilhamento ("Salvar em Arquivos").
+function downloadJson(name, value) {
+  const text = JSON.stringify(value, null, 2);
+  const viaLink = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: name, rel: 'noopener' });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  };
+  if (isAppleMobile() && typeof File === 'function' && typeof navigator.canShare === 'function') {
+    try {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name }).then(() => true, error => error?.name === 'AbortError' ? false : viaLink());
+    } catch { /* cai no download comum */ }
+  }
+  return Promise.resolve(viaLink());
+}
+
 function accountView() {
   return `<h1>Conta</h1><div class="two">
     <div class="panel"><h2>Perfil</h2>
@@ -430,6 +497,9 @@ function accountView() {
     <div class="panel"><h2>Privacidade</h2><p><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
       <button class="btn danger" id="deleteAccount">Excluir minha conta</button>
       <p class="muted">Apaga definitivamente seu perfil, monstros, cartas, baralhos e histórico. Apostas pendentes de outros jogadores são devolvidas.</p></div>
+    ${App.legacy ? `<div class="panel"><h2>Progresso do app antigo</h2>
+      <p>Este navegador ainda guarda o progresso da versão offline anterior do MonCards. Ele não foi apagado nem passado para a conta online.</p>
+      <button class="btn alt" id="downloadLegacy">Baixar cópia do progresso antigo</button></div>` : ''}
   </div>`;
 }
 
@@ -597,7 +667,6 @@ document.addEventListener('click', async event => {
   const data = target.dataset;
 
   if (data.authView) { App.authView = data.authView; App.authNotice = ''; render(); return; }
-  if (data.auth === 'google') { try { await Backend.auth.signInWithGoogle(); } catch (error) { toast(error.message); } return; }
   if (target.hasAttribute('data-sign-out')) { await Backend.auth.signOut(); return; }
   if (data.view) { App.view = data.view; App.selectedMonster = null; if (data.view === 'historico') App.activity = null; if (data.view === 'batalha') battleOpened(); render(); window.scrollTo({ top: 0 }); return; }
   if (data.monsterSelect) { App.selectedMonster = App.overlayOpener = data.monsterSelect; render(); return; }
@@ -664,6 +733,14 @@ document.addEventListener('click', async event => {
   if (data.deleteCard) {
     if (!confirm('Excluir este cartão?')) return;
     try { await Backend.flashcards.remove(data.deleteCard); App.flashcards = App.flashcards.filter(card => card.id !== data.deleteCard); render(); } catch (error) { toast(error.message); }
+    return;
+  }
+
+  if (target.id === 'downloadLegacy') {
+    const legacy = await detectLegacySave();
+    if (!legacy) { toast('Nenhum progresso antigo encontrado neste navegador.'); return; }
+    const saved = await downloadJson(`moncards-progresso-antigo-${new Date().toISOString().slice(0, 10)}.json`, legacy);
+    if (saved) toast('Cópia do progresso antigo gerada.');
     return;
   }
 
@@ -833,6 +910,7 @@ async function loadCatalogs() {
     return;
   }
   if (Backend.mode === 'local') document.body.dataset.backend = 'local';
+  detectLegacySave().then(legacy => { App.legacy = Boolean(legacy); if (legacy && App.view === 'conta' && App.state) render(); }).catch(() => {});
 
   const params = new URLSearchParams(location.search);
   const hash = new URLSearchParams(location.hash.slice(1));
@@ -852,7 +930,7 @@ async function loadCatalogs() {
     App.authNotice = error.message;
   }
   if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;
-  else if (cameFromEmail && !session) App.authNotice = 'E-mail confirmado. Entre com seu e-mail e senha.';
+  else if (cameFromEmail && !session) App.authNotice = 'Link verificado. Se você confirmou o cadastro, entre com seu e-mail e senha. Para criar uma nova senha, abra o link no mesmo navegador em que fez o pedido.';
   if (params.has('code') || params.has('error_description') || location.hash) history.replaceState(null, '', location.pathname);
 
   if (session && !App.recovery) await enterGame(session);

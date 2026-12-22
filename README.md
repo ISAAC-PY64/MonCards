@@ -3,7 +3,7 @@
 Site de estudo com jogo de monstros. O jogador estuda com flashcards e cronômetro, ganha XP e moedas, cria uma coleção de monstros e cartas e desafia outros jogadores em batalhas automáticas 3×3.
 
 - **Endereço:** <https://isaac-py64.github.io/MonCards/>
-- **Contas:** cadastro com e-mail e senha ou login com Google. O progresso fica na nuvem e vale em qualquer aparelho.
+- **Contas:** cadastro e login com e-mail e senha (com confirmação por e-mail). O progresso fica na nuvem e vale em qualquer aparelho.
 - **Hospedagem:** GitHub Pages para o site e Supabase (região Frankfurt) para as contas, o banco e as regras do jogo. As duas são gratuitas.
 
 Para colocar o site no ar ou mudar a configuração, siga o **[SETUP.md](SETUP.md)**.

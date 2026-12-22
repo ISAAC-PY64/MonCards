@@ -341,9 +341,6 @@ main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16
 .auth-form .btn { width: 100%; margin-top: 6px; }
 .auth-links { margin-top: 12px; justify-content: space-between; }
 .auth-links > * { flex: 0 0 auto; }
-.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
-.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-.google-button { width: 100%; }
 .link { border: 0; background: none; padding: 4px 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 label.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 label.check input { width: auto; margin: 3px 0 0; flex-shrink: 0; }

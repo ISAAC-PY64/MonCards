@@ -50,3 +50,16 @@ test('dados vindos de outros jogadores passam por esc() antes de virar HTML', ()
     }
   }
 });
+
+test('o login é só por e-mail e senha (sem login social nesta versão)', () => {
+  for (const file of ['js/app.js', 'js/backend.js']) {
+    const source = read(file);
+    assert.doesNotMatch(source, /signInWithOAuth|google/i, `${file} não deve ter login com Google`);
+  }
+});
+
+test('o progresso do app antigo é só lido, nunca apagado', () => {
+  const source = read('js/app.js');
+  assert.match(source, /function detectLegacySave/);
+  assert.doesNotMatch(source, /deleteDatabase|localStorage\.(removeItem|clear)\(/);
+});

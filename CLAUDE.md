@@ -1,10 +1,10 @@
 # MonCards
 
-Site de estudo com jogo de monstros: flashcards (SM-2), cronômetro de estudo, XP, moedas, sequência, monstros, cartas de efeito, baús, ovos e batalhas 3×3 entre jogadores. Tem cadastro e login (e-mail/senha e Google), e o progresso fica na nuvem.
+Site de estudo com jogo de monstros: flashcards (SM-2), cronômetro de estudo, XP, moedas, sequência, monstros, cartas de efeito, baús, ovos e batalhas 3×3 entre jogadores. Tem cadastro e login com e-mail e senha (sem login social nesta versão), e o progresso fica na nuvem.
 
 - **Front-end:** HTML/CSS/JS puro, sem build e sem dependências de execução, publicado no GitHub Pages (`https://isaac-py64.github.io/MonCards/`, e a raiz redireciona para `MonCards/index.html`). O público principal usa iPad e iPhone.
 - **Back-end:** Supabase, na região Frankfurt. Usa Auth, Postgres com RLS e a Edge Function `game`.
-- O antigo **MonCards Battle** foi integrado ao site, na seção "Batalha", e não existe mais como app separado.
+- O antigo **MonCards Battle** foi integrado ao site, na seção "Batalha", e não existe mais como app separado. O código das versões offline anteriores continua no histórico do git (commit `cafc8b9`).
 
 A interface e as mensagens são em **português (pt-BR)**. Mantenha esse idioma em textos novos, logs e mensagens de erro. O passo a passo da hospedagem está em `SETUP.md`.
 
@@ -64,6 +64,7 @@ Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha
 - `js/app.js` (objeto `App`) cuida das telas de acesso (login, cadastro com aceite da política e idade ≥ 14, recuperação e troca de senha, criação de perfil) e das seções Início, Estudar, Baralhos, Monstros, Cartas, Baús, Batalha, Histórico e Conta. Todas as ações passam por `run()`, que trata `busy`, `unauthorized`, `no_profile` e `conflict`.
 - `js/battle.js` (objeto `Battle`) tem o formulário de desafio, as listas de desafios recebidos e enviados e o replay animado. `battle.css` tem o estilo da arena.
 - `monster-card.js` desenha a carta de monstro, e `monster-cards.css` tem o estilo dela e dos modais.
+- Na Conta, se o navegador ainda tiver o progresso do app offline antigo (IndexedDB `MonCardsDB`, localStorage `moncards-*`), aparece um botão para baixar uma cópia. Esses dados são só lidos, nunca apagados. `MonCards-Battle/index.html` redireciona o endereço antigo do Battle para o site.
 - `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). Os campos `[NOME DO RESPONSÁVEL]` e `[E-MAIL DE CONTATO]` são preenchidos pelo dono do projeto; não invente valores para eles.
 
 ### Service worker (`MonCards/sw.js`)

@@ -1,6 +1,6 @@
 # Como colocar o MonCards online
 
-Este guia leva o site do zero até o ar, com cadastro, login (e-mail/senha e Google), progresso na nuvem e batalhas à distância.
+Este guia leva o site do zero até o ar, com cadastro e login por e-mail e senha, progresso na nuvem e batalhas à distância.
 
 - **Site:** GitHub Pages, em `https://isaac-py64.github.io/MonCards/` (a raiz redireciona para `/MonCards/MonCards/`).
 - **Contas, banco e regras do jogo:** Supabase, plano gratuito, região **Frankfurt (Central EU)**, a mais próxima da Itália.
@@ -66,7 +66,7 @@ Em *Authentication → URL Configuration*:
   - `https://isaac-py64.github.io/MonCards/MonCards/**`
   - `http://localhost:8000/MonCards/**` (opcional, para testes locais com o Supabase de verdade)
 
-Esses endereços são usados na confirmação de cadastro, na troca de senha e no retorno do login com Google.
+Esses endereços são usados na confirmação de cadastro e na troca de senha. O login com Google não faz parte desta versão.
 
 ### 4.2 E-mail e senha
 
@@ -75,27 +75,12 @@ Em *Authentication → Sign In / Providers → Email*:
 - Deixe **Enable Email provider** e **Confirm email** ligados.
 - Em *Authentication → Policies* (ou *Passwords*, conforme a versão do painel), use pelo menos 8 caracteres de senha. O site já pede 8.
 
-**Envio de e-mails (recomendado):** o servidor de e-mail embutido do Supabase serve só para testes, com limite de poucos e-mails por hora. Para jogadores de verdade, configure um SMTP próprio em *Authentication → Emails → SMTP Settings*. Uma opção gratuita é o [Resend](https://resend.com) (3000 e-mails por mês):
+**Envio de e-mails (necessário para outros jogadores):** o servidor de e-mail embutido do Supabase serve só para testes: envia poucos e-mails por hora e, em geral, só para os e-mails da equipe do projeto no Supabase. Sem SMTP próprio, outras pessoas podem não receber o e-mail de confirmação. Para jogadores de verdade, configure um SMTP próprio em *Authentication → Emails → SMTP Settings*. Uma opção gratuita é o [Resend](https://resend.com) (3000 e-mails por mês):
 
 1. Crie a conta no Resend, adicione e verifique um domínio seu e gere uma API key.
 2. No Supabase, ligue *Enable Custom SMTP* e preencha: host `smtp.resend.com`, porta `465`, usuário `resend`, senha = a API key do Resend, e o remetente com o domínio verificado.
 
 Em *Authentication → Emails → Templates* você pode traduzir os textos dos e-mails para o português.
-
-### 4.3 Login com Google
-
-1. Abra o [Google Cloud Console](https://console.cloud.google.com/) e crie um projeto (por exemplo, `MonCards`).
-2. Em **APIs & Services → OAuth consent screen** (ou *Google Auth Platform → Branding*):
-   - Tipo de usuário **External**, nome do app `MonCards`, seu e-mail de suporte.
-   - Escopos: só os básicos (`email`, `profile`, `openid`).
-   - Link da política de privacidade: `https://isaac-py64.github.io/MonCards/MonCards/privacidade.html`.
-   - Publique o app (**Publish app**); enquanto ele estiver em teste, só os e-mails cadastrados como testadores conseguem entrar.
-3. Em **APIs & Services → Credentials → Create credentials → OAuth client ID**:
-   - Tipo **Web application**.
-   - **Authorized JavaScript origins:** `https://isaac-py64.github.io`
-   - **Authorized redirect URIs:** `https://<project-ref>.supabase.co/auth/v1/callback`
-   - Copie o **Client ID** e o **Client secret**.
-4. No Supabase, em *Authentication → Sign In / Providers → Google*: ligue o provedor, cole o Client ID e o Client secret e salve.
 
 ## 5. Preencher a política de privacidade
 

@@ -6,7 +6,7 @@
 //   e guarda tudo no localStorage. Serve para desenvolver e testar sem o Supabase.
 //
 // Interface:
-//   mode, auth.{session, onChange, signUp, signIn, signInWithGoogle, signOut, requestPasswordReset, updatePassword}
+//   mode, auth.{session, onChange, signUp, signIn, signOut, requestPasswordReset, updatePassword}
 //   act(action, payload) -> { state, version, result }   (erro: Error com .code)
 //   loadPlayer() -> { profile, state, version } | null
 //   decks.{list, create, update, remove}, flashcards.{list, create, update, remove}
@@ -27,7 +27,8 @@ const MonCardsBackend = (() => {
       [/user already registered/i, 'Já existe uma conta com este e-mail.'],
       [/password should be at least/i, 'A senha precisa ter pelo menos 8 caracteres.'],
       [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'],
-      [/provider is not enabled|unsupported provider/i, 'O login com Google ainda não foi ativado neste site.'],
+      [/not authorized/i, 'O envio de e-mails do site ainda não está liberado para este endereço. Avise o responsável pelo MonCards.'],
+      [/error sending|sending (confirmation|recovery) email/i, 'Não foi possível enviar o e-mail agora. Tente novamente mais tarde.'],
       [/failed to fetch|network/i, 'Sem conexão com o servidor. Verifique sua internet.']
     ];
     const match = known.find(([pattern]) => pattern.test(message));
@@ -66,10 +67,6 @@ const MonCardsBackend = (() => {
       },
       async signIn(email, password) {
         const { error } = await client.auth.signInWithPassword({ email, password });
-        if (error) throw translateAuthError(error);
-      },
-      async signInWithGoogle() {
-        const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: siteUrl() } });
         if (error) throw translateAuthError(error);
       },
       async signOut() {
@@ -199,9 +196,6 @@ const MonCardsBackend = (() => {
         if (!entry) throw gameError('E-mail ou senha incorretos.', 'auth');
         localStorage.setItem(SESSION_KEY, entry[0]);
         emit('SIGNED_IN');
-      },
-      async signInWithGoogle() {
-        throw gameError('O login com Google só funciona no site publicado.', 'auth');
       },
       async signOut() {
         localStorage.removeItem(SESSION_KEY);
