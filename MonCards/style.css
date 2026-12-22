@@ -226,6 +226,18 @@ select,
 textarea {
   border-color: #d4c6aa;
   background: #fffdf8;
+  /* 16px evita o zoom automático do Safari no iPhone/iPad ao tocar no campo. */
+  font-size: 16px;
+}
+
+.notice {
+  border-color: #d9b66e;
+  background: #fffaf0;
+}
+
+.notice h1,
+.notice h2 {
+  margin: 0 0 8px;
 }
 
 input:focus-visible,

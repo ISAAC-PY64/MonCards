@@ -118,7 +118,10 @@ function monsterEquipmentOptions(monster) {
   const equipped = monster.equipment || [];
   const compatible = (card) => card.compatibility === 'universal' ||
     card.compatibility === def(monster.monsterId || monster.id).element;
-  const available = visibleCollectionCards().visible.filter(item => compatible(item.card));
+  // Os filtros da aba Coleção não se aplicam aqui: o modal mostra todas as cartas compatíveis.
+  const available = S.collection
+    .map((id, index) => ({ card: cardDef(id), index }))
+    .filter(item => item.card && compatible(item.card));
   const canEquip = equipped.length < slots;
   return `<section class="monster-equipment-options" aria-label="Cartas de efeito">
     <h2>Cartas de efeito</h2>

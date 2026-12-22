@@ -33,3 +33,18 @@ test('motor e protocolo de equipe são sincronizados entre os aplicativos', () =
     assert.equal(fs.readFileSync(path.join(root, app, 'shared', 'team-transfer.js'), 'utf8'), transfer);
   }
 });
+
+test('todo módulo compartilhado de um aplicativo é idêntico à fonte canônica em shared/', () => {
+  for (const app of ['MonCards', 'MonCards-Battle']) {
+    const dir = path.join(root, app, 'shared');
+    for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.js'))) {
+      const canonicalPath = path.join(root, 'shared', file);
+      if (!fs.existsSync(canonicalPath)) continue;
+      assert.equal(
+        fs.readFileSync(path.join(dir, file), 'utf8'),
+        fs.readFileSync(canonicalPath, 'utf8'),
+        `${app}/shared/${file} diverge de shared/${file}`
+      );
+    }
+  }
+});

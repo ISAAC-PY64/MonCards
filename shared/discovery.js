@@ -1,6 +1,23 @@
 (function (root) {
   'use strict';
 
+  function generateModifiers() {
+    if (root.MonCardsIdentity?.generateIndividualModifiers) {
+      return root.MonCardsIdentity.generateIndividualModifiers();
+    }
+    const cryptoApi = root.crypto?.getRandomValues
+      ? root.crypto
+      : (typeof require === 'function' ? require('node:crypto').webcrypto : null);
+    if (!cryptoApi) throw Error('A geração segura de atributos não está disponível.');
+    function modifier() {
+      const buffer = new Uint32Array(1);
+      const ceiling = Math.floor(0x100000000 / 11) * 11;
+      do { cryptoApi.getRandomValues(buffer); } while (buffer[0] >= ceiling);
+      return (buffer[0] % 11 - 5) / 100;
+    }
+    return { hp: modifier(), attack: modifier(), defense: modifier(), speed: modifier() };
+  }
+
   function buyEgg(state, type, catalog) {
     const egg = catalog.eggs[type];
     if (!egg) throw Error('Tipo de ovo desconhecido.');
@@ -55,6 +72,7 @@
         id: speciesId,
         monsterId: speciesId,
         instanceId,
+        individualModifiers: generateModifiers(),
         level: 1,
         xp: 0,
         active: state.monsters.filter(monster => monster.active).length < 3,
