@@ -109,9 +109,9 @@ Se preferir não usar o GitHub Actions para o backend, instale o [Node.js](https
 ```sh
 npx supabase login
 npx supabase link --project-ref <project-ref>
-npx supabase db push
+npx supabase db push --remote
 npx supabase secrets set ALLOWED_ORIGINS=https://isaac-py64.github.io
-npx supabase functions deploy game --use-api
+npx supabase functions deploy game --use-api --no-verify-jwt
 ```
 
 ## 7. Testar no computador sem Supabase
@@ -124,7 +124,7 @@ Em `localhost`, com o `config.js` vazio, o site entra no **modo local**: o mesmo
 
 - **Projetos gratuitos do Supabase pausam** depois de cerca de uma semana sem nenhum acesso. Você recebe um e-mail antes; para reativar, abra o projeto no painel e clique em *Restore*. Com jogadores entrando todo dia, isso não acontece.
 - **Limites do plano gratuito:** 500 MB de banco, 50 000 usuários ativos por mês e 500 000 chamadas de Edge Function por mês. Sobra muito para o MonCards.
-- **Backup do banco:** o plano gratuito não guarda backups automáticos acessíveis. De vez em quando, rode `npx supabase db dump --data-only -f backup.sql` (depois do `link`) e guarde o arquivo fora do repositório.
+- **Backup do banco:** o plano gratuito não guarda backups automáticos acessíveis. De vez em quando, rode `npx supabase db dump --remote --data-only -f backup.sql` (depois do `link`) e guarde o arquivo fora do repositório.
 - **Progresso antigo:** o site online começa do zero; o progresso do app antigo (salvo no navegador) não é importado.
 - **Apostas e batalhas:** a aposta fica retida quando o desafio é enviado. O servidor sorteia a batalha quando o adversário aceita, paga o dobro ao vencedor e devolve as apostas em empate, recusa, cancelamento ou depois de 7 dias sem resposta.
 - **Excluir conta:** em *Conta → Excluir conta*. Os desafios pendentes são cancelados com devolução das apostas, e os dados do jogador são apagados.

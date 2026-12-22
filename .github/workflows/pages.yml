@@ -62,16 +62,18 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Versão fixa: o CLI muda as opções entre versões principais (testado com a 3.7.0).
+          version: 3.7.0
       - name: Link project
-        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$PROJECT_REF"
       - name: Apply database migrations
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+        # A senha vem de SUPABASE_DB_PASSWORD; --remote aplica no projeto vinculado (não no banco local).
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Restrict the function to the site address
         if: vars.SITE_ORIGIN != ''
-        run: supabase secrets set ALLOWED_ORIGINS="${{ vars.SITE_ORIGIN }}" --project-ref "$PROJECT_REF"
+        run: supabase secrets set ALLOWED_ORIGINS="${{ vars.SITE_ORIGIN }}" --yes
       - name: Deploy Edge Function
-        run: supabase functions deploy game --project-ref "$PROJECT_REF" --use-api
+        run: supabase functions deploy game --use-api --no-verify-jwt --yes
 
   deploy:
     needs: [test, backend]
