@@ -75,19 +75,16 @@ Em *Authentication → Sign In / Providers → Email*:
 - Deixe **Enable Email provider** e **Confirm email** ligados.
 - Em *Authentication → Policies* (ou *Passwords*, conforme a versão do painel), use pelo menos 8 caracteres de senha. O site já pede 8.
 
-**Envio de e-mails (necessário para outros jogadores):** o servidor de e-mail embutido do Supabase serve só para testes: envia poucos e-mails por hora e, em geral, só para os e-mails da equipe do projeto no Supabase. Sem SMTP próprio, outras pessoas podem não receber o e-mail de confirmação. Para jogadores de verdade, configure um SMTP próprio em *Authentication → Emails → SMTP Settings*. Uma opção gratuita é o [Resend](https://resend.com) (3000 e-mails por mês):
+**Envio de e-mails (necessário para outros jogadores):** o servidor de e-mail embutido do Supabase serve só para testes: envia poucos e-mails por hora e, em geral, só para os e-mails da equipe do projeto no Supabase. Sem SMTP próprio, outras pessoas podem não receber o e-mail de confirmação. Para jogadores de verdade, configure um SMTP próprio em *Authentication → Emails → SMTP Settings*. O MonCards usa o Gmail do projeto (`moncards.app@gmail.com`) com uma senha de app: host `smtp.gmail.com`, porta `465`, usuário e remetente = o Gmail, senha = a senha de app (nunca no repositório). Limite de cerca de 500 e-mails por dia. Com um domínio próprio, o [Resend](https://resend.com) (3000 e-mails por mês) é uma alternativa:
 
 1. Crie a conta no Resend, adicione e verifique um domínio seu e gere uma API key.
 2. No Supabase, ligue *Enable Custom SMTP* e preencha: host `smtp.resend.com`, porta `465`, usuário `resend`, senha = a API key do Resend, e o remetente com o domínio verificado.
 
-Em *Authentication → Emails → Templates* você pode traduzir os textos dos e-mails para o português.
+Os textos dos e-mails em português estão em `supabase/templates/` (cole em *Authentication → Emails → Templates*; o assunto está no comentário de cada arquivo).
 
-## 5. Preencher a política de privacidade
+## 5. Política de privacidade
 
-Abra `MonCards/privacidade.html` e troque os dois campos marcados:
-
-- `[NOME DO RESPONSÁVEL]` → seu nome (ou o nome do projeto, se preferir).
-- `[E-MAIL DE CONTATO]` → um e-mail para pedidos sobre dados pessoais.
+A página `MonCards/privacidade.html` já tem o responsável e o e-mail de contato do projeto (`moncards.app@gmail.com`). Se mudarem, atualize a página e aumente `CACHE` em `MonCards/sw.js`.
 
 Por estar na Itália, o site segue o GDPR: a página já explica quais dados são guardados, onde (Supabase em Frankfurt, GitHub Pages), por quanto tempo e como excluir a conta. O cadastro exige idade mínima de 14 anos, a idade de consentimento digital na Itália.
 

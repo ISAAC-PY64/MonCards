@@ -68,7 +68,8 @@ Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha
 - `js/battle.js` (objeto `Battle`) tem o formulário de desafio, as listas de desafios recebidos e enviados e o replay animado. `battle.css` tem o estilo da arena.
 - `monster-card.js` desenha a carta de monstro, e `monster-cards.css` tem o estilo dela e dos modais.
 - Na Conta, se o navegador ainda tiver o progresso do app offline antigo (IndexedDB `MonCardsDB`, localStorage `moncards-*`), aparece um botão para baixar uma cópia. Esses dados são só lidos, nunca apagados. `MonCards-Battle/index.html` redireciona o endereço antigo do Battle para o site.
-- `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). Os campos `[NOME DO RESPONSÁVEL]` e `[E-MAIL DE CONTATO]` são preenchidos pelo dono do projeto; não invente valores para eles.
+- `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). O responsável e o contato (`moncards.app@gmail.com`) foram informados pelo dono do projeto; não os altere sem pedido.
+- E-mails de login saem pelo SMTP do Gmail do projeto, configurado no painel do Supabase. Os modelos em português ficam em `supabase/templates/` e são colados no painel.
 
 ### Service worker (`MonCards/sw.js`)
 
