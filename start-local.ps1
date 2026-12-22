@@ -1,18 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path $PSScriptRoot).Path
 $rootPrefix = $root.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-$homeUrl = 'http://localhost:8000/?start=chooser'
-$chooserIsRunning = $false
+$homeUrl = 'http://localhost:8000/MonCards/index.html'
+$alreadyRunning = $false
 try {
   $existing = Invoke-WebRequest -UseBasicParsing $homeUrl -TimeoutSec 2
-  $chooserIsRunning = $existing.StatusCode -eq 200 -and
-    $existing.Content.Contains('./MonCards/index.html') -and
-    $existing.Content.Contains('./MonCards-Battle/index.html')
+  $alreadyRunning = $existing.StatusCode -eq 200 -and $existing.Content.Contains('MONCARDS')
 } catch {
-  $chooserIsRunning = $false
+  $alreadyRunning = $false
 }
-if ($chooserIsRunning) {
-  Write-Host 'A Suite já está rodando. Abrindo a página de escolha em http://localhost:8000/'
+if ($alreadyRunning) {
+  Write-Host 'O MonCards já está rodando. Abrindo http://localhost:8000/MonCards/'
   Start-Process $homeUrl
   return
 }
@@ -25,7 +23,7 @@ try {
   $listener.Close()
   throw "Não foi possível iniciar o servidor na porta 8000. Ela está sendo usada por outro aplicativo. Feche esse servidor e tente novamente. Detalhes: $($_.Exception.Message)"
 }
-Write-Host 'MonCards Suite local em http://localhost:8000/'
+Write-Host 'MonCards local em http://localhost:8000/MonCards/ (modo local de desenvolvimento, sem Supabase)'
 Write-Host 'Mantenha esta janela aberta. Pressione Ctrl+C para encerrar.'
 Start-Process $homeUrl
 $types = @{

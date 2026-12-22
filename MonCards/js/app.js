@@ -1,0 +1,860 @@
+'use strict';
+
+// MonCards online. Todo o estado do jogo vem do servidor (MonCardsBackend);
+// esta página só exibe os dados e pede ações. Nenhuma regra de economia é aplicada aqui.
+
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ECON = MonCardsEconomy.economy;
+
+let C = null;
+let Backend = null;
+
+const App = {
+  session: null,
+  profile: null,
+  state: null,
+  version: null,
+  decks: [],
+  flashcards: [],
+  challenges: [],
+  activity: null,
+  view: 'inicio',
+  authView: 'login',
+  authNotice: '',
+  recovery: false,
+  loadingUser: null,
+  busy: false,
+  cardFilter: { rarity: 'Todos', category: 'Todos', element: 'Todos' },
+  review: { queue: [], current: null, revealed: false, active: false },
+  selectedMonster: null,
+  lastRefresh: 0,
+  timerTick: null
+};
+
+const VIEWS = {
+  inicio: 'Início', estudar: 'Estudar', baralhos: 'Baralhos', monstros: 'Monstros', cartas: 'Cartas',
+  baus: 'Baús', batalha: 'Batalha', historico: 'Histórico', conta: 'Conta'
+};
+
+// ---------- utilidades ----------
+
+function toast(message) {
+  const element = $('#toast');
+  element.textContent = message;
+  element.style.display = 'block';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { element.style.display = 'none'; }, 3400);
+}
+
+const def = id => C.monsters.find(monster => monster.id === id);
+const cardDef = id => C.cards.find(card => card.id === id);
+const speciesOf = monster => monster.monsterId || monster.id;
+const slotsFor = level => MonCardsEconomy.slotsForLevel(level);
+const myId = () => App.session?.user?.id;
+
+function playerToday() {
+  return MonCardsServer.localDate(Date.now(), App.state?.timeZone);
+}
+
+function dailyView() {
+  const daily = App.state.daily;
+  return daily && daily.date === playerToday()
+    ? daily
+    : { generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0 };
+}
+
+// A sequência só continua valendo se o último estudo foi hoje ou ontem.
+function streakView() {
+  const today = playerToday();
+  const { lastDate, count } = App.state.streak || {};
+  return lastDate === today || lastDate === MonCardsServer.previousDate(today) ? count : 0;
+}
+
+function monsterStats(monster) {
+  const definition = def(speciesOf(monster));
+  const cards = (monster.equipment || []).map(cardDef).filter(Boolean);
+  return MonCardsEngine.statsWithCards({ ...definition, individualModifiers: monster.individualModifiers }, monster.level, cards);
+}
+
+function monsterCardHtml(monster, size = 'medium', options = {}) {
+  const definition = def(speciesOf(monster));
+  const ability = C.abilities.find(item => item.monsterId === definition.id) || definition.ability;
+  return MonCardsMonsterCard.render({
+    monster,
+    definition,
+    ability,
+    stats: monsterStats(monster),
+    description: `${definition.name} é uma espécie do elemento ${definition.element}, com função ${definition.role.toLowerCase()}.`
+  }, size, options);
+}
+
+function bonusText(card) {
+  const labels = { attack: 'ATQ', defense: 'DEF', hp: 'HP', speed: 'VEL', elementDamage: 'Dano elemental', resistance: 'Resistência' };
+  return Object.entries(card.bonus || {}).map(([key, value]) => `+${value} ${labels[key] || key}`).join(' · ');
+}
+
+function formatTimer(seconds) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// ---------- ações no servidor ----------
+
+async function run(action, payload = {}, { quiet = false } = {}) {
+  if (App.busy) return null;
+  App.busy = true;
+  document.body.classList.add('busy');
+  try {
+    const response = await Backend.act(action, payload);
+    if (response.state) {
+      App.state = response.state;
+      App.version = response.version;
+    }
+    return response.result;
+  } catch (error) {
+    if (error.code === 'unauthorized') {
+      toast(error.message);
+      await Backend.auth.signOut();
+      return null;
+    }
+    if (error.code === 'no_profile') {
+      App.profile = null;
+      App.state = null;
+      render();
+      return null;
+    }
+    if (!quiet) toast(error.message);
+    if (error.code === 'conflict') await refreshPlayer({ force: true });
+    return null;
+  } finally {
+    App.busy = false;
+    document.body.classList.remove('busy');
+    render();
+  }
+}
+
+async function refreshPlayer({ force = false } = {}) {
+  if (!App.session || (!force && Date.now() - App.lastRefresh < 20000)) return;
+  App.lastRefresh = Date.now();
+  try {
+    const player = await Backend.loadPlayer();
+    if (!player) return;
+    App.profile = player.profile;
+    App.state = player.state;
+    App.version = player.version;
+    App.challenges = await Backend.challenges.list();
+    // Não interrompe um replay de batalha em andamento.
+    if (!(App.view === 'batalha' && typeof Battle !== 'undefined' && Battle.replay)) render();
+  } catch (error) {
+    console.warn('MonCards: não foi possível atualizar os dados.', error);
+  }
+}
+
+async function enterGame(session) {
+  if (App.loadingUser === session.user.id) return;
+  App.loadingUser = session.user.id;
+  App.session = session;
+  renderMessage('Carregando seu perfil…');
+  try {
+    const player = await Backend.loadPlayer();
+    if (player) {
+      App.profile = player.profile;
+      App.state = player.state;
+      App.version = player.version;
+      const [decks, flashcards, challenges] = await Promise.all([
+        Backend.decks.list(), Backend.flashcards.list(), Backend.challenges.list()
+      ]);
+      App.decks = decks;
+      App.flashcards = flashcards;
+      App.challenges = challenges;
+      App.lastRefresh = Date.now();
+    } else {
+      App.profile = null;
+      App.state = null;
+    }
+    render();
+    startTimerTick();
+  } catch (error) {
+    App.loadingUser = null;
+    renderMessage(`Não foi possível carregar seu perfil: ${error.message}`, true);
+  }
+}
+
+function leaveGame() {
+  Object.assign(App, {
+    session: null, profile: null, state: null, version: null, decks: [], flashcards: [], challenges: [],
+    activity: null, view: 'inicio', loadingUser: null, selectedMonster: null,
+    review: { queue: [], current: null, revealed: false, active: false }
+  });
+  clearInterval(App.timerTick);
+  render();
+}
+
+// ---------- telas de acesso ----------
+
+function authScreen() {
+  const notice = App.authNotice ? `<p class="panel notice" role="status">${esc(App.authNotice)}</p>` : '';
+  const google = Backend.mode === 'supabase'
+    ? `<button class="btn alt google-button" type="button" data-auth="google">Entrar com Google</button><p class="auth-divider"><span>ou</span></p>`
+    : '<p class="muted">Modo local de desenvolvimento: as contas ficam só neste navegador.</p>';
+  const views = {
+    login: `<h1>Entrar</h1>${google}
+      <form id="loginForm" class="auth-form">
+        <label for="loginEmail">E-mail</label><input id="loginEmail" name="email" type="email" autocomplete="email" required>
+        <label for="loginPassword">Senha</label><input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn">Entrar</button>
+      </form>
+      <div class="row auth-links"><button class="link" type="button" data-auth-view="signup">Criar conta</button><button class="link" type="button" data-auth-view="forgot">Esqueci minha senha</button></div>`,
+    signup: `<h1>Criar conta</h1>${google}
+      <form id="signupForm" class="auth-form">
+        <label for="signupEmail">E-mail</label><input id="signupEmail" name="email" type="email" autocomplete="email" required>
+        <label for="signupPassword">Senha (mínimo 8 caracteres)</label><input id="signupPassword" name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <label for="signupPassword2">Repita a senha</label><input id="signupPassword2" name="password2" type="password" minlength="8" autocomplete="new-password" required>
+        <label class="check"><input type="checkbox" name="privacy" required> Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
+        <label class="check"><input type="checkbox" name="age" required> Tenho 14 anos ou mais, ou meu responsável autorizou a criação da conta.</label>
+        <button class="btn">Criar conta</button>
+      </form>
+      <div class="row auth-links"><button class="link" type="button" data-auth-view="login">Já tenho conta</button></div>`,
+    forgot: `<h1>Recuperar senha</h1><p>Enviaremos um link para você criar uma nova senha.</p>
+      <form id="forgotForm" class="auth-form">
+        <label for="forgotEmail">E-mail</label><input id="forgotEmail" name="email" type="email" autocomplete="email" required>
+        <button class="btn">Enviar link</button>
+      </form>
+      <div class="row auth-links"><button class="link" type="button" data-auth-view="login">Voltar</button></div>`
+  };
+  return `<section class="auth-card panel">${notice}${views[App.authView] || views.login}</section>`;
+}
+
+function recoveryScreen() {
+  return `<section class="auth-card panel"><h1>Nova senha</h1>
+    <form id="newPasswordForm" class="auth-form">
+      <label for="newPassword">Nova senha (mínimo 8 caracteres)</label><input id="newPassword" name="password" type="password" minlength="8" autocomplete="new-password" required>
+      <button class="btn">Salvar nova senha</button>
+    </form></section>`;
+}
+
+function onboardingScreen() {
+  const suggestion = (App.session.user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
+  return `<section class="auth-card panel"><h1>Crie seu perfil de treinador</h1>
+    <p>O nome de usuário identifica você nas batalhas e não pode ser alterado depois.</p>
+    <form id="onboardingForm" class="auth-form">
+      <label for="username">Nome de usuário</label>
+      <input id="username" name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" value="${esc(suggestion)}" autocapitalize="none" autocomplete="username" spellcheck="false">
+      <small>Letras minúsculas, números e _ (de 3 a 20).</small>
+      <label for="displayName">Nome de exibição</label>
+      <input id="displayName" name="displayName" required maxlength="30" value="${esc(suggestion)}">
+      <button class="btn">Começar a jogar</button>
+    </form>
+    <button class="link" type="button" data-sign-out>Sair</button></section>`;
+}
+
+// ---------- telas do jogo ----------
+
+function homeView() {
+  const daily = dailyView();
+  const active = App.state.monsters.filter(monster => monster.active);
+  const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
+  const study = ECON.study;
+  return `${incoming ? `<div class="panel notice"><b>Você tem ${incoming} desafio(s) de batalha aguardando.</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : ''}
+    <section class="hero"><h1>Aprenda. Evolua. Colecione.</h1><p>Estude para ganhar moedas e experiência e fortalecer sua equipe.</p>
+      <div class="row"><button class="btn" data-view="estudar">Começar a estudar</button><button class="btn alt" data-view="monstros">Ver monstros</button></div></section>
+    <div class="grid">
+      <div class="panel"><small>XP de hoje</small><div class="metric">${daily.generalXp + daily.languageXp}</div><small>limite diário: ${study.dailyLimitMinutes / study.blockMinutes * study.xpPerBlock + ECON.language.dailyWords * ECON.language.xpPerWord} XP</small></div>
+      <div class="panel"><small>Tempo geral hoje</small><div class="metric">${daily.generalMinutes} min</div><small>limite diário: ${study.dailyLimitMinutes} min</small></div>
+      <div class="panel"><small>Palavras pontuadas</small><div class="metric">${daily.languageWords.length}/${ECON.language.dailyWords}</div><small>${ECON.language.coinsPerWord} moedas por palavra</small></div>
+      <div class="panel"><small>Sequência</small><div class="metric">${streakView()} dias</div><small>meta: ${study.streakMinutes} minutos de estudo geral por dia</small></div>
+    </div>
+    <h2>Equipe ativa</h2>
+    <div class="monster-active-team-grid">${active.map(monster => monsterCardHtml(monster, 'small', { selectionId: monster.instanceId })).join('') || '<p class="panel">Ative monstros na aba Monstros.</p>'}</div>
+    <div class="panel"><h2>Resumo</h2><div class="row">
+      <div><b>${App.decks.length}</b><small> baralhos</small></div>
+      <div><b>${App.flashcards.length}</b><small> cartões</small></div>
+      <div><b>${App.state.collection.length}</b><small> cartas</small></div>
+      <div><b>${App.state.profile.medals}</b><small> medalhas</small></div>
+    </div></div>`;
+}
+
+function reviewPanel() {
+  const review = App.review;
+  let content;
+  if (!review.active) content = '<p class="muted">Escolha um baralho e inicie a revisão.</p>';
+  else if (!review.current) content = '<p>Sessão concluída. Nenhum cartão pendente.</p>';
+  else {
+    content = `<button class="flash" type="button" id="flashCard" aria-live="polite">${esc(review.revealed ? review.current.back : review.current.front)}</button>
+      <p class="muted">${review.revealed ? 'Como foi?' : 'Toque no cartão para ver a resposta.'} Restam ${review.queue.length} cartão(ões).</p>
+      <div class="tabs ${review.revealed ? '' : 'hidden'}">
+        <button class="btn warn" data-rate="again">Novamente</button><button class="btn alt" data-rate="hard">Difícil</button>
+        <button class="btn" data-rate="good">Bom</button><button class="btn" data-rate="easy">Fácil</button>
+      </div>`;
+  }
+  return `<div class="panel"><h2>Flashcards</h2>
+    <label for="reviewDeck">Baralho</label>
+    <select id="reviewDeck"><option value="">Todos os baralhos</option>${App.decks.map(deck => `<option value="${esc(deck.id)}">${esc(deck.name)}</option>`).join('')}</select>
+    <button class="btn" id="startReview">Iniciar revisão</button>
+    <div class="review-area">${content}</div></div>`;
+}
+
+function studyView() {
+  const session = App.state.activeStudySession;
+  const elapsed = session ? Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)) : 0;
+  const study = ECON.study;
+  return `<h1>Estudar</h1><div class="two">${reviewPanel()}
+    <div class="panel"><h2>Estudo geral</h2>
+      <p class="muted">Ganhe ${study.xpPerBlock} XP e ${study.coinsPerBlock} moedas a cada ${study.blockMinutes} minutos de estudo. Até ${study.dailyLimitMinutes} minutos por dia.</p>
+      <div class="metric" id="timerDisplay">${formatTimer(elapsed)}</div>
+      <div class="row"><button class="btn" id="timerStart" ${session ? 'disabled' : ''}>Iniciar</button><button class="btn alt" id="timerStop" ${session ? '' : 'disabled'}>Finalizar sessão</button></div>
+      <p class="muted">O tempo é medido pelo servidor: você pode fechar o site e voltar depois, inclusive em outro aparelho.</p>
+    </div></div>`;
+}
+
+function decksView() {
+  const categories = ['Idioma', 'Estudo geral', 'Ciências', 'História', 'Matemática', 'Outro'];
+  return `<h1>Baralhos e cartões</h1><div class="two">
+    <form class="panel" id="deckForm"><h2>Novo baralho</h2>
+      <label for="deckName">Nome</label><input id="deckName" name="name" required maxlength="60">
+      <label for="deckCategory">Categoria</label><select id="deckCategory" name="category">${categories.map(c => `<option>${c}</option>`).join('')}</select>
+      <small>Baralhos de Idioma rendem ${ECON.language.xpPerWord} XP e ${ECON.language.coinsPerWord} moedas por palavra revisada (até ${ECON.language.dailyWords} por dia).</small>
+      <button class="btn">Criar baralho</button></form>
+    <form class="panel" id="cardForm"><h2>Novo cartão</h2>
+      <label for="cardDeck">Baralho</label><select id="cardDeck" name="deckId" required>${App.decks.map(deck => `<option value="${esc(deck.id)}">${esc(deck.name)}</option>`).join('')}</select>
+      <label for="cardFront">Frente / termo</label><textarea id="cardFront" name="front" required maxlength="500"></textarea>
+      <label for="cardBack">Verso / resposta</label><textarea id="cardBack" name="back" required maxlength="2000"></textarea>
+      <button class="btn" ${App.decks.length ? '' : 'disabled'}>Adicionar cartão</button></form>
+  </div>
+  <div class="grid">${App.decks.map(deck => `<article class="panel"><h3>${esc(deck.name)}</h3>
+    <small>${esc(deck.category)} · ${App.flashcards.filter(card => card.deck_id === deck.id).length} cartões</small>
+    <div class="row"><button class="btn alt" data-study-deck="${esc(deck.id)}">Estudar</button><button class="btn alt" data-edit-deck="${esc(deck.id)}">Editar</button><button class="btn danger" data-delete-deck="${esc(deck.id)}">Excluir</button></div>
+  </article>`).join('') || '<p class="panel">Nenhum baralho cadastrado.</p>'}</div>
+  <div class="panel"><h2>Gerenciar cartões</h2>${App.flashcards.map(card => `<div class="row card-row"><div><b>${esc(card.front)}</b><small> — ${esc(card.back)}</small></div>
+    <button class="btn alt" data-edit-card="${esc(card.id)}">Editar</button><button class="btn danger" data-delete-card="${esc(card.id)}">Excluir</button></div>`).join('') || '<small>Nenhum cartão cadastrado.</small>'}</div>`;
+}
+
+function monsterEntry(monster) {
+  const slots = slotsFor(monster.level);
+  const need = MonCardsEngine.xpForNext(monster.level);
+  const progress = monster.level >= ECON.maxLevel ? 100 : Math.max(0, Math.min(100, monster.xp / need * 100));
+  return `<div class="monster-collection-entry">
+    <div class="collection-monster-card">${monsterCardHtml(monster, 'small', { selectionId: monster.instanceId })}
+      <span class="equipped-card-count">Cartas equipadas: ${(monster.equipment || []).length}/${slots}</span></div>
+    <div class="panel monster-entry-actions">
+      <label class="check"><input type="checkbox" data-active="${esc(monster.instanceId)}" ${monster.active ? 'checked' : ''}> Equipe ativa</label>
+      <div class="monster-progression"><div class="bar" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><i style="width:${progress}%"></i></div>
+      <small>${monster.level >= ECON.maxLevel ? 'Nível máximo' : `${monster.xp}/${need} XP`}</small></div>
+      <small>${slots} espaço(s) para cartas</small>
+    </div></div>`;
+}
+
+function monstersView() {
+  const egg = C.discovery.eggs.basic;
+  const state = App.state;
+  const active = state.monsters.filter(monster => monster.active);
+  const policy = state.settings?.duplicatePolicy || egg.duplicatePolicy;
+  return `<h1>Monstros</h1>
+    <div class="panel"><h2>Equipe ativa (${active.length}/${ECON.maxActiveMonsters})</h2>
+      <p>Ative até três monstros. Eles recebem o XP dos estudos e lutam nas batalhas.</p>
+      <div class="monster-active-team-grid">${active.map(monster => monsterCardHtml(monster, 'small', { selectionId: monster.instanceId })).join('') || '<p class="muted">Nenhum monstro ativo.</p>'}</div>
+      <button class="btn gold" data-view="batalha" ${active.length === ECON.maxActiveMonsters ? '' : 'disabled'}>Batalhar com esta equipe</button></div>
+    <div class="panel"><h2>Loja de ovos</h2><p>Ovo básico: ${egg.price} moedas. Você tem <b>${state.eggs.basic || 0}</b> ovo(s).</p>
+      <div class="row"><button class="btn" data-buy-egg="basic" ${state.profile.coins < egg.price ? 'disabled' : ''}>Comprar ovo</button>
+      <button class="btn alt" data-open-egg="basic" ${!state.eggs.basic || state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div>
+      <label for="duplicatePolicy">Quando sair uma espécie repetida</label>
+      <select id="duplicatePolicy"><option value="keep" ${policy === 'keep' ? 'selected' : ''}>Manter outro exemplar</option><option value="coins" ${policy === 'coins' ? 'selected' : ''}>Converter em ${egg.duplicateCoins} moedas</option></select></div>
+    <h2>Minha coleção de monstros</h2>
+    <p class="muted">Toque em um monstro para ver a carta completa e equipar cartas de efeito.</p>
+    <div class="monster-collection-grid">${state.monsters.map(monsterEntry).join('')}</div>
+    <div class="panel"><h2>Histórico de descobertas</h2>${(state.discoveryHistory || []).slice(0, 50).map(item => `<p><b>${esc(def(item.speciesId)?.name || item.speciesId)}</b> · ${esc(new Date(item.createdAt).toLocaleString('pt-BR'))} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
+}
+
+function cardsView() {
+  const filter = App.cardFilter;
+  const rarities = ['Todos', 'Bronze', 'Prata', 'Ouro'];
+  const categories = ['Todos', ...new Set(C.cards.map(card => card.category))];
+  const elements = ['Todos', 'Universal', ...new Set(C.cards.filter(card => card.compatibility !== 'universal').map(card => card.compatibility))];
+  const counts = new Map();
+  for (const id of App.state.collection) counts.set(id, (counts.get(id) || 0) + 1);
+  const entries = [...counts.entries()].map(([id, count]) => ({ card: cardDef(id), count })).filter(entry => entry.card &&
+    (filter.rarity === 'Todos' || entry.card.rarity === filter.rarity) &&
+    (filter.category === 'Todos' || entry.card.category === filter.category) &&
+    (filter.element === 'Todos' || (filter.element === 'Universal' ? entry.card.compatibility === 'universal' : entry.card.compatibility === filter.element)));
+  const select = (id, label, values, current) => `<div><label for="${id}">${label}</label><select id="${id}">${values.map(v => `<option ${current === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+  return `<h1>Cartas de efeito</h1>
+    <p class="muted">Equipe cartas pelos monstros (aba Monstros). Três cartas iguais podem ser fundidas em uma de raridade maior por ${ECON.fusionCost} moedas.</p>
+    <div class="panel"><h2>Filtros</h2><div class="row">
+      ${select('cardRarity', 'Raridade', rarities, filter.rarity)}${select('cardCategory', 'Categoria', categories, filter.category)}${select('cardElement', 'Elemento', elements, filter.element)}
+    </div></div>
+    <div class="effect-card-collection-grid">${entries.map(({ card, count }) => `<article class="card ${esc(card.rarity)}">
+      <div class="card-head"><span>${esc(card.rarity.toUpperCase())}</span><small>${card.compatibility === 'universal' ? 'UNIVERSAL' : esc(card.compatibility.toUpperCase())}</small></div>
+      <div class="card-art"><img src="./Assets/${esc(card.image)}" alt=""></div>
+      <h3>${esc(card.name)} <span class="pill">×${count}</span></h3><div class="card-bonus">${esc(bonusText(card))}</div><p>${esc(card.description)}</p>
+      <button class="btn alt" data-fuse="${esc(card.id)}" ${count >= 3 && card.rarity !== 'Ouro' ? '' : 'disabled'}>${card.rarity === 'Ouro' ? 'Raridade máxima' : 'Fundir 3 iguais'}</button>
+    </article>`).join('') || '<p class="panel">Nenhuma carta corresponde aos filtros. Abra baús para conseguir cartas.</p>'}</div>`;
+}
+
+function chestsView() {
+  const prices = ECON.chests.prices;
+  const chests = [
+    ['basico', 'Básico', '1 carta Bronze garantida', 'Baú de madeira', '🧰'],
+    ['intermediario', 'Intermediário', '3 cartas e chance de Prata', 'Baú de prata', '💎'],
+    ['avancado', 'Avançado', '5 cartas e chance de Prata ou Ouro', 'Baú real', '👑']
+  ];
+  return `<h1>Baús de cartas</h1><div class="chest-grid">${chests.map(([id, title, description, name, icon]) => `<article class="chest-card chest-card--${id}">
+    <div class="chest-art" aria-hidden="true">${icon}</div><span class="chest-ribbon">${name}</span><h2>${title}</h2><p>${description}</p>
+    <div class="chest-price">${prices[id]} 🪙</div><button class="btn" data-chest="${id}" ${App.state.profile.coins < prices[id] ? 'disabled' : ''}>Abrir baú</button>
+  </article>`).join('')}</div>`;
+}
+
+function historyView() {
+  if (App.activity === null) {
+    Backend.activity(200).then(rows => { App.activity = rows; if (App.view === 'historico') render(); })
+      .catch(error => toast(error.message));
+  }
+  return `<h1>Histórico</h1><div class="grid">
+    <div class="panel"><small>XP total</small><div class="metric">${App.state.totalXp}</div></div>
+    <div class="panel"><small>Tempo total de estudo</small><div class="metric">${App.state.totalMinutes} min</div></div>
+    <div class="panel"><small>Medalhas</small><div class="metric">${App.state.profile.medals}</div></div>
+  </div>
+  <div class="panel log">${App.activity === null ? '<p>Carregando…</p>' : App.activity.map(entry => `<p><b>${esc(entry.title)}</b><br><small>${esc(new Date(entry.created_at).toLocaleString('pt-BR'))} · ${esc(entry.detail)}</small></p>`).join('') || '<p>Nenhuma atividade registrada.</p>'}</div>`;
+}
+
+function accountView() {
+  return `<h1>Conta</h1><div class="two">
+    <div class="panel"><h2>Perfil</h2>
+      <p>Usuário: <b>@${esc(App.profile.username)}</b><br>E-mail: ${esc(App.session.user.email || '—')}</p>
+      <form id="renameForm"><label for="profileName">Nome de exibição</label><input id="profileName" name="displayName" maxlength="30" required value="${esc(App.profile.display_name)}"><button class="btn">Salvar nome</button></form>
+    </div>
+    <div class="panel"><h2>Senha</h2>
+      <form id="passwordForm"><label for="accountPassword">Nova senha (mínimo 8 caracteres)</label><input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" required><button class="btn alt">Alterar senha</button></form>
+    </div>
+    <div class="panel"><h2>Sessão</h2><button class="btn alt" data-sign-out>Sair desta conta</button>
+      <p class="muted">Seu progresso fica salvo na conta e pode ser usado em qualquer aparelho.</p></div>
+    <div class="panel"><h2>Privacidade</h2><p><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
+      <button class="btn danger" id="deleteAccount">Excluir minha conta</button>
+      <p class="muted">Apaga definitivamente seu perfil, monstros, cartas, baralhos e histórico. Apostas pendentes de outros jogadores são devolvidas.</p></div>
+  </div>`;
+}
+
+// ---------- overlays (descoberta e carta do monstro) ----------
+
+let renderedOverlayKey = null;
+
+function equipmentOptions(monster) {
+  const slots = slotsFor(monster.level);
+  const equipped = monster.equipment || [];
+  const element = def(speciesOf(monster)).element;
+  const seen = new Set();
+  const available = App.state.collection.filter(id => {
+    const card = cardDef(id);
+    if (!card || seen.has(id) || (card.compatibility !== 'universal' && card.compatibility !== element)) return false;
+    seen.add(id);
+    return true;
+  });
+  const choice = (card, attributes, label) => `<article class="card ${esc(card.rarity)} equipment-card-choice">
+    <div class="card-head"><span>${esc(card.category)}</span><small>${esc(card.rarity)}</small></div>
+    <div class="card-art"><img src="./Assets/${esc(card.image)}" alt=""></div>
+    <h3>${esc(card.name)}</h3><div class="card-bonus">${esc(bonusText(card))}</div><p>${esc(card.description)}</p>
+    <button class="btn alt" type="button" ${attributes}>${label}</button></article>`;
+  return `<section class="monster-equipment-options" aria-label="Cartas de efeito"><h2>Cartas de efeito</h2>
+    <p>Cartas equipadas: ${equipped.length}/${slots}</p>${!slots ? `<p class="muted">O primeiro espaço é liberado no nível ${ECON.slotLevels[0]}.</p>` : ''}
+    <div class="equipment-card-grid">${available.map(id => choice(cardDef(id), `data-equip="${esc(id)}" data-monster="${esc(monster.instanceId)}" ${equipped.length < slots ? '' : 'disabled'}`, 'Equipar')).join('') || '<p class="panel">Não há cartas compatíveis disponíveis.</p>'}</div>
+    ${equipped.length ? `<h3>Equipadas</h3><div class="equipment-card-grid">${equipped.map((id, slot) => cardDef(id) ? choice(cardDef(id), `data-unequip="${slot}" data-monster="${esc(monster.instanceId)}"`, 'Desequipar') : '').join('')}</div>` : ''}
+  </section>`;
+}
+
+function renderOverlay() {
+  const root = $('#monster-reveal-root');
+  const discovery = App.state?.pendingDiscovery;
+  const monster = !discovery && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
+  if (!discovery && !monster) {
+    App.selectedMonster = null;
+    if (renderedOverlayKey !== null) {
+      root.innerHTML = '';
+      document.body.classList.remove('monster-reveal-open');
+      renderedOverlayKey = null;
+      if (App.overlayOpener) document.querySelector(`[data-monster-select="${CSS.escape(App.overlayOpener)}"]`)?.focus({ preventScroll: true });
+      App.overlayOpener = null;
+    }
+    return;
+  }
+  document.body.classList.add('monster-reveal-open');
+  const key = discovery
+    ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
+    : `card:${monster.instanceId}:${JSON.stringify([monster.equipment, App.state.collection, monster.level])}`;
+  if (key === renderedOverlayKey) return;
+  const isNew = !renderedOverlayKey || renderedOverlayKey.split(':')[0] !== key.split(':')[0];
+  renderedOverlayKey = key;
+  if (discovery) {
+    const found = discovery.duplicateConverted ? null : App.state.monsters.find(item => item.instanceId === discovery.instanceId);
+    const content = discovery.duplicateConverted
+      ? `<p class="monster-reveal-message">Espécie repetida convertida em ${C.discovery.eggs.basic.duplicateCoins} moedas.</p>`
+      : found ? `<div class="monster-reveal-card">${monsterCardHtml(found, 'large')}</div>` : '<p class="monster-reveal-message">Descoberta registrada.</p>';
+    root.innerHTML = `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
+      <h2 class="monster-reveal-heading" id="revealTitle">${discovery.duplicateConverted ? 'RECOMPENSA DO OVO' : 'NOVO MONSTRO OBTIDO!'}</h2>${content}
+      <button class="btn" type="button" data-dismiss-discovery>CONTINUAR</button></section></div>`;
+    if (isNew) requestAnimationFrame(() => root.querySelector('[data-dismiss-discovery]')?.focus());
+    return;
+  }
+  const name = def(speciesOf(monster)).name;
+  root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-close-backdrop>
+    <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
+      <div class="equipment-modal-heading"><h2>${esc(name)}</h2><button class="btn alt" type="button" data-close-monster>Fechar</button></div>
+      <div class="monster-reveal-card">${monsterCardHtml(monster, 'large')}</div>${equipmentOptions(monster)}
+    </section></div>`;
+  if (isNew) requestAnimationFrame(() => root.querySelector('.monster-card-modal-dialog')?.focus());
+}
+
+// Mantém o foco do teclado dentro do diálogo aberto.
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && App.selectedMonster && !App.state?.pendingDiscovery) {
+    App.selectedMonster = null;
+    render();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const dialog = $('#monster-reveal-root [role="dialog"]');
+  if (!dialog) return;
+  const focusable = [...dialog.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+
+// ---------- render ----------
+
+function renderMessage(message, retry = false) {
+  $('#nav').innerHTML = '';
+  $('#app').innerHTML = `<section class="panel notice" role="status"><p>${esc(message)}</p>${retry ? '<button class="btn" id="retryBoot">Tentar novamente</button>' : ''}</section>`;
+}
+
+function renderHeader() {
+  const wallet = $('#wallet');
+  if (!App.state) { wallet.innerHTML = ''; return; }
+  wallet.innerHTML = `<span title="Moedas">🪙 <b>${App.state.profile.coins}</b></span><span title="Medalhas">🏅 <b>${App.state.profile.medals}</b></span>`;
+}
+
+function render() {
+  renderHeader();
+  const app = $('#app');
+  const nav = $('#nav');
+  if (!Backend) return;
+  if (App.recovery) { nav.innerHTML = ''; app.innerHTML = recoveryScreen(); return; }
+  if (!App.session) { nav.innerHTML = ''; app.innerHTML = authScreen(); renderOverlay(); return; }
+  if (!App.state) { nav.innerHTML = ''; app.innerHTML = onboardingScreen(); return; }
+  const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
+  nav.innerHTML = Object.entries(VIEWS).map(([id, label]) => `<button data-view="${id}" class="${App.view === id ? 'active' : ''}" ${App.view === id ? 'aria-current="page"' : ''}>${label}${id === 'batalha' && incoming ? `<span class="badge" aria-label="${incoming} desafios pendentes">${incoming}</span>` : ''}</button>`).join('');
+  const pages = { inicio: homeView, estudar: studyView, baralhos: decksView, monstros: monstersView, cartas: cardsView, baus: chestsView, batalha: battleView, historico: historyView, conta: accountView };
+  const focusedId = document.activeElement?.id;
+  app.innerHTML = (pages[App.view] || homeView)();
+  if (focusedId && document.getElementById(focusedId)) document.getElementById(focusedId).focus({ preventScroll: true });
+  renderOverlay();
+}
+
+function startTimerTick() {
+  clearInterval(App.timerTick);
+  App.timerTick = setInterval(() => {
+    const display = $('#timerDisplay');
+    const session = App.state?.activeStudySession;
+    if (display && session) display.textContent = formatTimer(Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)));
+  }, 500);
+}
+
+// ---------- flashcards ----------
+
+function startReview(deckId) {
+  const now = Date.now();
+  const queue = App.flashcards.filter(card => (!deckId || card.deck_id === deckId) && (!card.due || Date.parse(card.due) <= now));
+  App.review = { queue, current: queue.shift() || null, revealed: false, active: true };
+  render();
+}
+
+async function rateCurrent(rating) {
+  const card = App.review.current;
+  if (!card) return;
+  const result = await run('flashcard.review', { cardId: card.id, rating });
+  if (!result) return;
+  Object.assign(card, result.schedule);
+  const messages = {
+    rewarded: `+${result.reward.xp} XP · +${result.reward.coins} moedas`,
+    already: 'Esta palavra já recebeu recompensa hoje.',
+    limit: `Limite diário de ${ECON.language.dailyWords} palavras atingido.`,
+    'no-eligible-monster': 'Nenhum monstro ativo pode evoluir; nenhuma recompensa foi concedida.'
+  };
+  if (messages[result.reward.status]) toast(messages[result.reward.status]);
+  App.review.current = App.review.queue.shift() || null;
+  App.review.revealed = false;
+  render();
+}
+
+// ---------- eventos ----------
+
+document.addEventListener('click', async event => {
+  const target = event.target.closest('button, [data-monster-select], [data-close-backdrop]');
+  if (!target) return;
+  if (target.id === 'retryBoot') { location.reload(); return; }
+  if (target.matches('[data-close-backdrop]') && event.target !== target) return;
+  if (App.busy && target.tagName === 'BUTTON' && !target.matches('[data-view], [data-auth-view]')) return;
+  const data = target.dataset;
+
+  if (data.authView) { App.authView = data.authView; App.authNotice = ''; render(); return; }
+  if (data.auth === 'google') { try { await Backend.auth.signInWithGoogle(); } catch (error) { toast(error.message); } return; }
+  if (target.hasAttribute('data-sign-out')) { await Backend.auth.signOut(); return; }
+  if (data.view) { App.view = data.view; App.selectedMonster = null; if (data.view === 'historico') App.activity = null; if (data.view === 'batalha') battleOpened(); render(); window.scrollTo({ top: 0 }); return; }
+  if (data.monsterSelect) { App.selectedMonster = App.overlayOpener = data.monsterSelect; render(); return; }
+  if (target.matches('[data-close-backdrop]') || target.hasAttribute('data-close-monster')) { App.selectedMonster = null; render(); return; }
+  if (target.hasAttribute('data-dismiss-discovery')) { await run('discovery.dismiss'); return; }
+
+  if (target.id === 'flashCard') { App.review.revealed = true; render(); return; }
+  if (target.id === 'startReview') { startReview($('#reviewDeck').value); return; }
+  if (data.rate) { await rateCurrent(data.rate); return; }
+  if (data.studyDeck) { App.view = 'estudar'; startReview(data.studyDeck); return; }
+  if (target.id === 'timerStart') { await run('study.start'); return; }
+  if (target.id === 'timerStop') {
+    const result = await run('study.finish');
+    if (result) {
+      const milestone = result.milestone ? ` · Marco de ${result.milestone.days} dias alcançado!` : '';
+      toast(`${result.reward.elapsedMinutes} min registrados · +${result.reward.xp} XP · +${result.reward.coins} moedas${milestone}`);
+    }
+    return;
+  }
+
+  if (data.chest) {
+    const result = await run('chest.open', { type: data.chest });
+    if (result) toast(`Cartas recebidas: ${result.cards.map(id => cardDef(id)?.name || id).join(', ')}`);
+    return;
+  }
+  if (data.fuse) {
+    const result = await run('card.fuse', { cardId: data.fuse });
+    if (result) toast(`Fusão concluída: ${cardDef(result.cardId)?.name}`);
+    return;
+  }
+  if (data.equip) { await run('card.equip', { instanceId: data.monster, cardId: data.equip }); return; }
+  if (data.unequip !== undefined) { await run('card.unequip', { instanceId: data.monster, slot: Number(data.unequip) }); return; }
+  if (data.buyEgg) { if (await run('egg.buy', { type: data.buyEgg })) toast('Ovo adicionado.'); return; }
+  if (data.openEgg) { await run('egg.open', { type: data.openEgg }); return; }
+
+  if (data.editDeck) {
+    const deck = App.decks.find(item => item.id === data.editDeck);
+    const name = deck && prompt('Nome do baralho:', deck.name);
+    if (!name || !name.trim()) return;
+    const category = prompt('Categoria (Idioma rende XP e moedas por palavra):', deck.category);
+    if (!category || !category.trim()) return;
+    try { Object.assign(deck, await Backend.decks.update(deck.id, { name: name.trim(), category: category.trim() })); render(); } catch (error) { toast(error.message); }
+    return;
+  }
+  if (data.deleteDeck) {
+    if (!confirm('Excluir este baralho e todos os seus cartões?')) return;
+    try {
+      await Backend.decks.remove(data.deleteDeck);
+      App.decks = App.decks.filter(deck => deck.id !== data.deleteDeck);
+      App.flashcards = App.flashcards.filter(card => card.deck_id !== data.deleteDeck);
+      render();
+    } catch (error) { toast(error.message); }
+    return;
+  }
+  if (data.editCard) {
+    const card = App.flashcards.find(item => item.id === data.editCard);
+    const front = card && prompt('Frente / termo:', card.front);
+    if (!front || !front.trim()) return;
+    const back = prompt('Verso / resposta:', card.back);
+    if (!back || !back.trim()) return;
+    try { Object.assign(card, await Backend.flashcards.update(card.id, { front: front.trim(), back: back.trim() })); render(); } catch (error) { toast(error.message); }
+    return;
+  }
+  if (data.deleteCard) {
+    if (!confirm('Excluir este cartão?')) return;
+    try { await Backend.flashcards.remove(data.deleteCard); App.flashcards = App.flashcards.filter(card => card.id !== data.deleteCard); render(); } catch (error) { toast(error.message); }
+    return;
+  }
+
+  if (target.id === 'deleteAccount') {
+    const answer = prompt('Isto apaga sua conta e todo o progresso, sem volta. Para confirmar, digite EXCLUIR:');
+    if (answer !== 'EXCLUIR') { if (answer !== null) toast('Exclusão cancelada.'); return; }
+    const result = await run('account.delete', { confirm: 'EXCLUIR' });
+    if (result?.deleted) { await Backend.auth.signOut(); toast('Sua conta foi excluída.'); }
+    return;
+  }
+
+  battleClick(target, data);
+});
+
+document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-monster-select]')) {
+    event.preventDefault();
+    App.selectedMonster = App.overlayOpener = event.target.dataset.monsterSelect;
+    render();
+  }
+});
+
+document.addEventListener('change', async event => {
+  const target = event.target;
+  if (target.id === 'cardRarity') { App.cardFilter.rarity = target.value; render(); }
+  if (target.id === 'cardCategory') { App.cardFilter.category = target.value; render(); }
+  if (target.id === 'cardElement') { App.cardFilter.element = target.value; render(); }
+  if (target.dataset.active) { await run('monster.setActive', { instanceId: target.dataset.active, active: target.checked }); }
+  if (target.id === 'duplicatePolicy') { if (await run('settings.duplicatePolicy', { policy: target.value })) toast('Preferência salva.'); }
+});
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(form));
+  const submit = form.querySelector('button:not([type="button"])');
+  const withButton = async task => {
+    if (submit) submit.disabled = true;
+    try { await task(); } catch (error) { toast(error.message); } finally { if (submit && document.body.contains(submit)) submit.disabled = false; }
+  };
+
+  if (form.id === 'loginForm') return withButton(() => Backend.auth.signIn(fields.email.trim(), fields.password));
+  if (form.id === 'signupForm') {
+    if (fields.password !== fields.password2) return toast('As senhas não são iguais.');
+    return withButton(async () => {
+      const { needsConfirmation } = await Backend.auth.signUp(fields.email.trim(), fields.password);
+      if (needsConfirmation) {
+        App.authView = 'login';
+        App.authNotice = 'Conta criada! Enviamos um e-mail de confirmação. Abra o link e depois entre com sua senha.';
+        render();
+      }
+    });
+  }
+  if (form.id === 'forgotForm') {
+    return withButton(async () => {
+      await Backend.auth.requestPasswordReset(fields.email.trim());
+      App.authView = 'login';
+      App.authNotice = 'Se houver uma conta com este e-mail, você receberá um link para criar uma nova senha.';
+      render();
+    });
+  }
+  if (form.id === 'newPasswordForm' || form.id === 'passwordForm') {
+    return withButton(async () => {
+      await Backend.auth.updatePassword(fields.password);
+      App.recovery = false;
+      toast('Senha atualizada.');
+      render();
+    });
+  }
+  if (form.id === 'onboardingForm') {
+    await run('player.bootstrap', {
+      username: fields.username.trim().toLowerCase(),
+      displayName: fields.displayName.trim(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    });
+    if (App.state) {
+      App.loadingUser = null;
+      await enterGame(App.session);
+      toast('Perfil criado! Bem-vindo ao MonCards.');
+    }
+    return;
+  }
+  if (form.id === 'renameForm') {
+    const result = await run('player.rename', { displayName: fields.displayName });
+    if (result) { App.profile.display_name = result.displayName; toast('Nome atualizado.'); render(); }
+    return;
+  }
+  if (form.id === 'deckForm') {
+    return withButton(async () => {
+      App.decks.push(await Backend.decks.create({ name: fields.name.trim(), category: fields.category }));
+      toast('Baralho criado.');
+      render();
+    });
+  }
+  if (form.id === 'cardForm') {
+    return withButton(async () => {
+      App.flashcards.push(await Backend.flashcards.create({ deck_id: fields.deckId, front: fields.front.trim(), back: fields.back.trim() }));
+      toast('Cartão adicionado.');
+      render();
+      $('#cardFront')?.focus();
+    });
+  }
+  battleSubmit(form, fields);
+});
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPlayer(); });
+window.addEventListener('focus', () => refreshPlayer());
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.matches('[data-monster-illustration]')) {
+    event.target.closest('.monster-card-illustration')?.classList.add('image-missing');
+  }
+}, true);
+
+// ---------- atualização do site (service worker) ----------
+
+function initializeServiceWorker() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  navigator.serviceWorker.register('./sw.js').catch(error => console.error('MonCards: service worker não registrado.', error));
+  let reloadPending = false;
+  const reloadWhenSafe = () => {
+    if (!reloadPending) return;
+    if (document.activeElement?.matches?.('input:not([readonly]), textarea:not([readonly]), select') || App.busy || App.review.current) return;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { reloadPending = true; reloadWhenSafe(); });
+  document.addEventListener('focusout', () => requestAnimationFrame(reloadWhenSafe));
+  let lastCheck = 0;
+  navigator.serviceWorker.ready.then(registration => {
+    const check = () => {
+      reloadWhenSafe();
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+  });
+}
+
+// ---------- início ----------
+
+async function loadCatalogs() {
+  const names = ['monsters', 'cards', 'elements', 'combat_rules', 'abilities', 'battle_effects', 'discovery', 'card_layout'];
+  const [monsters, cards, elements, rules, abilities, battleEffects, discovery, layout] = await Promise.all(names.map(async name => {
+    const response = await fetch(`./data/${name}.json`);
+    if (!response.ok) throw Error(`Falha ao carregar data/${name}.json`);
+    return response.json();
+  }));
+  const root = document.documentElement.style;
+  root.setProperty('--monster-art-size', `${layout.monsterCard.imageSize}px`);
+  root.setProperty('--monster-image-fit', layout.monsterCard.imageFit);
+  root.setProperty('--monster-image-position', layout.monsterCard.imagePosition);
+  return { monsters: monsters.monsters, cards: cards.cards, elements, rules, abilities: abilities.abilities, battleEffects, discovery };
+}
+
+(async function boot() {
+  initializeServiceWorker();
+  try {
+    C = await loadCatalogs();
+  } catch (error) {
+    renderMessage('Não foi possível carregar o MonCards. Verifique sua conexão e tente novamente.', true);
+    return;
+  }
+  Backend = MonCardsBackend.create(C);
+  if (!Backend) {
+    renderMessage('O MonCards online está sendo configurado. Volte em breve!');
+    return;
+  }
+  if (Backend.mode === 'local') document.body.dataset.backend = 'local';
+
+  const params = new URLSearchParams(location.search);
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const urlError = params.get('error_description') || hash.get('error_description');
+  const cameFromEmail = params.has('code') || hash.has('access_token');
+
+  Backend.auth.onChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') { App.recovery = true; App.session = session; render(); return; }
+    if (event === 'SIGNED_OUT' || !session) { leaveGame(); return; }
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') enterGame(session);
+  });
+
+  let session = null;
+  try {
+    session = await Backend.auth.session();
+  } catch (error) {
+    App.authNotice = error.message;
+  }
+  if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;
+  else if (cameFromEmail && !session) App.authNotice = 'E-mail confirmado. Entre com seu e-mail e senha.';
+  if (params.has('code') || params.has('error_description') || location.hash) history.replaceState(null, '', location.pathname);
+
+  if (session && !App.recovery) await enterGame(session);
+  else render();
+})();

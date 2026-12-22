@@ -1,0 +1,18 @@
+{
+  "layoutVersion": "1.0.0",
+  "monsterCard": {
+    "imageSize": 96,
+    "imageFit": "contain",
+    "imagePosition": "center",
+    "cardPadding": 16,
+    "nameSize": 17,
+    "statsGap": 6
+  },
+  "equipmentCard": {
+    "illustrationHeight": 118,
+    "illustrationFit": "contain",
+    "illustrationPosition": "center",
+    "cardPadding": 13,
+    "nameSize": 16
+  }
+}

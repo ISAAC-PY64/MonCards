@@ -1,0 +1,8 @@
+# Configuração do Supabase CLI para o MonCards.
+# As configurações de login (URL do site, Google, e-mail) são feitas no painel: veja SETUP.md.
+project_id = "moncards"
+
+[functions.game]
+# A função valida a sessão do jogador por conta própria (auth.getUser), o que funciona
+# tanto com as chaves antigas (anon/service_role) quanto com as novas (publishable/secret).
+verify_jwt = false

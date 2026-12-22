@@ -1,28 +1,12 @@
-# MonCards — 1.1.0
+# MonCards — site
 
-PWA local para iPadOS/Safari. Inclui estudo e coleção. Consulte o `README.md` da raiz para instalação HTTPS gratuita e transferência de dados.
+Esta pasta é o site publicado no GitHub Pages. Para a visão geral, veja o `README.md` da raiz; para a hospedagem, veja o `SETUP.md`.
 
-## Seções
-
-- Início e estatísticas diárias.
-- Flashcards e baralhos: criar, editar, excluir e revisar.
-- Agendamento SM-2 simplificado.
-- Estudo geral cronometrado, XP e moedas com limites diários.
-- Streak de 20 minutos e recompensas cumulativas.
-- Espécies descobertas e exemplares com `instanceId` seguro, ovos, níveis, atributos e habilidades.
-- Coleção de cartas, compatibilidade, equipamento e remoção.
-- Fusão, baús de cartas, baús de itens e proteção contra azar configurável.
-- Inventário separado e loja de medalhas da Arena.
-- Imagens importadas localmente pelo seletor de Arquivos.
-- Backup JSON, validação, restauração e importação de comprovantes.
-- Geração de código de equipe para copiar e colar no Battle, com exemplares, variações individuais e cartas equipadas.
-- Cartas de monstro compactas na coleção e na equipe ativa; ao selecionar uma, a carta ampliada aparece centralizada sobre a tela desfocada, com raridade indicada pela borda. A revelação do ovo pode ser retomada após recarregar a página.
-- Atualizações do PWA são verificadas ao abrir o app e ao voltar para ele; a versão nova é ativada e carregada automaticamente sem apagar o perfil local.
-
-Para transferir uma equipe, ative três exemplares, equipe as cartas e use **Gerar código da equipe**. Cole o código `MCT1-` no MonCards Battle. O Battle valida os dados e recalcula os atributos usando os mesmos catálogos.
-
-O código é codificado e inclui checksum para detectar corrupção acidental, mas não é criptografia nem prova de propriedade. Sem servidor, não há como impedir falsificação deliberada.
-
-Os dados são salvos em IndexedDB, com cópia de contingência em localStorage. Imagens importadas ficam no armazenamento local do navegador; não alteram o pacote de instalação.
-
-Novos perfis começam com um monstro sorteado do grupo de iniciais configurado em `data/discovery.json`. A migração converte saves antigos sem descartar progresso e mantém os registros de batalha.
+- `index.html`: página única. Carrega `vendor/supabase.js`, `config.js`, `shared/`, `monster-card.js` e `js/`.
+- `config.js`: URL do Supabase e chave **pública**. No repositório ela fica vazia, e o GitHub Actions a preenche no deploy.
+- `js/backend.js`: comunicação com o Supabase, ou o modo local de desenvolvimento.
+- `js/app.js`: telas de acesso e as seções do site.
+- `js/battle.js`: desafios e replay das batalhas.
+- `shared/` e `data/`: cópias geradas por `npm run sync`. Edite os originais na raiz.
+- `sw.js`: service worker. Ao mudar um arquivo do site, aumente `CACHE`.
+- `privacidade.html`: política de privacidade (GDPR).

@@ -1,13 +1,28 @@
-const CACHE = 'moncards-suite-v1.2.6';
+// O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
+// Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
+const CACHE = 'moncards-suite-v2.0.0';
 const FILES = [
   './',
   './index.html',
+  './privacidade.html',
   './style.css',
   './monster-cards.css',
-  './app.js',
+  './battle.css',
+  './config.js',
+  './vendor/supabase.js',
   './monster-card.js',
-  './app-enhancements.js',
+  './js/backend.js',
+  './js/app.js',
+  './js/battle.js',
+  './shared/economy.js',
+  './shared/engine.js',
+  './shared/progression.js',
+  './shared/study-rewards.js',
+  './shared/identity.js',
   './shared/discovery.js',
+  './shared/game-actions.js',
+  './shared/game-server.js',
+  './shared/memory-store.js',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
@@ -37,22 +52,14 @@ const FILES = [
   './Assets/Cards/Elements/earth.svg',
   './Assets/Cards/Elements/ice.svg',
   './Assets/Effects/impact.svg',
-  './shared/identity.js',
-  './shared/team-transfer.js',
-  './shared/engine.js',
-  './shared/progression.js',
-  './shared/study-rewards.js',
   './data/monsters.json',
   './data/cards.json',
   './data/elements.json',
   './data/combat_rules.json',
-  './data/version.json',
-  './data/card_layout.json',
-  './data/protocol.json',
-  './data/battle_effects.json',
   './data/abilities.json',
-  './data/items.json',
-  './data/discovery.json'
+  './data/battle_effects.json',
+  './data/discovery.json',
+  './data/card_layout.json'
 ];
 
 self.addEventListener('install', event => {
@@ -77,23 +84,23 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== new URL(self.registration.scope).origin) return;
 
-  const isAsset = new URL(event.request.url).pathname.includes('/Assets/');
-  if (isAsset) {
-    event.respondWith(fetch(event.request).then(response => {
-      if (response.ok) {
-        caches.open(CACHE).then(cache => cache.put(event.request, response.clone()));
-        return response;
-      }
-      return caches.match(event.request).then(cached => cached || response);
-    }).catch(() => caches.match(event.request)));
+  const store = response => {
+    if (response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(event.request, copy));
+    }
+    return response;
+  };
+
+  if (url.pathname.includes('/Assets/')) {
+    event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(store)));
     return;
   }
 
-  event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request)
-    .then(response => {
-      if (response.ok) caches.open(CACHE).then(cache => cache.put(event.request, response.clone()));
-      return response;
-    })
-    .catch(() => caches.match('./index.html'))));
+  event.respondWith(fetch(event.request).then(store).catch(() =>
+    caches.match(event.request).then(cached => cached ||
+      (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
 });

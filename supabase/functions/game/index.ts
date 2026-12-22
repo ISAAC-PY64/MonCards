@@ -1,0 +1,178 @@
+// Edge Function "game": única porta de entrada para tudo que muda a economia.
+// Recebe { action, payload } de um jogador logado, aplica as regras de shared/ e grava
+// com public.commit_game (transação única, com verificação de versão).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// Módulos compartilhados (cópias geradas por `npm run sync`). A ordem importa.
+import '../_shared/moncards/economy.js';
+import '../_shared/moncards/engine.js';
+import '../_shared/moncards/progression.js';
+import '../_shared/moncards/study-rewards.js';
+import '../_shared/moncards/identity.js';
+import '../_shared/moncards/discovery.js';
+import '../_shared/moncards/game-actions.js';
+import '../_shared/moncards/game-server.js';
+import monsters from '../_shared/moncards/data/monsters.json' with { type: 'json' };
+import cards from '../_shared/moncards/data/cards.json' with { type: 'json' };
+import abilities from '../_shared/moncards/data/abilities.json' with { type: 'json' };
+import elements from '../_shared/moncards/data/elements.json' with { type: 'json' };
+import combatRules from '../_shared/moncards/data/combat_rules.json' with { type: 'json' };
+import battleEffects from '../_shared/moncards/data/battle_effects.json' with { type: 'json' };
+import discovery from '../_shared/moncards/data/discovery.json' with { type: 'json' };
+
+// deno-lint-ignore no-explicit-any
+const Server = (globalThis as any).MonCardsServer;
+
+const catalogs = {
+  monsters: monsters.monsters,
+  cards: cards.cards,
+  abilities: abilities.abilities,
+  elements,
+  rules: combatRules,
+  battleEffects,
+  discovery
+};
+
+// Chave de servidor: a antiga (service_role) ou, nos projetos só com chaves novas, a primeira
+// chave secreta que o Supabase injeta. Nunca sai da função.
+function serverKey(): string {
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
+    const first = Object.values(keys).find(value => typeof value === 'string');
+    if (first) return first as string;
+  } catch { /* formato inesperado: cai no erro abaixo */ }
+  throw new Error('Chave de servidor do Supabase ausente na Edge Function.');
+}
+
+const admin = createClient(
+  Deno.env.get('SUPABASE_URL')!,
+  serverKey(),
+  { auth: { persistSession: false, autoRefreshToken: false } }
+);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || '*').split(',').map(origin => origin.trim());
+
+function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get('origin') || '';
+  const allow = ALLOWED_ORIGINS.includes('*') ? '*' : ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin'
+  };
+}
+
+function codeError(message: string, code: string) {
+  return Object.assign(new Error(message), { code });
+}
+
+// deno-lint-ignore no-explicit-any
+function check<T>(result: { data: T; error: any }): T {
+  if (result.error) {
+    const message = String(result.error.message || result.error);
+    if (message.includes('conflict')) throw codeError('conflict', 'conflict');
+    if (message.includes('username_taken')) throw codeError('username_taken', 'username_taken');
+    throw new Error(`Banco de dados: ${message}`);
+  }
+  return result.data;
+}
+
+const store = {
+  async getPlayer(userId: string) {
+    const row = check(await admin.from('game_state')
+      .select('state, version, profile:profiles(user_id, username, display_name)')
+      .eq('user_id', userId).maybeSingle());
+    // deno-lint-ignore no-explicit-any
+    const data = row as any;
+    return data ? { profile: data.profile, state: data.state, version: Number(data.version) } : null;
+  },
+  async getProfileByUsername(username: string) {
+    return check(await admin.from('profiles').select('user_id, username, display_name').eq('username', username).maybeSingle());
+  },
+  async getChallenge(id: string) {
+    if (!UUID.test(id)) return null;
+    return check(await admin.from('challenges').select('*').eq('id', id).maybeSingle());
+  },
+  async listChallenges(userId: string, { status, role }: { status: string; role: string }) {
+    const column = role === 'challenger' ? 'challenger_id' : 'opponent_id';
+    return check(await admin.from('challenges').select('*').eq(column, userId).eq('status', status)) || [];
+  },
+  async getFlashcard(userId: string, cardId: string) {
+    if (!UUID.test(cardId)) return null;
+    const row = check(await admin.from('flashcards')
+      .select('*, deck:decks(id, user_id, name, category)')
+      .eq('id', cardId).eq('user_id', userId).maybeSingle());
+    // deno-lint-ignore no-explicit-any
+    const data = row as any;
+    if (!data || !data.deck || data.deck.user_id !== userId) return null;
+    const { deck, ...card } = data;
+    return { card, deck };
+  },
+  async createPlayer({ userId, username, displayName, state }: { userId: string; username: string; displayName: string; state: unknown }) {
+    check(await admin.rpc('create_player', { p_user_id: userId, p_username: username, p_display_name: displayName, p_state: state }));
+  },
+  async commit(changes: unknown) {
+    check(await admin.rpc('commit_game', { p_changes: changes }));
+  },
+  async deleteUser(userId: string) {
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) throw new Error(`Não foi possível excluir a conta: ${error.message}`);
+  }
+};
+
+function random() {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return buffer[0] / 0x100000000;
+}
+
+function randomInt(max: number) {
+  if (!Number.isSafeInteger(max) || max < 1 || max > 0x100000000) throw new Error('Intervalo aleatório inválido.');
+  const buffer = new Uint32Array(1);
+  const ceiling = Math.floor(0x100000000 / max) * max;
+  do crypto.getRandomValues(buffer); while (buffer[0] >= ceiling);
+  return buffer[0] % max;
+}
+
+Deno.serve(async request => {
+  const headers = { ...corsHeaders(request), 'Content-Type': 'application/json' };
+  if (request.method === 'OPTIONS') return new Response('ok', { headers });
+  if (request.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'Método não permitido.' }), { status: 405, headers });
+
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data: auth, error: authError } = await admin.auth.getUser(token);
+  if (authError || !auth?.user) {
+    return new Response(JSON.stringify({ ok: false, code: 'unauthorized', error: 'Sua sessão expirou. Entre novamente.' }), { status: 401, headers });
+  }
+
+  let body: { action?: unknown; payload?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ ok: false, code: 'invalid', error: 'Pedido inválido.' }), { status: 400, headers });
+  }
+
+  try {
+    const result = await Server.handleAction(store, auth.user.id, body.action, body.payload, {
+      now: Date.now(),
+      catalogs,
+      random,
+      randomInt,
+      uuid: () => crypto.randomUUID()
+    });
+    return new Response(JSON.stringify({ ok: true, ...result }), { headers });
+  } catch (error) {
+    // deno-lint-ignore no-explicit-any
+    const failure = error as any;
+    if (failure?.name === 'ServerError') {
+      // Erros esperados (regras do jogo) voltam com status 200 para o site mostrar a mensagem.
+      return new Response(JSON.stringify({ ok: false, code: failure.code, error: failure.message }), { headers });
+    }
+    console.error('game: erro inesperado', body?.action, failure);
+    return new Response(JSON.stringify({ ok: false, code: 'server', error: 'Erro no servidor. Tente novamente em instantes.' }), { status: 500, headers });
+  }
+});

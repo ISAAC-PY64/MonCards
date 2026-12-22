@@ -1,1 +1,43 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d302e"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="monster-cards.css"><title>MonCards</title></head><body><header><div class="brand"><b>◈ MONCARDS</b><small>Estudo • Coleção • Evolução</small></div><div class="wallet">🪙 <b id="coins">0</b></div></header><nav id="nav"></nav><main id="app"></main><div id="monster-reveal-root" class="monster-reveal-root"></div><div id="toast" role="status"></div><script src="./shared/identity.js"></script><script src="./shared/discovery.js"></script><script src="./shared/team-transfer.js"></script><script src="./shared/engine.js"></script><script src="./shared/progression.js"></script><script src="./shared/study-rewards.js"></script><script src="app.js"></script><script src="monster-card.js"></script><script src="app-enhancements.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#211b36">
+  <meta name="description" content="MonCards: estude, ganhe moedas e experiência, evolua monstros e desafie outros jogadores.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="monster-cards.css">
+  <link rel="stylesheet" href="battle.css">
+  <title>MonCards</title>
+</head>
+<body>
+  <header>
+    <div class="brand"><b>◈ MONCARDS</b><small>Estudo • Coleção • Batalha</small></div>
+    <div class="wallet" id="wallet" aria-live="polite"></div>
+  </header>
+  <nav id="nav" aria-label="Seções"></nav>
+  <main id="app"><section class="panel" role="status"><p>Carregando…</p></section></main>
+  <div id="monster-reveal-root" class="monster-reveal-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="panel">O MonCards precisa de JavaScript ativado.</p></noscript>
+
+  <script src="./vendor/supabase.js"></script>
+  <script src="./config.js"></script>
+  <script src="./shared/economy.js"></script>
+  <script src="./shared/engine.js"></script>
+  <script src="./shared/progression.js"></script>
+  <script src="./shared/study-rewards.js"></script>
+  <script src="./shared/identity.js"></script>
+  <script src="./shared/discovery.js"></script>
+  <script src="./shared/game-actions.js"></script>
+  <script src="./shared/game-server.js"></script>
+  <script src="./shared/memory-store.js"></script>
+  <script src="./monster-card.js"></script>
+  <script src="./js/backend.js"></script>
+  <script src="./js/app.js"></script>
+  <script src="./js/battle.js"></script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+(function (root) {
+  'use strict';
+
+  // Regras do jogo como funções puras sobre o estado de UM jogador.
+  // Usadas pelo servidor (Edge Function) e pelo modo local de desenvolvimento.
+  // Dependências (carregadas antes deste arquivo): MonCardsEconomy, MonCardsEngine,
+  // MonCardsProgression, MonCardsStudyRewards, MonCardsIdentity, MonCardsDiscovery.
+
+  const SCHEMA = 'moncards-online-1';
+  const dep = name => {
+    const value = root[name];
+    if (!value) throw Error(`Módulo ${name} não carregado.`);
+    return value;
+  };
+  const rules = () => dep('MonCardsEconomy').economy;
+
+  class GameError extends Error {
+    constructor(message, code = 'invalid') {
+      super(message);
+      this.name = 'GameError';
+      this.code = code;
+    }
+  }
+  const fail = message => { throw new GameError(message); };
+
+  function emptyDaily(date) {
+    return { date, generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0 };
+  }
+
+  function createInitialState(ctx, { timeZone }) {
+    const pool = ctx.catalogs.discovery.starterPool;
+    if (!Array.isArray(pool) || !pool.length) fail('Grupo inicial de espécies ausente.');
+    const identity = dep('MonCardsIdentity');
+    const starter = pool[ctx.randomInt(pool.length)];
+    return {
+      schema: SCHEMA,
+      timeZone,
+      profile: { coins: rules().startingCoins, medals: 0, cosmetics: [], equippedCosmetic: null },
+      monsters: [{
+        id: starter,
+        monsterId: starter,
+        instanceId: identity.createInstanceId(),
+        individualModifiers: identity.generateIndividualModifiers(),
+        level: 1,
+        xp: 0,
+        active: true,
+        images: null,
+        equipment: []
+      }],
+      discoveredSpecies: [starter],
+      eggs: { basic: 0 },
+      discoveryHistory: [],
+      pendingDiscovery: null,
+      collection: [],
+      items: { ...rules().startingItems },
+      totalXp: 0,
+      totalMinutes: 0,
+      activeStudySession: null,
+      completedStudySessions: [],
+      daily: emptyDaily(ctx.today),
+      streak: { count: 0, lastDate: null, claimed: [] },
+      pity: { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 },
+      settings: { duplicatePolicy: ctx.catalogs.discovery.eggs.basic.duplicatePolicy }
+    };
+  }
+
+  // ---------- auxiliares ----------
+
+  const speciesOf = monster => monster.monsterId || monster.id;
+  const definitionOf = (ctx, monster) => ctx.catalogs.monsters.find(item => item.id === speciesOf(monster));
+  const cardOf = (ctx, id) => ctx.catalogs.cards.find(card => card.id === id);
+  const monsterName = (ctx, monster) => definitionOf(ctx, monster)?.name || speciesOf(monster);
+
+  function findMonster(state, instanceId) {
+    const monster = state.monsters.find(item => item.instanceId === instanceId);
+    if (!monster) fail('Monstro não encontrado.');
+    return monster;
+  }
+
+  function resetDaily(state, ctx) {
+    if (!state.daily || state.daily.date !== ctx.today) state.daily = emptyDaily(ctx.today);
+  }
+
+  function spendCoins(state, amount, message = 'Moedas insuficientes.') {
+    if (!Number.isSafeInteger(amount) || amount < 0) fail('Valor inválido.');
+    if (state.profile.coins < amount) fail(message);
+    state.profile.coins -= amount;
+  }
+
+  function addCoins(state, amount, why, events) {
+    state.profile.coins += amount;
+    state.daily.coins += amount;
+    events.push({ title: 'Moedas', detail: `+${amount} — ${why}` });
+  }
+
+  function distributeXp(state, amount, ctx, events) {
+    const result = dep('MonCardsProgression').distributeXP(state.monsters, amount, dep('MonCardsEngine').xpForNext);
+    for (const levelUp of result.levelUps) {
+      const monster = state.monsters.find(item => item.instanceId === levelUp.instanceId);
+      events.push({ title: `${monsterName(ctx, monster)} alcançou nível ${levelUp.level}`, detail: 'Progressão por estudo' });
+    }
+    return result.awarded;
+  }
+
+  // ---------- baús ----------
+
+  function openChest(state, type, ctx, events, { free = false } = {}) {
+    const chests = rules().chests;
+    if (!(type in chests.prices)) fail('Tipo de baú desconhecido.');
+    if (!free) spendCoins(state, chests.prices[type]);
+    const pity = chests.pity;
+    state.pity = state.pity || { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 };
+    const forceGold = type === 'avancado' && state.pity.avancadoGold + 1 >= pity.avancadoGold;
+    const goldChance = Math.min(pity.goldCap, chests.goldChanceAvancado + state.pity.avancadoGold * pity.goldStep);
+    const forceSilver = (type === 'intermediario' && state.pity.intermediario + 1 >= pity.intermediarioSilver) ||
+      (type === 'avancado' && state.pity.avancadoSilver + 1 >= pity.avancadoSilver);
+    let gotSilver = false;
+    let gotGold = false;
+    const won = [];
+    for (let i = 0; i < chests.cardCount[type]; i++) {
+      let rarity = 'Bronze';
+      const r = ctx.random();
+      if (i === 0 && forceGold) rarity = 'Ouro';
+      else if (i === 0 && forceSilver) rarity = 'Prata';
+      else if (type === 'intermediario' && r < chests.silverChanceIntermediario) rarity = 'Prata';
+      if (type === 'avancado' && rarity === 'Bronze') {
+        if (r < goldChance) rarity = 'Ouro';
+        else if (r < goldChance + chests.silverChanceAvancado) rarity = 'Prata';
+      }
+      if (rarity === 'Prata') gotSilver = true;
+      if (rarity === 'Ouro') gotGold = true;
+      const pool = ctx.catalogs.cards.filter(card => card.rarity === rarity);
+      if (!pool.length) fail(`Não há cartas ${rarity} no catálogo.`);
+      const card = pool[ctx.randomInt(pool.length)];
+      state.collection.push(card.id);
+      won.push(card.id);
+    }
+    if (type === 'intermediario') state.pity.intermediario = gotSilver ? 0 : state.pity.intermediario + 1;
+    if (type === 'avancado') {
+      state.pity.avancadoSilver = gotSilver || gotGold ? 0 : state.pity.avancadoSilver + 1;
+      state.pity.avancadoGold = gotGold ? 0 : state.pity.avancadoGold + 1;
+    }
+    const protection = forceGold ? ' · proteção Ouro aplicada' : forceSilver ? ' · proteção Prata aplicada' : '';
+    events.push({
+      title: free ? 'Baú de recompensa aberto' : 'Baú aberto',
+      detail: `${type}: ${won.map(id => cardOf(ctx, id).name).join(', ')}${protection}`
+    });
+    return won;
+  }
+
+  // ---------- sequência ----------
+
+  function grantMilestone(state, ctx, events) {
+    const n = state.streak.count;
+    const reward = dep('MonCardsEconomy').streakReward(n);
+    if (!reward || state.streak.claimed.includes(n)) return null;
+    state.streak.claimed.push(n);
+    const granted = { days: n, coins: 0, cards: [], cosmetic: null };
+    if (reward.coins) {
+      addCoins(state, reward.coins, `Marco de sequência: ${n} dias`, events);
+      granted.coins = reward.coins;
+    }
+    if (reward.cosmetic) {
+      state.profile.cosmetics = state.profile.cosmetics || [];
+      if (!state.profile.cosmetics.includes(reward.cosmetic)) state.profile.cosmetics.push(reward.cosmetic);
+      granted.cosmetic = reward.cosmetic;
+    }
+    if (reward.chest) granted.cards = openChest(state, reward.chest, ctx, events, { free: true });
+    events.push({ title: `Recompensa de sequência — ${n} dias`, detail: JSON.stringify(reward) });
+    return granted;
+  }
+
+  function markStudy(state, ctx, events) {
+    const last = state.streak.lastDate;
+    if (last === ctx.today) return null;
+    const continued = last === ctx.yesterday;
+    state.streak.count = continued ? state.streak.count + 1 : 1;
+    // Uma sequência nova pode conquistar de novo os marcos já recebidos.
+    if (!continued) state.streak.claimed = [];
+    state.streak.lastDate = ctx.today;
+    return grantMilestone(state, ctx, events);
+  }
+
+  // ---------- ações ----------
+
+  const actions = {
+    'study.start'(state, payload, ctx) {
+      if (!state.activeStudySession) {
+        state.activeStudySession = { id: ctx.uuid(), startedAt: new Date(ctx.now).toISOString() };
+      }
+      return { session: state.activeStudySession };
+    },
+
+    'study.finish'(state, payload, ctx, events) {
+      const session = state.activeStudySession;
+      if (!session) fail('Nenhuma sessão de estudo em andamento.');
+      resetDaily(state, ctx);
+      const startedAt = Date.parse(session.startedAt);
+      const elapsed = Math.max(0, ctx.now - (Number.isFinite(startedAt) ? startedAt : ctx.now));
+      const reward = dep('MonCardsStudyRewards').settleStudySession(
+        state, elapsed, amount => distributeXp(state, amount, ctx, events)
+      );
+      if (reward.xp) events.push({ title: 'XP recebido', detail: `${reward.xp} XP — estudo geral` });
+      if (reward.coins) events.push({ title: 'Moedas', detail: `+${reward.coins} — bloco(s) de estudo geral` });
+      const milestone = state.daily.generalMinutes >= rules().study.streakMinutes ? markStudy(state, ctx, events) : null;
+      state.completedStudySessions = [...(state.completedStudySessions || []), session.id].slice(-100);
+      state.activeStudySession = null;
+      events.push({
+        title: 'Sessão de estudo geral',
+        detail: `${reward.elapsedMinutes} min; ${reward.creditedMinutes} min pontuáveis; ${reward.blocks} bloco(s) premiado(s)`
+      });
+      return { reward, milestone };
+    },
+
+    'chest.open'(state, { type }, ctx, events) {
+      resetDaily(state, ctx);
+      return { cards: openChest(state, type, ctx, events) };
+    },
+
+    'card.fuse'(state, { cardId }, ctx, events) {
+      const card = cardOf(ctx, cardId);
+      if (!card) fail('Carta desconhecida.');
+      if (card.rarity === 'Ouro') fail('Esta carta já está na raridade máxima.');
+      const next = card.rarity === 'Bronze' ? 'Prata' : 'Ouro';
+      const target = ctx.catalogs.cards.find(item =>
+        item.category === card.category && item.compatibility === card.compatibility && item.rarity === next);
+      if (!target) fail('Não há carta de evolução correspondente.');
+      if (state.collection.filter(id => id === cardId).length < 3) fail('Você precisa de três cartas idênticas.');
+      spendCoins(state, rules().fusionCost, 'Moedas insuficientes para fundir.');
+      for (let removed = 0; removed < 3; removed++) state.collection.splice(state.collection.indexOf(cardId), 1);
+      state.collection.push(target.id);
+      events.push({ title: 'Fusão realizada', detail: `${card.name} → ${target.name}` });
+      return { cardId: target.id };
+    },
+
+    'card.equip'(state, { instanceId, cardId }, ctx, events) {
+      const monster = findMonster(state, instanceId);
+      const card = cardOf(ctx, cardId);
+      const index = state.collection.indexOf(cardId);
+      if (!card || index < 0) fail('Esta carta não está mais disponível.');
+      monster.equipment = monster.equipment || [];
+      if (monster.equipment.length >= dep('MonCardsEconomy').slotsForLevel(monster.level)) fail('Não há espaço livre neste monstro.');
+      if (card.compatibility !== 'universal' && card.compatibility !== definitionOf(ctx, monster).element) {
+        fail('Esta carta não combina com o elemento do monstro.');
+      }
+      state.collection.splice(index, 1);
+      monster.equipment.push(cardId);
+      events.push({ title: 'Carta equipada', detail: `${card.name} em ${monsterName(ctx, monster)}` });
+      return {};
+    },
+
+    'card.unequip'(state, { instanceId, slot }, ctx, events) {
+      const monster = findMonster(state, instanceId);
+      const cardId = (monster.equipment || [])[slot];
+      if (!Number.isInteger(slot) || !cardId) fail('Carta equipada não encontrada.');
+      monster.equipment.splice(slot, 1);
+      state.collection.push(cardId);
+      events.push({ title: 'Carta removida', detail: `${cardOf(ctx, cardId)?.name || cardId} de ${monsterName(ctx, monster)}` });
+      return {};
+    },
+
+    'monster.setActive'(state, { instanceId, active }) {
+      const monster = findMonster(state, instanceId);
+      if (typeof active !== 'boolean') fail('Valor inválido.');
+      if (active && !monster.active && state.monsters.filter(item => item.active).length >= rules().maxActiveMonsters) {
+        fail('Máximo de três monstros ativos.');
+      }
+      monster.active = active;
+      return {};
+    },
+
+    'egg.buy'(state, { type }, ctx, events) {
+      const price = dep('MonCardsDiscovery').buyEgg(state, type, ctx.catalogs.discovery);
+      events.push({ title: 'Ovo comprado', detail: `${type} · ${price} moedas` });
+      return {};
+    },
+
+    'egg.open'(state, { type }, ctx, events) {
+      const result = dep('MonCardsDiscovery').openEgg(
+        state, type, { ...ctx.catalogs.discovery, monsters: ctx.catalogs.monsters }, new Date(ctx.now).toISOString()
+      );
+      events.push({ title: 'Espécie descoberta', detail: `${result.speciesId}${result.duplicateConverted ? ' · duplicata convertida' : ''}` });
+      return { discovery: result };
+    },
+
+    'discovery.dismiss'(state) {
+      state.pendingDiscovery = null;
+      return {};
+    },
+
+    'settings.duplicatePolicy'(state, { policy }) {
+      if (!['keep', 'coins'].includes(policy)) fail('Preferência inválida.');
+      state.settings = { ...(state.settings || {}), duplicatePolicy: policy };
+      return {};
+    }
+  };
+
+  // Palavra de idioma revisada: 1 XP e 2 moedas por palavra distinta, até 30 por dia.
+  function rewardLanguageWord(state, front, ctx, events) {
+    resetDaily(state, ctx);
+    const language = rules().language;
+    const key = String(front).trim().toLocaleLowerCase('pt-BR');
+    if (!key) return { status: 'invalid' };
+    if (state.daily.languageWords.includes(key)) return { status: 'already' };
+    if (state.daily.languageWords.length >= language.dailyWords) return { status: 'limit' };
+    const earned = distributeXp(state, language.xpPerWord, ctx, events);
+    if (!earned) return { status: 'no-eligible-monster' };
+    events.push({ title: 'XP recebido', detail: `${earned} XP - Palavra de idioma revisada` });
+    state.daily.languageWords.push(key);
+    state.daily.languageXp += earned;
+    state.totalXp += earned;
+    addCoins(state, language.coinsPerWord, 'Palavra de idioma', events);
+    return { status: 'rewarded', xp: earned, coins: language.coinsPerWord };
+  }
+
+  // Agendamento SM-2 simplificado (o mesmo da versão local).
+  function scheduleReview(card, rating, now) {
+    const quality = { again: 1, hard: 3, good: 4, easy: 5 }[rating];
+    if (!quality) fail('Avaliação inválida.');
+    const easeFactor = Number(card.ease_factor ?? card.easeFactor) || 2.5;
+    const repetitions = Number(card.repetitions) || 0;
+    let interval;
+    let nextRepetitions;
+    if (quality < 3) {
+      nextRepetitions = 0;
+      interval = 1;
+    } else {
+      nextRepetitions = repetitions + 1;
+      if (repetitions === 0) interval = 1;
+      else if (repetitions === 1) interval = 6;
+      else interval = Math.round((Number(card.interval) || 6) * easeFactor);
+    }
+    return {
+      repetitions: nextRepetitions,
+      interval,
+      ease_factor: Math.max(1.3, easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))),
+      due: new Date(now + interval * 86400000).toISOString(),
+      reviews: (Number(card.reviews) || 0) + 1
+    };
+  }
+
+  function teamFromState(state) {
+    const team = state.monsters.filter(monster => monster.active).map(monster => ({
+      monsterId: speciesOf(monster),
+      instanceId: monster.instanceId,
+      level: monster.level,
+      individualModifiers: monster.individualModifiers,
+      cardIds: [...(monster.equipment || [])]
+    }));
+    if (team.length !== rules().maxActiveMonsters) fail('Ative exatamente três monstros para batalhar.');
+    return team;
+  }
+
+  const clone = value => JSON.parse(JSON.stringify(value));
+
+  // Aplica uma ação a uma cópia do estado. Nunca altera o estado recebido.
+  function applyAction(state, action, payload, ctx) {
+    const handler = actions[action];
+    if (!handler) fail('Ação desconhecida.');
+    const next = clone(state);
+    resetDaily(next, ctx);
+    const events = [];
+    const result = handler(next, payload || {}, ctx, events);
+    return { state: next, events, result };
+  }
+
+  const api = {
+    SCHEMA,
+    GameError,
+    actionNames: Object.keys(actions),
+    createInitialState,
+    applyAction,
+    resetDaily,
+    rewardLanguageWord,
+    scheduleReview,
+    teamFromState,
+    openChest,
+    markStudy,
+    clone
+  };
+  root.MonCardsGame = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

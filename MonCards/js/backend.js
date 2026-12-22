@@ -1,0 +1,313 @@
+'use strict';
+
+// Comunicação com o servidor. Duas implementações com a mesma interface:
+// - Supabase (produção): login, banco com RLS e Edge Function "game".
+// - Local (somente em localhost, sem configuração): roda shared/game-server.js no navegador
+//   e guarda tudo no localStorage. Serve para desenvolver e testar sem o Supabase.
+//
+// Interface:
+//   mode, auth.{session, onChange, signUp, signIn, signInWithGoogle, signOut, requestPasswordReset, updatePassword}
+//   act(action, payload) -> { state, version, result }   (erro: Error com .code)
+//   loadPlayer() -> { profile, state, version } | null
+//   decks.{list, create, update, remove}, flashcards.{list, create, update, remove}
+//   activity(limit), challenges.{list, result}, findPlayers(prefix)
+
+const MonCardsBackend = (() => {
+  const siteUrl = () => new URL('./', location.href).href;
+
+  function gameError(message, code = 'invalid') {
+    return Object.assign(new Error(message), { code });
+  }
+
+  function translateAuthError(error) {
+    const message = String(error?.message || error || '');
+    const known = [
+      [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
+      [/email not confirmed/i, 'Confirme seu e-mail antes de entrar. Procure a mensagem na sua caixa de entrada.'],
+      [/user already registered/i, 'Já existe uma conta com este e-mail.'],
+      [/password should be at least/i, 'A senha precisa ter pelo menos 8 caracteres.'],
+      [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'],
+      [/provider is not enabled|unsupported provider/i, 'O login com Google ainda não foi ativado neste site.'],
+      [/failed to fetch|network/i, 'Sem conexão com o servidor. Verifique sua internet.']
+    ];
+    const match = known.find(([pattern]) => pattern.test(message));
+    return gameError(match ? match[1] : `Não foi possível concluir: ${message}`, 'auth');
+  }
+
+  // ---------------- Supabase ----------------
+
+  function createSupabaseBackend(config) {
+    const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+    });
+    let currentUserId = null;
+    const check = ({ data, error }) => {
+      if (error) throw gameError(/failed to fetch/i.test(error.message) ? 'Sem conexão com o servidor.' : error.message, error.code || 'db');
+      return data;
+    };
+
+    const auth = {
+      async session() {
+        const { data, error } = await client.auth.getSession();
+        if (error) throw translateAuthError(error);
+        currentUserId = data.session?.user?.id || null;
+        return data.session ? { user: { id: data.session.user.id, email: data.session.user.email } } : null;
+      },
+      onChange(callback) {
+        client.auth.onAuthStateChange((event, session) => {
+          currentUserId = session?.user?.id || null;
+          setTimeout(() => callback(event, session ? { user: { id: session.user.id, email: session.user.email } } : null), 0);
+        });
+      },
+      async signUp(email, password) {
+        const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: siteUrl() } });
+        if (error) throw translateAuthError(error);
+        return { needsConfirmation: !data.session };
+      },
+      async signIn(email, password) {
+        const { error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw translateAuthError(error);
+      },
+      async signInWithGoogle() {
+        const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: siteUrl() } });
+        if (error) throw translateAuthError(error);
+      },
+      async signOut() {
+        await client.auth.signOut();
+      },
+      async requestPasswordReset(email) {
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() });
+        if (error) throw translateAuthError(error);
+      },
+      async updatePassword(password) {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) throw translateAuthError(error);
+      }
+    };
+
+    async function act(action, payload = {}) {
+      const { data, error } = await client.functions.invoke('game', { body: { action, payload } });
+      let body = data;
+      if (error) {
+        try {
+          body = await error.context.json();
+        } catch {
+          throw gameError('Sem conexão com o servidor. Verifique sua internet e tente novamente.', 'network');
+        }
+      }
+      if (!body?.ok) throw gameError(body?.error || 'Erro no servidor.', body?.code || 'server');
+      return body;
+    }
+
+    const table = (name, order) => ({
+      async list() {
+        return check(await client.from(name).select('*').order(order, { ascending: true }));
+      },
+      async create(fields) {
+        return check(await client.from(name).insert(fields).select().single());
+      },
+      async update(id, fields) {
+        return check(await client.from(name).update(fields).eq('id', id).select().single());
+      },
+      async remove(id) {
+        check(await client.from(name).delete().eq('id', id));
+      }
+    });
+
+    return {
+      mode: 'supabase',
+      auth,
+      act,
+      async loadPlayer() {
+        const row = check(await client.from('game_state')
+          .select('state, version, profile:profiles(user_id, username, display_name)')
+          .eq('user_id', currentUserId).maybeSingle());
+        return row ? { profile: row.profile, state: row.state, version: Number(row.version) } : null;
+      },
+      decks: table('decks', 'created_at'),
+      flashcards: table('flashcards', 'created_at'),
+      async activity(limit = 200) {
+        return check(await client.from('activity').select('title, detail, created_at').order('id', { ascending: false }).limit(limit));
+      },
+      challenges: {
+        async list() {
+          return check(await client.from('challenges')
+            .select('id, challenger_id, opponent_id, challenger_name, opponent_name, status, bet, mode, created_at, expires_at, resolved_at, winner_id')
+            .order('created_at', { ascending: false }).limit(60));
+        },
+        async result(id) {
+          return check(await client.from('challenges').select('*').eq('id', id).single());
+        }
+      },
+      async findPlayers(prefix) {
+        const clean = String(prefix || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+        if (clean.length < 2) return [];
+        return check(await client.from('profiles').select('user_id, username, display_name')
+          .like('username', `${clean}%`).neq('user_id', currentUserId).limit(8));
+      }
+    };
+  }
+
+  // ---------------- Local (desenvolvimento) ----------------
+
+  function createLocalBackend(catalogs) {
+    const DB_KEY = 'moncards-dev-db';
+    const SESSION_KEY = 'moncards-dev-session';
+    const saved = JSON.parse(localStorage.getItem(DB_KEY) || 'null');
+    const store = MonCardsMemoryStore.createMemoryStore(saved || {});
+    const persist = () => localStorage.setItem(DB_KEY, JSON.stringify(store.db));
+    const listeners = [];
+    const session = () => {
+      const id = localStorage.getItem(SESSION_KEY);
+      const user = id && store.db.users[id];
+      return user ? { user: { id, email: user.email } } : null;
+    };
+    const emit = event => listeners.forEach(callback => setTimeout(() => callback(event, session()), 0));
+    const requireUser = () => {
+      const current = session();
+      if (!current) throw gameError('Sua sessão expirou. Entre novamente.', 'unauthorized');
+      return current.user.id;
+    };
+    const random = () => {
+      const buffer = new Uint32Array(1);
+      crypto.getRandomValues(buffer);
+      return buffer[0] / 0x100000000;
+    };
+    const base = () => ({
+      now: Date.now(),
+      catalogs,
+      random,
+      randomInt: max => MonCardsIdentity.randomInt(max),
+      uuid: () => crypto.randomUUID()
+    });
+
+    const auth = {
+      async session() { return session(); },
+      onChange(callback) { listeners.push(callback); },
+      async signUp(email, password) {
+        if (Object.values(store.db.users).some(user => user.email === email)) throw gameError('Já existe uma conta com este e-mail.', 'auth');
+        if (String(password).length < 8) throw gameError('A senha precisa ter pelo menos 8 caracteres.', 'auth');
+        const id = crypto.randomUUID();
+        store.db.users[id] = { email, password };
+        persist();
+        localStorage.setItem(SESSION_KEY, id);
+        emit('SIGNED_IN');
+        return { needsConfirmation: false };
+      },
+      async signIn(email, password) {
+        const entry = Object.entries(store.db.users).find(([, user]) => user.email === email && user.password === password);
+        if (!entry) throw gameError('E-mail ou senha incorretos.', 'auth');
+        localStorage.setItem(SESSION_KEY, entry[0]);
+        emit('SIGNED_IN');
+      },
+      async signInWithGoogle() {
+        throw gameError('O login com Google só funciona no site publicado.', 'auth');
+      },
+      async signOut() {
+        localStorage.removeItem(SESSION_KEY);
+        emit('SIGNED_OUT');
+      },
+      async requestPasswordReset() {
+        throw gameError('No modo local não há envio de e-mail.', 'auth');
+      },
+      async updatePassword(password) {
+        store.db.users[requireUser()].password = password;
+        persist();
+      }
+    };
+
+    const ownTable = (name, fieldsAllowed) => ({
+      async list() {
+        const userId = requireUser();
+        return Object.values(store.db[name]).filter(row => row.user_id === userId)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at));
+      },
+      async create(fields) {
+        const userId = requireUser();
+        if (name === 'flashcards' && store.db.decks[fields.deck_id]?.user_id !== userId) throw gameError('Baralho inválido.');
+        const row = { id: crypto.randomUUID(), user_id: userId, created_at: new Date().toISOString(),
+          ...(name === 'flashcards' ? { interval: 0, due: null, repetitions: 0, ease_factor: 2.5, reviews: 0 } : {}) };
+        for (const key of fieldsAllowed) if (key in fields) row[key] = fields[key];
+        store.db[name][row.id] = row;
+        persist();
+        return { ...row };
+      },
+      async update(id, fields) {
+        const row = store.db[name][id];
+        if (!row || row.user_id !== requireUser()) throw gameError('Registro não encontrado.');
+        for (const key of fieldsAllowed) if (key in fields) row[key] = fields[key];
+        persist();
+        return { ...row };
+      },
+      async remove(id) {
+        const row = store.db[name][id];
+        if (!row || row.user_id !== requireUser()) return;
+        delete store.db[name][id];
+        if (name === 'decks') {
+          for (const [cardId, card] of Object.entries(store.db.flashcards)) if (card.deck_id === id) delete store.db.flashcards[cardId];
+        }
+        persist();
+      }
+    });
+
+    return {
+      mode: 'local',
+      auth,
+      async act(action, payload = {}) {
+        try {
+          const result = await MonCardsServer.handleAction(store, requireUser(), action, payload, base());
+          if (action === 'account.delete') {
+            localStorage.removeItem(SESSION_KEY);
+          }
+          persist();
+          return { ok: true, ...JSON.parse(JSON.stringify(result)) };
+        } catch (error) {
+          persist();
+          throw gameError(error.message, error.code || 'invalid');
+        }
+      },
+      async loadPlayer() {
+        return store.getPlayer(requireUser());
+      },
+      decks: ownTable('decks', ['name', 'category']),
+      flashcards: ownTable('flashcards', ['deck_id', 'front', 'back', 'interval', 'due', 'repetitions', 'ease_factor', 'reviews']),
+      async activity(limit = 200) {
+        const userId = requireUser();
+        return store.db.activity.filter(entry => entry.user_id === userId).slice(0, limit);
+      },
+      challenges: {
+        async list() {
+          const userId = requireUser();
+          return Object.values(store.db.challenges)
+            .filter(row => row.challenger_id === userId || row.opponent_id === userId)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .map(({ result, ...row }) => row);
+        },
+        async result(id) {
+          const userId = requireUser();
+          const row = store.db.challenges[id];
+          if (!row || (row.challenger_id !== userId && row.opponent_id !== userId)) throw gameError('Desafio não encontrado.');
+          return JSON.parse(JSON.stringify(row));
+        }
+      },
+      async findPlayers(prefix) {
+        const userId = requireUser();
+        const clean = String(prefix || '').toLowerCase();
+        if (clean.length < 2) return [];
+        return Object.values(store.db.profiles).filter(profile => profile.user_id !== userId && profile.username.startsWith(clean)).slice(0, 8);
+      }
+    };
+  }
+
+  function create(catalogs) {
+    const config = window.MONCARDS_CONFIG || {};
+    const configured = Boolean(config.supabaseUrl && config.supabaseAnonKey);
+    const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const forceLocal = new URLSearchParams(location.search).get('backend') === 'local';
+    if (isLocalHost && (forceLocal || !configured)) return createLocalBackend(catalogs);
+    if (configured && window.supabase?.createClient) return createSupabaseBackend(config);
+    return null;
+  }
+
+  return { create };
+})();

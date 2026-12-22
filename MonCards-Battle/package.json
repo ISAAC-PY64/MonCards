@@ -1,8 +1,0 @@
-{
-  "name": "moncards-battle",
-  "private": true,
-  "scripts": {
-    "test": "node --test test/*.test.js",
-    "start": "python -m http.server 8080"
-  }
-}

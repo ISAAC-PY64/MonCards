@@ -1,0 +1,291 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const path = require('node:path');
+
+for (const file of ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'game-actions', 'game-server', 'memory-store']) {
+  require(path.join(__dirname, '..', 'shared', `${file}.js`));
+}
+const data = name => require(path.join(__dirname, '..', 'data', `${name}.json`));
+const catalogs = {
+  monsters: data('monsters').monsters,
+  cards: data('cards').cards,
+  abilities: data('abilities').abilities,
+  elements: data('elements'),
+  rules: data('combat_rules'),
+  battleEffects: data('battle_effects'),
+  discovery: data('discovery')
+};
+const { handleAction, localDate, previousDate } = globalThis.MonCardsServer;
+const { createMemoryStore } = globalThis.MonCardsMemoryStore;
+const Game = globalThis.MonCardsGame;
+
+const START = Date.parse('2026-12-22T09:00:00Z');
+const MIN = 60000;
+const DAY = 86400000;
+
+function seededRandom(seed = 1) {
+  let value = seed;
+  return () => {
+    value = (value * 1103515245 + 12345) % 2147483648;
+    return value / 2147483648;
+  };
+}
+
+function world() {
+  const store = createMemoryStore();
+  const random = seededRandom(7);
+  let counter = 0;
+  const clock = { now: START };
+  const base = () => ({
+    now: clock.now,
+    catalogs,
+    random,
+    randomInt: n => Math.floor(random() * n),
+    uuid: () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`
+  });
+  const act = (userId, action, payload) => handleAction(store, userId, action, payload, base());
+  return { store, clock, act };
+}
+
+async function player(w, userId, username, extra = null) {
+  await w.act(userId, 'player.bootstrap', { username, displayName: username.toUpperCase(), timeZone: 'Europe/Rome' });
+  if (extra) {
+    const saved = w.store.db.states[userId];
+    extra(saved.state);
+  }
+  return w.store.db.states[userId].state;
+}
+
+function giveTeam(state) {
+  const base = state.monsters[0];
+  state.monsters = ['Ignis', 'Aquilo', 'Sylvi'].map((id, index) => ({
+    ...base,
+    id,
+    monsterId: id,
+    instanceId: `inst-${String(index + 1).repeat(32)}`,
+    level: 10,
+    active: true,
+    equipment: []
+  }));
+}
+
+test('perfil novo começa com 80 moedas, um monstro inicial e os itens preservados', async () => {
+  const w = world();
+  const state = await player(w, 'u1', 'ana');
+  assert.equal(state.profile.coins, 80);
+  assert.equal(state.monsters.length, 1);
+  assert.ok(catalogs.discovery.starterPool.includes(state.monsters[0].monsterId));
+  assert.deepEqual(state.items, { 'ITEM-POTION-S': 2, 'ITEM-FUSION-DUST': 3 });
+  assert.equal(w.store.db.profiles.u1.username, 'ana');
+  const again = await w.act('u1', 'player.bootstrap', { username: 'outro' });
+  assert.equal(again.result.created, false);
+  await assert.rejects(w.act('u2', 'player.bootstrap', { username: 'ana' }), /já está em uso/);
+  await assert.rejects(w.act('u3', 'player.bootstrap', { username: 'A!' }), /nome de usuário/);
+});
+
+test('estudo usa o horário do servidor: 10 XP e 5 moedas por bloco de 10 minutos', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  await w.act('u1', 'study.start');
+  w.clock.now += 25 * MIN;
+  const { state, result } = await w.act('u1', 'study.finish');
+  assert.equal(result.reward.blocks, 2);
+  assert.equal(state.profile.coins, 90);
+  assert.equal(state.daily.generalXp, 20);
+  assert.equal(state.activeStudySession, null);
+  await assert.rejects(w.act('u1', 'study.finish'), /Nenhuma sessão/);
+  assert.equal(state.streak.count, 1, '20 minutos contam para a sequência');
+});
+
+test('o limite diário de 120 minutos é respeitado', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  await w.act('u1', 'study.start');
+  w.clock.now += 300 * MIN;
+  const { state, result } = await w.act('u1', 'study.finish');
+  assert.equal(result.reward.creditedMinutes, 120);
+  assert.equal(result.reward.coins, 60);
+  assert.equal(state.profile.coins, 140);
+});
+
+test('marcos de sequência voltam a valer depois que a sequência quebra', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  const studyDay = async () => {
+    await w.act('u1', 'study.start');
+    w.clock.now += 20 * MIN;
+    const response = await w.act('u1', 'study.finish');
+    w.clock.now += DAY - 20 * MIN;
+    return response;
+  };
+  await studyDay();
+  await studyDay();
+  const third = await studyDay();
+  assert.equal(third.result.milestone.days, 3);
+  assert.equal(third.result.milestone.coins, 50);
+  w.clock.now += 3 * DAY;
+  const restarted = await studyDay();
+  assert.equal(restarted.state.streak.count, 1);
+  assert.deepEqual(restarted.state.streak.claimed, []);
+  await studyDay();
+  const again = await studyDay();
+  assert.equal(again.result.milestone?.coins, 50);
+});
+
+test('baús cobram o preço e aplicam a proteção contra azar', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana', state => { state.profile.coins = 1000; });
+  const { state, result } = await w.act('u1', 'chest.open', { type: 'intermediario' });
+  assert.equal(state.profile.coins, 750);
+  assert.equal(result.cards.length, 3);
+  assert.equal(state.collection.length, 3);
+  await assert.rejects(w.act('u1', 'chest.open', { type: 'lendario' }), /desconhecido/);
+  w.store.db.states.u1.state.profile.coins = 10;
+  await assert.rejects(w.act('u1', 'chest.open', { type: 'basico' }), /insuficientes/);
+});
+
+test('fusão exige três cartas iguais e não perde cartas quando falha', async () => {
+  const w = world();
+  const bronze = catalogs.cards.find(card => card.rarity === 'Bronze');
+  await player(w, 'u1', 'ana', state => { state.collection = [bronze.id, bronze.id]; });
+  await assert.rejects(w.act('u1', 'card.fuse', { cardId: bronze.id }), /três cartas/);
+  assert.equal(w.store.db.states.u1.state.collection.length, 2);
+  w.store.db.states.u1.state.collection.push(bronze.id);
+  const { state, result } = await w.act('u1', 'card.fuse', { cardId: bronze.id });
+  assert.equal(state.collection.length, 1);
+  assert.equal(catalogs.cards.find(card => card.id === result.cardId).rarity, 'Prata');
+  assert.equal(state.profile.coins, 55);
+});
+
+test('equipar respeita espaços por nível e compatibilidade de elemento', async () => {
+  const w = world();
+  const universal = catalogs.cards.find(card => card.compatibility === 'universal');
+  await player(w, 'u1', 'ana', state => { state.collection = [universal.id, universal.id]; });
+  const instanceId = w.store.db.states.u1.state.monsters[0].instanceId;
+  await assert.rejects(w.act('u1', 'card.equip', { instanceId, cardId: universal.id }), /espaço/);
+  w.store.db.states.u1.state.monsters[0].level = 5;
+  const equipped = await w.act('u1', 'card.equip', { instanceId, cardId: universal.id });
+  assert.deepEqual(equipped.state.monsters[0].equipment, [universal.id]);
+  const removed = await w.act('u1', 'card.unequip', { instanceId, slot: 0 });
+  assert.equal(removed.state.collection.length, 2);
+});
+
+test('palavras de idioma pagam 1 XP e 2 moedas uma vez por dia', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  w.store.db.decks.d1 = { id: 'd1', user_id: 'u1', name: 'Inglês', category: 'Idioma' };
+  w.store.db.decks.d2 = { id: 'd2', user_id: 'u1', name: 'História', category: 'História' };
+  w.store.db.flashcards.c1 = { id: 'c1', user_id: 'u1', deck_id: 'd1', front: 'Apple', back: 'Maçã' };
+  w.store.db.flashcards.c2 = { id: 'c2', user_id: 'u1', deck_id: 'd2', front: '1500', back: 'Brasil' };
+  const first = await w.act('u1', 'flashcard.review', { cardId: 'c1', rating: 'good' });
+  assert.equal(first.result.reward.status, 'rewarded');
+  assert.equal(first.state.profile.coins, 82);
+  const repeat = await w.act('u1', 'flashcard.review', { cardId: 'c1', rating: 'good' });
+  assert.equal(repeat.result.reward.status, 'already');
+  assert.equal(w.store.db.flashcards.c1.reviews, 2);
+  const other = await w.act('u1', 'flashcard.review', { cardId: 'c2', rating: 'easy' });
+  assert.equal(other.result.reward.status, 'not-language');
+  await assert.rejects(w.act('u2', 'flashcard.review', { cardId: 'c1', rating: 'good' }), /perfil|não encontrado/);
+});
+
+test('desafio retém a aposta, o servidor roda a batalha e paga o vencedor', async () => {
+  const w = world();
+  await player(w, 'a', 'ana', state => { giveTeam(state); state.profile.coins = 100; });
+  await player(w, 'b', 'bia', state => { giveTeam(state); state.profile.coins = 100; });
+  const created = await w.act('a', 'challenge.create', { opponent: 'bia', bet: 40, mode: 'normal' });
+  assert.equal(created.state.profile.coins, 60);
+  const id = created.result.challengeId;
+  await assert.rejects(w.act('a', 'challenge.accept', { challengeId: id }), /não é para você/);
+  const accepted = await w.act('b', 'challenge.accept', { challengeId: id });
+  const challenge = w.store.db.challenges[id];
+  assert.equal(challenge.status, 'completed');
+  assert.ok(Array.isArray(challenge.result.log) && challenge.result.log.length > 0);
+  const coins = [w.store.db.states.a.state.profile.coins, w.store.db.states.b.state.profile.coins];
+  assert.equal(coins[0] + coins[1], 200, 'a soma das moedas se conserva');
+  if (accepted.result.winnerId === 'a') assert.deepEqual(coins, [140, 60]);
+  else if (accepted.result.winnerId === 'b') assert.deepEqual(coins, [60, 140]);
+  else assert.deepEqual(coins, [100, 100]);
+  await assert.rejects(w.act('b', 'challenge.accept', { challengeId: id }), /encerrado/);
+});
+
+test('recusar, cancelar ou expirar devolve a aposta a quem desafiou', async () => {
+  const w = world();
+  await player(w, 'a', 'ana', state => { giveTeam(state); state.profile.coins = 100; });
+  await player(w, 'b', 'bia', state => { giveTeam(state); state.profile.coins = 5; });
+  const c1 = (await w.act('a', 'challenge.create', { opponent: 'bia', bet: 30 })).result.challengeId;
+  await assert.rejects(w.act('b', 'challenge.accept', { challengeId: c1 }), /insuficientes/);
+  await w.act('b', 'challenge.decline', { challengeId: c1 });
+  assert.equal(w.store.db.states.a.state.profile.coins, 100);
+  const c2 = (await w.act('a', 'challenge.create', { opponent: 'bia', bet: 30 })).result.challengeId;
+  await w.act('a', 'challenge.cancel', { challengeId: c2 });
+  assert.equal(w.store.db.states.a.state.profile.coins, 100);
+  const c3 = (await w.act('a', 'challenge.create', { opponent: 'bia', bet: 30 })).result.challengeId;
+  w.clock.now += 8 * DAY;
+  await assert.rejects(w.act('b', 'challenge.accept', { challengeId: c3 }), /expirou/);
+  assert.equal(w.store.db.challenges[c3].status, 'expired');
+  assert.equal(w.store.db.states.a.state.profile.coins, 100);
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'ana' }), /si mesmo/);
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 500 }), /insuficientes/);
+});
+
+test('desafios enviados que expiraram devolvem a aposta e liberam o limite ao desafiar de novo', async () => {
+  const w = world();
+  await player(w, 'a', 'ana', state => { giveTeam(state); state.profile.coins = 100; });
+  await player(w, 'b', 'bia', state => { giveTeam(state); });
+  for (let i = 0; i < 5; i++) await w.act('a', 'challenge.create', { opponent: 'bia', bet: 10 });
+  assert.equal(w.store.db.states.a.state.profile.coins, 50);
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 10 }), /aguardando resposta/);
+  w.clock.now += 8 * DAY;
+  await w.act('a', 'challenge.create', { opponent: 'bia', bet: 10 });
+  const statuses = Object.values(w.store.db.challenges).map(c => c.status).sort();
+  assert.deepEqual(statuses, ['expired', 'expired', 'expired', 'expired', 'expired', 'pending']);
+  assert.equal(w.store.db.states.a.state.profile.coins, 90);
+});
+
+test('excluir a conta devolve apostas pendentes de outros jogadores', async () => {
+  const w = world();
+  await player(w, 'a', 'ana', state => { giveTeam(state); state.profile.coins = 100; });
+  await player(w, 'b', 'bia', state => { giveTeam(state); });
+  await w.act('a', 'challenge.create', { opponent: 'bia', bet: 50 });
+  await assert.rejects(w.act('b', 'account.delete', { confirm: 'sim' }), /Confirmação/);
+  await w.act('b', 'account.delete', { confirm: 'EXCLUIR' });
+  assert.equal(w.store.db.states.a.state.profile.coins, 100);
+  assert.equal(w.store.db.profiles.b, undefined);
+});
+
+test('uma gravação concorrente é detectada e a ação é repetida com os dados novos', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana', state => { state.profile.coins = 300; });
+  const original = w.store.getPlayer;
+  let interfered = false;
+  w.store.getPlayer = async userId => {
+    const result = await original(userId);
+    if (!interfered) {
+      interfered = true;
+      w.store.db.states.u1.version += 1;
+      w.store.db.states.u1.state.profile.coins = 200;
+    }
+    return result;
+  };
+  const { state } = await w.act('u1', 'chest.open', { type: 'basico' });
+  assert.equal(state.profile.coins, 100, 'a segunda tentativa parte das 200 moedas atuais');
+});
+
+test('as regras não alteram o estado recebido', () => {
+  const ctx = { catalogs, now: START, today: '2026-12-22', yesterday: '2026-12-21', random: () => 0.5, randomInt: () => 0, uuid: () => 'x' };
+  const state = Game.createInitialState(ctx, { timeZone: 'UTC' });
+  state.profile.coins = 500;
+  const before = JSON.stringify(state);
+  Game.applyAction(state, 'chest.open', { type: 'basico' }, ctx);
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('datas seguem o fuso do jogador e o dia anterior não depende de 24 horas', () => {
+  assert.equal(localDate(Date.parse('2026-12-21T23:30:00Z'), 'Europe/Rome'), '2026-12-22');
+  assert.equal(localDate(Date.parse('2026-12-21T23:30:00Z'), 'America/Sao_Paulo'), '2026-12-21');
+  assert.equal(previousDate('2026-03-30'), '2026-03-29');
+  assert.equal(previousDate('2026-03-01'), '2026-02-28');
+  assert.equal(localDate(0, 'Fuso/Inexistente'), '1970-01-01');
+});

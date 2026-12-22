@@ -1,0 +1,102 @@
+# MonCards
+
+Site de estudo com jogo de monstros: flashcards (SM-2), cronômetro de estudo, XP, moedas, sequência, monstros, cartas de efeito, baús, ovos e batalhas 3×3 entre jogadores. Tem cadastro e login (e-mail/senha e Google), e o progresso fica na nuvem.
+
+- **Front-end:** HTML/CSS/JS puro, sem build e sem dependências de execução, publicado no GitHub Pages (`https://isaac-py64.github.io/MonCards/`, e a raiz redireciona para `MonCards/index.html`). O público principal usa iPad e iPhone.
+- **Back-end:** Supabase, na região Frankfurt. Usa Auth, Postgres com RLS e a Edge Function `game`.
+- O antigo **MonCards Battle** foi integrado ao site, na seção "Batalha", e não existe mais como app separado.
+
+A interface e as mensagens são em **português (pt-BR)**. Mantenha esse idioma em textos novos, logs e mensagens de erro. O passo a passo da hospedagem está em `SETUP.md`.
+
+## Comandos
+
+- Testes: `npm test`, que roda `node --test` em `tests/*.test.js` e `MonCards/test/*.test.js`. Antes, rode `npm ci`, porque o teste do banco usa o PGlite. No Windows, `node --test tests/` com só o nome da pasta falha; use o script ou globs.
+- Edge Function: em `supabase/functions/game`, rode `deno check index.ts`. Em `supabase/functions/tests`, rode `deno test modules_test.ts`. Sem o Deno instalado, use `npx deno@latest ...`.
+- Sincronizar as cópias de `shared/` e `data/`: `npm run sync`.
+- Servidor local: `start-local.bat` / `start-local.ps1` / `./start-local.sh` abre `http://localhost:8000/MonCards/index.html`. Não funciona por `file://`.
+- Deploy: todo push na `main` dispara `.github/workflows/pages.yml`, que faz os testes, depois o backend (migrações e Edge Function) e por fim o site. **Push na `main` vai direto para os usuários e para o banco de produção.**
+
+## Arquitetura: o servidor decide a economia
+
+- **Toda mudança de moedas, XP, monstros, cartas, baús, sequência e desafios passa pela Edge Function `game`.** O navegador nunca escreve nessas tabelas: o RLS só deixa ler, e o `revoke` tira a permissão de escrita.
+- O navegador escreve direto só em `decks` e `flashcards`, por RLS e só nos do próprio jogador. A revisão do SM-2 que dá recompensa (`flashcard.review`) também passa pelo servidor.
+- As regras são módulos UMD puros em `shared/`, e os mesmos arquivos rodam no navegador, no Node (testes) e no Deno (Edge Function):
+  - `economy.js` (`MonCardsEconomy`): **todos os números da economia**.
+  - `game-actions.js` (`MonCardsGame`): reducers puros por jogador, como `applyAction(state, action, payload, ctx)`, `createInitialState`, SM-2 e `teamFromState`.
+  - `game-server.js` (`MonCardsServer.handleAction`): autorização, desafios entre jogadores, nova tentativa em caso de conflito de versão e erros (`ServerError` com `code`).
+  - `memory-store.js`: store em memória com a mesma interface do Supabase, usado nos testes e no modo local.
+  - `engine.js` (combate), `progression.js` (XP), `discovery.js` (ovos), `identity.js` (IDs e modificadores individuais) e `study-rewards.js`.
+- A interface de store (`getPlayer`, `getProfileByUsername`, `getChallenge`, `listChallenges`, `getFlashcard`, `createPlayer`, `commit`, `deleteUser`) é implementada em `shared/memory-store.js` e em `supabase/functions/game/index.ts`. Ao mudar a interface, mude as duas.
+- `commit` grava tudo numa transação, pela RPC `public.commit_game`, com bloqueio otimista: cada `game_state` tem `version`, e um commit com versão velha falha com `conflict`. O `handleAction` tenta de novo até 3 vezes.
+- A aleatoriedade (baús, ovos, semente da batalha) vem do servidor (`crypto`). O cliente nunca manda resultados, só intenções (`{action, payload}`).
+- As datas seguem o fuso do jogador (`state.profile.timeZone`, `Intl`). O "ontem" é calculado pela data do calendário, não subtraindo 24 horas.
+
+### Cópias geradas (não edite as cópias)
+
+`shared/` e `data/` na raiz são a **fonte canônica**. `scripts/sync-shared.mjs` copia esses arquivos para:
+
+- `MonCards/shared/` e `MonCards/data/`, usados pelo site.
+- `supabase/functions/_shared/moncards/` (e o subdiretório `data/`), usados pela Edge Function. Essa cópia não leva o `memory-store.js`.
+- `supabase/functions/tests/memory-store.js`.
+
+Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha se alguma cópia divergir. Os testes em `tests/` importam as versões da raiz.
+
+### Banco (`supabase/migrations/`)
+
+- Tabelas: `profiles` (username único `^[a-z0-9_]{3,20}$`), `game_state` (estado inteiro em `jsonb` + `version`), `decks`, `flashcards`, `activity` (as 1000 mais recentes de cada jogador) e `challenges`.
+- `create_player` e `commit_game` são `security definer` e só o `service_role` pode executá-las.
+- Limites por trigger: 200 baralhos e 5000 cartões por jogador.
+- **Nunca edite uma migração já aplicada.** Crie um arquivo novo com timestamp maior. `tests/database.test.js` aplica todas as migrações no PGlite e testa RLS, permissões e as RPCs.
+- O estado do jogador tem schema `moncards-online-1`. Todo campo novo precisa de um valor padrão tanto em `createInitialState` quanto na leitura de estados antigos, para que as contas existentes continuem abrindo.
+
+### Desafios (batalha assíncrona)
+
+- Ao desafiar, a aposta do desafiante fica retida. Quando o adversário aceita, o servidor roda `MonCardsEngine.simulateBattle` com uma semente própria e grava o resultado, que o site reproduz como replay.
+- O vencedor recebe 2 × aposta. Empate, recusa, cancelamento e expiração (7 dias) devolvem as apostas. Medalhas: +10 para o vencedor e +3 para cada um dos outros.
+- Um jogador tem no máximo 5 desafios enviados pendentes. Os enviados que expiraram são encerrados e devolvidos quando o jogador cria um desafio novo, ou quando alguém tenta responder a eles.
+- Excluir a conta (`account.delete`, com `confirm: 'EXCLUIR'`) encerra os desafios pendentes, devolve as apostas e apaga o usuário do Auth.
+
+## Site (`MonCards/`)
+
+- `index.html` carrega `vendor/supabase.js` (supabase-js 2, UMD, licença MIT em `vendor/supabase-LICENSE.txt`), `config.js`, os módulos de `shared/`, `monster-card.js`, `js/backend.js`, `js/app.js` e `js/battle.js`.
+- `config.js` tem só a URL do projeto e a chave **pública** (anon/publishable). No repositório ela fica vazia, e o workflow a preenche a partir de `vars.SUPABASE_URL` e `vars.SUPABASE_ANON_KEY`. **Nunca** coloque ali `service_role`, `sb_secret_` ou a senha do banco; `tests/site.test.js` e o workflow recusam isso.
+- `js/backend.js` (`MonCardsBackend.create`) devolve o backend Supabase ou o **modo local**. O modo local é ativado em localhost quando o `config.js` está vazio, ou com `?backend=local`, e roda `game-server.js` no navegador com localStorage (`moncards-dev-db`, `moncards-dev-session`).
+- `js/app.js` (objeto `App`) cuida das telas de acesso (login, cadastro com aceite da política e idade ≥ 14, recuperação e troca de senha, criação de perfil) e das seções Início, Estudar, Baralhos, Monstros, Cartas, Baús, Batalha, Histórico e Conta. Todas as ações passam por `run()`, que trata `busy`, `unauthorized`, `no_profile` e `conflict`.
+- `js/battle.js` (objeto `Battle`) tem o formulário de desafio, as listas de desafios recebidos e enviados e o replay animado. `battle.css` tem o estilo da arena.
+- `monster-card.js` desenha a carta de monstro, e `monster-cards.css` tem o estilo dela e dos modais.
+- `privacidade.html` é a política de privacidade (GDPR; a idade de consentimento digital na Itália é 14 anos). Os campos `[NOME DO RESPONSÁVEL]` e `[E-MAIL DE CONTATO]` são preenchidos pelo dono do projeto; não invente valores para eles.
+
+### Service worker (`MonCards/sw.js`)
+
+- Os arquivos do site são buscados na rede primeiro, com o cache como reserva offline. Os de `/Assets/` vêm do cache primeiro. Pedidos a outras origens (Supabase) não passam pelo SW.
+- **Ao mudar um arquivo do site, aumente `CACHE`** (`moncards-suite-vX.Y.Z`). Arquivo novo usado pelo site precisa entrar em `FILES`, e `tests/site.test.js` verifica se todos existem.
+- O site recarrega sozinho quando um SW novo assume, mas espera se houver um campo de texto em foco.
+
+## Economia (não mudar sem aprovação explícita)
+
+Todos os valores ficam em `shared/economy.js`:
+
+- **Estudo geral:** 10 XP e 5 moedas por bloco completo de 10 minutos, limitado a 120 minutos por dia. O cronômetro é iniciado e encerrado pelo servidor (`study.start` / `study.finish`). O XP é contado mesmo sem monstro elegível.
+- **Flashcards de baralhos da categoria "Idioma":** 1 XP e 2 moedas por palavra, até 30 palavras por dia.
+- **Novo jogador:** 80 moedas, itens iniciais e um monstro sorteado de `data/discovery.json`.
+- **Ovos:** o básico custa 100 moedas. Duplicatas viram 50 moedas ou um novo exemplar, conforme a escolha do jogador.
+- **Baús:** 100, 250 e 500 moedas, com proteção contra azar. A fusão custa 25 moedas.
+- **Sequência:** conta um dia com pelo menos 20 minutos de estudo geral. Tem marcos em 3, 5, 7, 10, 14, 21, 30, 45, 60, 90 e 100 dias e, depois disso, a cada 30. Quando a sequência quebra, os marcos podem ser ganhos de novo.
+- **Monstros:** slots de cartas abrem nos níveis 5, 15 e 30. O nível máximo é 50, e o jogador tem no máximo 3 monstros ativos.
+
+## Segurança e privacidade
+
+- Escape com `esc()` todo dado do usuário ou de outro jogador (nomes, baralhos, cartões) antes de colocar em HTML, porque a UI é montada com `innerHTML`. `tests/site.test.js` confere isso nos nomes de jogadores do `battle.js`.
+- A Edge Function valida a sessão com `auth.getUser` (`verify_jwt = false` em `supabase/config.toml`) e aceita só as origens de `ALLOWED_ORIGINS`, preenchido com `vars.SITE_ORIGIN`.
+- Erros esperados voltam com HTTP 200 e `{ ok: false, code, error }`; erros inesperados voltam com 500, sem detalhes internos.
+
+## Plataformas e acessibilidade
+
+- O alvo principal é o Safari no iPad e no iPhone, também instalado na Tela de Início como PWA. Lembre que o iOS separa a sessão do Safari e a do app instalado: o jogador precisa entrar nos dois.
+- Campos de formulário com fonte de pelo menos 16px, para o iOS não dar zoom. A página usa `viewport-fit=cover`, então considere `env(safe-area-inset-*)`.
+- Diálogos prendem o foco e devolvem o foco a quem os abriu. Esc fecha o diálogo.
+
+## Git
+
+- O dono do projeto trabalha direto na `main`. Faça commit ou push só quando ele pedir, e lembre que um push na `main` já publica o site **e aplica as migrações no banco de produção**.
+- `backups/` e as pastas `backup-before-*` são locais e estão no `.gitignore`; não mexa nelas. Ainda existe uma pasta local `MonCards-Battle/` só com esses backups.
