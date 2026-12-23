@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.7.3';
+const CACHE = 'moncards-suite-v2.7.4';
 const FILES = [
   './',
   './index.html',
@@ -57,6 +57,7 @@ const FILES = [
   './Assets/Cards/Monsters/Glacius-1.webp',
   './Assets/Cards/Monsters/Granito-1.webp',
   './Assets/Cards/Monsters/Cryon-1.webp',
+  './Assets/Cards/Monsters/Voltik-1.webp',
   './Assets/Cards/Monsters/Costantheon-1.webp',
   './Assets/Cards/Monsters/Costantheon-2.webp',
   './Assets/Cards/Monsters/Costantheon-3.webp',
