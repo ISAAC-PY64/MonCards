@@ -23,6 +23,8 @@
   }
   const fail = message => { throw new GameError(message); };
 
+  const TIME_ZONE_COOLDOWN = 3 * 86400000;
+
   function emptyDaily(date) {
     return { date, generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0 };
   }
@@ -36,6 +38,8 @@
     return {
       schema: SCHEMA,
       timeZone,
+      // Última troca de fuso (settings.timeZone). Estados antigos sem o campo: nunca trocaram.
+      timeZoneChangedAt: null,
       profile: { coins: rules().startingCoins, medals: 0, cosmetics: [], equippedCosmetic: null },
       monsters: [{
         id: starter,
@@ -62,6 +66,9 @@
       activeStudySession: null,
       completedStudySessions: [],
       daily: emptyDaily(ctx.today),
+      // O que foi feito em cada dia (missões semanais e mensais): { 'AAAA-MM-DD': { minutes, reviews, words } }.
+      // Estados antigos sem o campo começam vazios. Guarda só os últimos DAY_LOG_DAYS dias.
+      dayLog: {},
       streak: { count: 0, lastDate: null, claimed: [] },
       pity: { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 },
       settings: { duplicatePolicy: ctx.catalogs.discovery.eggs.basic.duplicatePolicy }
@@ -81,9 +88,29 @@
     return monster;
   }
 
-  function resetDaily(state, ctx) {
-    if (!state.daily || state.daily.date !== ctx.today) state.daily = emptyDaily(ctx.today);
+  const DAY_LOG_DAYS = 62;
+
+  // Soma uma quantidade no registro do dia de hoje.
+  function logDay(state, ctx, field, amount) {
+    if (!amount) return;
+    const log = state.dayLog && typeof state.dayLog === 'object' && !Array.isArray(state.dayLog) ? state.dayLog : {};
+    const day = log[ctx.today] && typeof log[ctx.today] === 'object' ? log[ctx.today] : {};
+    day[field] = (Number(day[field]) || 0) + amount;
+    log[ctx.today] = day;
+    const dates = Object.keys(log).sort();
+    for (const date of dates.slice(0, Math.max(0, dates.length - DAY_LOG_DAYS))) delete log[date];
+    state.dayLog = log;
   }
+
+  // Só começa um dia novo quando a data avança. Depois de trocar para um fuso a oeste, a data
+  // local pode "voltar" um dia: o dia já registrado continua valendo, sem zerar os limites.
+  function resetDaily(state, ctx) {
+    if (!state.daily || typeof state.daily.date !== 'string' || state.daily.date < ctx.today) state.daily = emptyDaily(ctx.today);
+  }
+
+  // A sequência continua viva se o último estudo foi ontem, hoje ou (depois de mudar para um fuso
+  // a oeste) numa data local que ainda está "à frente".
+  const streakAlive = (streak, ctx) => typeof streak?.lastDate === 'string' && streak.lastDate >= ctx.yesterday;
 
   function spendCoins(state, amount, message = 'Moedas insuficientes.') {
     if (!Number.isSafeInteger(amount) || amount < 0) fail('Valor inválido.');
@@ -190,7 +217,7 @@
   // passou do marco antes de o ovo existir. A sequência precisa estar viva (estudou hoje ou ontem).
   function catchUpStreakEggs(state, ctx, events) {
     const streak = state.streak || {};
-    if (!(streak.lastDate === ctx.today || streak.lastDate === ctx.yesterday)) return [];
+    if (!streakAlive(streak, ctx)) return [];
     const granted = [];
     for (const [days, reward] of Object.entries(rules().streakMilestones)) {
       if (!reward.egg || !reward.eggOnce || streak.count < Number(days)) continue;
@@ -223,7 +250,7 @@
 
   function markStudy(state, ctx, events) {
     const last = state.streak.lastDate;
-    if (last === ctx.today) return null;
+    if (typeof last === 'string' && last >= ctx.today) return null;
     const continued = last === ctx.yesterday;
     state.streak.count = continued ? state.streak.count + 1 : 1;
     // Uma sequência nova pode conquistar de novo os marcos já recebidos.
@@ -247,10 +274,17 @@
       if (!session) fail('Nenhuma sessão de estudo em andamento.');
       resetDaily(state, ctx);
       const startedAt = Date.parse(session.startedAt);
-      const elapsed = Math.max(0, ctx.now - (Number.isFinite(startedAt) ? startedAt : ctx.now));
+      let elapsed = Math.max(0, ctx.now - (Number.isFinite(startedAt) ? startedAt : ctx.now));
+      // Cronômetro esquecido ligado: o jogador pode informar o tempo real. Só diminui, nunca aumenta.
+      if (payload.minutes !== undefined && payload.minutes !== null) {
+        const minutes = Number(payload.minutes);
+        if (!Number.isSafeInteger(minutes) || minutes < 0) fail('Tempo de estudo inválido.');
+        elapsed = Math.min(elapsed, minutes * 60000);
+      }
       const reward = dep('MonCardsStudyRewards').settleStudySession(
         state, elapsed, amount => distributeXp(state, amount, ctx, events)
       );
+      logDay(state, ctx, 'minutes', reward.creditedMinutes);
       if (reward.xp) events.push({ title: 'XP recebido', detail: `${reward.xp} XP — estudo geral` });
       if (reward.coins) events.push({ title: 'Moedas', detail: `+${reward.coins} — bloco(s) de estudo geral` });
       const milestone = state.daily.generalMinutes >= rules().study.streakMinutes ? markStudy(state, ctx, events) : null;
@@ -328,11 +362,14 @@
       return { xp, level: target.level };
     },
 
-    'monster.setActive'(state, { instanceId, active }) {
+    'monster.setActive'(state, { instanceId, active }, ctx) {
       const monster = findMonster(state, instanceId);
       if (typeof active !== 'boolean') fail('Valor inválido.');
       if (active && !monster.active && state.monsters.filter(item => item.active).length >= rules().maxActiveMonsters) {
         fail('Máximo de três monstros ativos.');
+      }
+      if (active && !monster.active && state.monsters.some(item => item.active && speciesOf(item) === speciesOf(monster))) {
+        fail(`Já há um ${monsterName(ctx, monster)} na equipe ativa. A equipe não pode repetir a mesma espécie.`);
       }
       monster.active = active;
       return {};
@@ -363,6 +400,20 @@
       return {};
     },
 
+    // O site manda o fuso do aparelho ao entrar. Muda no máximo uma vez a cada 3 dias, para a troca
+    // de fuso não virar um jeito de abrir um "dia novo" com limites zerados.
+    'settings.timeZone'(state, { timeZone }, ctx, events) {
+      if (typeof timeZone !== 'string' || !timeZone || timeZone.length > 64) fail('Fuso horário inválido.');
+      try { new Intl.DateTimeFormat('en-CA', { timeZone }).format(0); } catch { fail('Fuso horário inválido.'); }
+      if (timeZone === state.timeZone) return { changed: false, timeZone };
+      const last = Date.parse(state.timeZoneChangedAt || '');
+      if (Number.isFinite(last) && ctx.now - last < TIME_ZONE_COOLDOWN) return { changed: false, timeZone: state.timeZone, waiting: true };
+      events.push({ title: 'Fuso horário atualizado', detail: `${state.timeZone || 'UTC'} → ${timeZone}` });
+      state.timeZone = timeZone;
+      state.timeZoneChangedAt = new Date(ctx.now).toISOString();
+      return { changed: true, timeZone };
+    },
+
     'settings.duplicatePolicy'(state, { policy }) {
       if (!['keep', 'coins'].includes(policy)) fail('Preferência inválida.');
       state.settings = { ...(state.settings || {}), duplicatePolicy: policy };
@@ -371,6 +422,8 @@
   };
 
   // Palavra de idioma revisada: 1 XP e 2 moedas por palavra distinta, até 30 por dia.
+  // Como no estudo geral, o XP conta para o jogador mesmo sem monstro ativo que possa evoluir
+  // (todos no nível máximo ou nenhum ativo); só os monstros elegíveis recebem o XP.
   function rewardLanguageWord(state, front, ctx, events) {
     resetDaily(state, ctx);
     const language = rules().language;
@@ -378,14 +431,15 @@
     if (!key) return { status: 'invalid' };
     if (state.daily.languageWords.includes(key)) return { status: 'already' };
     if (state.daily.languageWords.length >= language.dailyWords) return { status: 'limit' };
-    const earned = distributeXp(state, language.xpPerWord, ctx, events);
-    if (!earned) return { status: 'no-eligible-monster' };
-    events.push({ title: 'XP recebido', detail: `${earned} XP - Palavra de idioma revisada` });
+    const xp = language.xpPerWord;
+    const toMonsters = distributeXp(state, xp, ctx, events);
+    events.push({ title: 'XP recebido', detail: `${xp} XP - Palavra de idioma revisada${toMonsters ? '' : ' (nenhum monstro ativo pode evoluir)'}` });
+    logDay(state, ctx, 'words', 1);
     state.daily.languageWords.push(key);
-    state.daily.languageXp += earned;
-    state.totalXp += earned;
+    state.daily.languageXp += xp;
+    state.totalXp = (state.totalXp || 0) + xp;
     addCoins(state, language.coinsPerWord, 'Palavra de idioma', events);
-    return { status: 'rewarded', xp: earned, coins: language.coinsPerWord };
+    return { status: 'rewarded', xp, coins: language.coinsPerWord, monstersGotXp: toMonsters > 0 };
   }
 
   // Agendamento SM-2 simplificado (o mesmo da versão local).
@@ -425,6 +479,10 @@
       cardIds: [...(monster.equipment || [])]
     }));
     if (team.length !== rules().maxActiveMonsters) fail('Ative exatamente três monstros para batalhar.');
+    // Contas antigas podem ter dois exemplares da mesma espécie ativos (o ovo repetido entrava na equipe).
+    if (new Set(team.map(member => member.monsterId)).size !== team.length) {
+      fail('A equipe ativa tem dois monstros da mesma espécie. Troque um deles na aba Monstros para batalhar.');
+    }
     return team;
   }
 
@@ -516,6 +574,7 @@
     createInitialState,
     applyAction,
     resetDaily,
+    logDay,
     rewardLanguageWord,
     scheduleReview,
     teamFromState,
@@ -523,6 +582,7 @@
     openChest,
     markStudy,
     pendingStreakEggs,
+    streakAlive,
     upgradeState,
     clone
   };

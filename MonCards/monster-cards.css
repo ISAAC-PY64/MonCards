@@ -879,7 +879,8 @@
   letter-spacing: .06em;
 }
 
-.chest-card h2 {
+.chest-card h2,
+.chest-card h3 {
   margin: 10px 0 2px;
   color: #fff3d4;
   font-family: var(--heading);

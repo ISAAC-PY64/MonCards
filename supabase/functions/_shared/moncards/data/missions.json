@@ -1,0 +1,18 @@
+{
+  "_comment": "Missões do Início. period: daily | weekly | monthly. start/end: datas locais do jogador (AAAA-MM-DD), inclusive. metric: studyMinutes (cronômetro de estudo geral), studyDays (dias com pelo menos minMinutes de estudo), reviews (flashcards revisados), languageWords (palavras de Idioma pontuadas), battles (batalhas concluídas) ou streak (dias de sequência). group junta as missões diárias que aparecem na mesma faixa de dias. Por enquanto as missões não dão recompensa: só marcam o progresso.",
+  "missions": [
+    { "id": "diaria-2026-12-23", "period": "daily", "group": "estreia", "start": "2026-12-23", "end": "2026-12-23", "title": "Estudar ao menos 20 minutos", "metric": "studyMinutes", "target": 20 },
+    { "id": "diaria-2026-12-24", "period": "daily", "group": "estreia", "start": "2026-12-24", "end": "2026-12-24", "title": "Revisar 10 flashcards", "metric": "reviews", "target": 10 },
+    { "id": "diaria-2026-12-25", "period": "daily", "group": "estreia", "start": "2026-12-25", "end": "2026-12-25", "title": "Natal: estudar 30 minutos", "metric": "studyMinutes", "target": 30 },
+    { "id": "diaria-2026-12-26", "period": "daily", "group": "estreia", "start": "2026-12-26", "end": "2026-12-26", "title": "Pontuar 5 palavras de um baralho de Idioma", "metric": "languageWords", "target": 5 },
+    { "id": "diaria-2026-12-27", "period": "daily", "group": "estreia", "start": "2026-12-27", "end": "2026-12-27", "title": "Estudar ao menos 1 hora", "metric": "studyMinutes", "target": 60 },
+    { "id": "diaria-2026-12-28", "period": "daily", "group": "estreia", "start": "2026-12-28", "end": "2026-12-28", "title": "Revisar 15 flashcards", "metric": "reviews", "target": 15 },
+    { "id": "diaria-2026-12-29", "period": "daily", "group": "estreia", "start": "2026-12-29", "end": "2026-12-29", "title": "Estudar ao menos 40 minutos", "metric": "studyMinutes", "target": 40 },
+
+    { "id": "semanal-2026-12-23-horas", "period": "weekly", "start": "2026-12-23", "end": "2026-12-29", "title": "Somar 2 horas de estudo na semana", "metric": "studyMinutes", "target": 120 },
+    { "id": "semanal-2026-12-23-dias", "period": "weekly", "start": "2026-12-23", "end": "2026-12-29", "title": "Estudar pelo menos 10 minutos em 3 dias diferentes", "metric": "studyDays", "minMinutes": 10, "target": 3 },
+    { "id": "semanal-2026-12-23-batalha", "period": "weekly", "start": "2026-12-23", "end": "2026-12-29", "title": "Disputar 1 batalha", "metric": "battles", "target": 1 },
+
+    { "id": "mensal-2026-12", "period": "monthly", "start": "2026-12-23", "end": "2026-12-31", "title": "Fechar o ano com 5 horas de estudo", "metric": "studyMinutes", "target": 300 }
+  ]
+}

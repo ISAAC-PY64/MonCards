@@ -51,16 +51,16 @@ function challengeRowHtml(challenge, actions) {
 
 function battleView() {
   const state = App.state;
-  const active = state.monsters.filter(monster => monster.active);
   const me = myId();
   const pending = App.challenges.filter(c => c.status === 'pending');
   const incoming = pending.filter(c => c.opponent_id === me);
   const outgoing = pending.filter(c => c.challenger_id === me);
   const finished = App.challenges.filter(c => c.status !== 'pending');
-  const ready = active.length === ECON.maxActiveMonsters;
+  const problem = teamProblem(state);
+  const ready = !problem;
 
   return `<h1 tabindex="-1" id="battleHeading">Batalha</h1>
-    ${ready ? '' : `<div class="panel notice">Ative exatamente três monstros na aba <button class="link" data-view="monstros">Monstros</button> para desafiar ou aceitar desafios.</div>`}
+    ${ready ? '' : `<div class="panel notice">${esc(problem)} <button class="link" data-view="monstros">Ir para Monstros</button></div>`}
     <form class="panel" id="challengeForm"><h2>Desafiar um jogador</h2>
       <p class="muted">Sua equipe ativa luta contra a equipe do adversário quando ele aceitar. As equipes só são reveladas na batalha. A aposta fica retida até o resultado e volta para você se o desafio for recusado, cancelado ou expirar (${ECON.battle.challengeExpiresDays} dias).</p>
       <label for="opponentInput">Nome de usuário do adversário</label>
@@ -100,8 +100,8 @@ const LAYOUTS = {
     sprite: (w, h) => Math.min(h * 0.22, w * 0.14)
   },
   tall: {
-    near: [[50, 76, 1], [20, 94, 1.04], [80, 94, 1.04]],
-    far: [[50, 47, 0.92], [24, 30, 0.84], [76, 30, 0.84]],
+    near: [[50, 80, 1], [20, 95, 1.04], [80, 95, 1.04]],
+    far: [[50, 43, 0.92], [24, 29, 0.84], [76, 29, 0.84]],
     sprite: (w, h) => Math.min(h * 0.165, w * 0.27)
   }
 };
@@ -788,8 +788,8 @@ async function battleClick(target, data) {
     return loadChallenges();
   }
   if (data.cancelChallenge) {
-    await run('challenge.cancel', { challengeId: data.cancelChallenge });
-    toast('Desafio encerrado e aposta devolvida.');
+    const result = await run('challenge.cancel', { challengeId: data.cancelChallenge });
+    if (result) toast('Desafio encerrado e aposta devolvida.');
     return loadChallenges();
   }
   if (data.watch) return openReplay(data.watch);
@@ -814,6 +814,8 @@ async function battleSubmit(form, fields) {
     mode: fields.mode
   });
   if (result) {
+    // run() já redesenhou a tela: limpa o formulário que está nela, não o do evento.
+    $('#challengeForm')?.reset();
     toast('Desafio enviado! Você verá o resultado quando o adversário aceitar.');
     await loadChallenges();
   }

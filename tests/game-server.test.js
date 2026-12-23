@@ -289,3 +289,118 @@ test('datas seguem o fuso do jogador e o dia anterior não depende de 24 horas',
   assert.equal(previousDate('2026-03-01'), '2026-02-28');
   assert.equal(localDate(0, 'Fuso/Inexistente'), '1970-01-01');
 });
+
+test('ovo repetido não entra na equipe ativa e a equipe não aceita a mesma espécie duas vezes', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana', state => { state.profile.coins = 1000; });
+  const starter = w.store.db.states.u1.state.monsters[0].monsterId;
+  const original = catalogs.discovery.eggs.basic.weights;
+  catalogs.discovery.eggs.basic.weights = { [starter]: 1 };
+  try {
+    await w.act('u1', 'egg.buy', { type: 'basic' });
+    await w.act('u1', 'egg.open', { type: 'basic' });
+  } finally {
+    catalogs.discovery.eggs.basic.weights = original;
+  }
+  const state = w.store.db.states.u1.state;
+  assert.equal(state.monsters.length, 2, 'a duplicata foi mantida como outro exemplar');
+  assert.deepEqual(state.monsters.map(monster => monster.active), [true, false]);
+  await assert.rejects(
+    w.act('u1', 'monster.setActive', { instanceId: state.monsters[1].instanceId, active: true }),
+    /mesma espécie/
+  );
+});
+
+test('conta antiga com espécie repetida na equipe: não desafia e o desafio pendente é devolvido', async () => {
+  const w = world();
+  const repeat = state => {
+    giveTeam(state);
+    state.monsters[1] = { ...state.monsters[1], id: 'Ignis', monsterId: 'Ignis' };
+    state.profile.coins = 100;
+  };
+  await player(w, 'a', 'ana', repeat);
+  await player(w, 'b', 'bia', state => { giveTeam(state); state.profile.coins = 100; });
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 10 }), /mesma espécie/);
+  // Desafio criado antes da correção, com a equipe repetida: ao aceitar, é cancelado e a aposta volta.
+  w.store.db.states.a.state.monsters[1] = { ...w.store.db.states.a.state.monsters[1], id: 'Aquilo', monsterId: 'Aquilo' };
+  const id = (await w.act('a', 'challenge.create', { opponent: 'bia', bet: 30 })).result.challengeId;
+  w.store.db.states.a.state.monsters[1] = { ...w.store.db.states.a.state.monsters[1], id: 'Ignis', monsterId: 'Ignis' };
+  await assert.rejects(w.act('b', 'challenge.accept', { challengeId: id }), /cancelado e a aposta devolvida/);
+  assert.equal(w.store.db.challenges[id].status, 'cancelled');
+  assert.equal(w.store.db.states.a.state.profile.coins, 100);
+  assert.equal(w.store.db.states.b.state.profile.coins, 100);
+  // Quem aceita com a equipe repetida recebe um aviso claro, e o desafio continua aberto.
+  const other = (await w.act('b', 'challenge.create', { opponent: 'ana', bet: 0 })).result.challengeId;
+  await assert.rejects(w.act('a', 'challenge.accept', { challengeId: other }), /mesma espécie/);
+  assert.equal(w.store.db.challenges[other].status, 'pending');
+});
+
+test('a categoria Idioma vale com maiúsculas, minúsculas e espaços', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  w.store.db.decks.d1 = { id: 'd1', user_id: 'u1', name: 'Inglês', category: ' idioma ' };
+  w.store.db.flashcards.c1 = { id: 'c1', user_id: 'u1', deck_id: 'd1', front: 'Apple', back: 'Maçã' };
+  const review = await w.act('u1', 'flashcard.review', { cardId: 'c1', rating: 'good' });
+  assert.equal(review.result.reward.status, 'rewarded');
+});
+
+test('palavra de idioma paga mesmo sem monstro que possa evoluir (como o estudo geral)', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana', state => { state.monsters.forEach(monster => { monster.level = 50; monster.xp = 0; }); });
+  w.store.db.decks.d1 = { id: 'd1', user_id: 'u1', name: 'Inglês', category: 'Idioma' };
+  w.store.db.flashcards.c1 = { id: 'c1', user_id: 'u1', deck_id: 'd1', front: 'Apple', back: 'Maçã' };
+  const { state, result } = await w.act('u1', 'flashcard.review', { cardId: 'c1', rating: 'good' });
+  assert.equal(result.reward.status, 'rewarded');
+  assert.equal(result.reward.monstersGotXp, false);
+  assert.equal(state.profile.coins, 82);
+  assert.equal(state.totalXp, 1);
+  assert.equal(state.daily.languageXp, 1);
+  assert.equal(state.monsters[0].level, 50);
+});
+
+test('o tempo informado ao finalizar o cronômetro só pode diminuir o registro', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  await w.act('u1', 'study.start');
+  w.clock.now += 300 * MIN;
+  await assert.rejects(w.act('u1', 'study.finish', { minutes: -5 }), /inválido/);
+  const forgotten = await w.act('u1', 'study.finish', { minutes: 30 });
+  assert.equal(forgotten.result.reward.creditedMinutes, 30);
+  assert.equal(forgotten.state.totalMinutes, 30);
+  await w.act('u1', 'study.start');
+  w.clock.now += 20 * MIN;
+  const more = await w.act('u1', 'study.finish', { minutes: 999 });
+  assert.equal(more.result.reward.elapsedMinutes, 20, 'não dá para informar mais do que passou');
+});
+
+test('fuso horário: troca no máximo a cada 3 dias e viajar para o oeste não zera o dia nem a sequência', async () => {
+  const w = world();
+  await w.act('u1', 'player.bootstrap', { username: 'ana', displayName: 'Ana', timeZone: 'Asia/Tokyo' });
+  // 18:00 em Tóquio (22/12): estuda 25 min.
+  await w.act('u1', 'study.start');
+  w.clock.now += 25 * MIN;
+  await w.act('u1', 'study.finish');
+  // Seis horas depois já é 23/12 em Tóquio: estuda de novo, sequência 2.
+  w.clock.now += 6 * 60 * MIN;
+  await w.act('u1', 'study.start');
+  w.clock.now += 25 * MIN;
+  const tokyo = await w.act('u1', 'study.finish');
+  assert.equal(tokyo.state.daily.date, '2026-12-23');
+  assert.equal(tokyo.state.streak.count, 2);
+  await assert.rejects(w.act('u1', 'settings.timeZone', { timeZone: 'Marte/Base' }), /inválido/);
+  // Viaja para Los Angeles, onde ainda é 22/12.
+  const moved = await w.act('u1', 'settings.timeZone', { timeZone: 'America/Los_Angeles' });
+  assert.equal(moved.result.changed, true);
+  const again = await w.act('u1', 'settings.timeZone', { timeZone: 'Europe/Rome' });
+  assert.deepEqual([again.result.changed, again.result.waiting], [false, true]);
+  await w.act('u1', 'study.start');
+  w.clock.now += 25 * MIN;
+  const la = await w.act('u1', 'study.finish');
+  assert.equal(la.state.timeZone, 'America/Los_Angeles');
+  assert.equal(la.state.daily.date, '2026-12-23', 'o dia já registrado continua valendo');
+  assert.equal(la.state.daily.generalMinutes, 50, 'os limites do dia não foram zerados');
+  assert.equal(la.state.streak.count, 2, 'a sequência não quebrou');
+  w.clock.now += 3 * DAY;
+  const later = await w.act('u1', 'settings.timeZone', { timeZone: 'Europe/Rome' });
+  assert.equal(later.result.changed, true);
+});

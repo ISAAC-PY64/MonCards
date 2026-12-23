@@ -31,7 +31,10 @@
     "'": '&#39;'
   })[character]);
   const percent = value => `${Math.round(value * 100)}%`;
-  const formatStat = value => Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  // Na carta, números inteiros (como na arena); o valor exato, com a diferença individual do
+  // exemplar, fica no título do atributo.
+  const formatStat = value => Math.round(Number(value) || 0).toLocaleString('pt-BR');
+  const exactStat = value => Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
   function abilityDescription(ability, level) {
     const tier = level >= 50 ? 4 : level >= 35 ? 3 : level >= 20 ? 2 : level >= 10 ? 1 : 0;
@@ -181,7 +184,7 @@
         <span class="monster-card-image-placeholder" aria-hidden="true">${emoji}</span>
       </div>
       <section class="monster-card-stats" aria-label="Atributos" data-card-section="stats">
-        ${statEntries.map(([label, value]) => `<div class="monster-card-stat"><span>${label}</span><strong>${formatStat(value)}</strong></div>`).join('')}
+        ${statEntries.map(([label, value]) => `<div class="monster-card-stat" title="${label}: ${exactStat(value)}"><span>${label}</span><strong>${formatStat(value)}</strong></div>`).join('')}
       </section>
       ${detailSections}
     </article>`;

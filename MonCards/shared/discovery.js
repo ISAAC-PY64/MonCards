@@ -107,7 +107,10 @@
         individualModifiers: generateModifiers(),
         level: 1,
         xp: 0,
-        active: state.monsters.filter(monster => monster.active).length < 3,
+        // Entra na equipe se houver vaga e a espécie ainda não estiver nela (a batalha não aceita
+        // dois monstros da mesma espécie na equipe).
+        active: state.monsters.filter(monster => monster.active).length < 3 &&
+          !state.monsters.some(monster => monster.active && (monster.monsterId || monster.id) === speciesId),
         images: null,
         equipment: []
       });

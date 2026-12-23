@@ -148,7 +148,7 @@ test('o site desenha cada carta, cada monstro e cada seção isoladamente', () =
   const app = read('MonCards/js/app.js');
   const battle = read('MonCards/js/battle.js');
   // A seção inteira e os diálogos passam pela proteção.
-  assert.match(app, /app\.innerHTML = safeHtml\(/);
+  assert.match(app, /paint\(app, safeHtml\(/);
   assert.match(app, /renderOverlaySafely\(\);\n\}/);
   assert.doesNotMatch(app.replace(/function renderOverlaySafely[\s\S]*?\n\}\n/, ''), /^\s*renderOverlay\(\);/m);
   // Uma carta com problema vira "Carta indisponível".
@@ -167,4 +167,12 @@ test('a Edge Function usa o mesmo handleAction (com a conversão de ids antigos)
   const edge = read('supabase/functions/game/index.ts');
   assert.match(edge, /handleAction\(/);
   assert.match(read('shared/game-server.js'), /withStateUpgrade\(rawStore/);
+});
+
+test('falhas do banco na Edge Function viram erro 500, sem a mensagem interna', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase', 'functions', 'game', 'index.ts'), 'utf8');
+  // O handleAction devolve ao navegador a mensagem de qualquer erro com name 'Error' (regras do jogo).
+  // Erros do banco e do Auth precisam de outro nome para não chegarem ao jogador.
+  assert.match(source, /class StoreError extends Error/);
+  assert.doesNotMatch(source, /throw new Error\(`(Banco de dados|Não foi possível excluir)/);
 });

@@ -365,9 +365,14 @@ const MonCardsBackend = (() => {
         });
       },
       activateFirstThree() {
+        // Os três primeiros de espécies diferentes (a batalha não aceita espécie repetida).
         return editState(requireUser(), 'equipe ativa', state => {
-          state.monsters.forEach((monster, index) => { monster.active = index < 3; });
-          return state.monsters.slice(0, 3).map(speciesId).join(', ');
+          const chosen = [];
+          for (const monster of state.monsters) {
+            monster.active = chosen.length < 3 && !chosen.some(other => speciesId(other) === speciesId(monster));
+            if (monster.active) chosen.push(monster);
+          }
+          return chosen.map(speciesId).join(', ');
         });
       },
       addCoins(amount) {

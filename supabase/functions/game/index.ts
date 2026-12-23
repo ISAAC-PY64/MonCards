@@ -72,13 +72,22 @@ function codeError(message: string, code: string) {
   return Object.assign(new Error(message), { code });
 }
 
+// Falha do banco ou do Auth. Tem nome próprio para o handleAction não confundir com um erro de
+// regra do jogo (name 'Error') e devolver a mensagem interna ao navegador: vira 500, sem detalhes.
+class StoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StoreError';
+  }
+}
+
 // deno-lint-ignore no-explicit-any
 function check<T>(result: { data: T; error: any }): T {
   if (result.error) {
     const message = String(result.error.message || result.error);
     if (message.includes('conflict')) throw codeError('conflict', 'conflict');
     if (message.includes('username_taken')) throw codeError('username_taken', 'username_taken');
-    throw new Error(`Banco de dados: ${message}`);
+    throw new StoreError(`Banco de dados: ${message}`);
   }
   return result.data;
 }
@@ -122,7 +131,7 @@ const store = {
   },
   async deleteUser(userId: string) {
     const { error } = await admin.auth.admin.deleteUser(userId);
-    if (error) throw new Error(`Não foi possível excluir a conta: ${error.message}`);
+    if (error) throw new StoreError(`Não foi possível excluir a conta: ${error.message}`);
   }
 };
 
@@ -140,14 +149,36 @@ function randomInt(max: number) {
   return buffer[0] % max;
 }
 
+// Valida a sessão do jogador. getClaims confere a assinatura do token localmente (chaves
+// assimétricas do projeto, sem ida ao Auth); com a chave antiga (HS256) ele mesmo consulta o Auth.
+// Se não estiver disponível ou falhar por outro motivo, cai no getUser, que sempre consulta o Auth.
+// Um token válido de conta excluída não chega a nada: o perfil some junto com a conta (no_profile).
+async function authenticatedUserId(token: string): Promise<string | null> {
+  if (!token) return null;
+  // deno-lint-ignore no-explicit-any
+  const auth = admin.auth as any;
+  if (typeof auth.getClaims === 'function') {
+    try {
+      const { data, error } = await auth.getClaims(token);
+      const claims = data?.claims;
+      if (!error && claims && claims.role === 'authenticated' && typeof claims.sub === 'string' && UUID.test(claims.sub)) {
+        return claims.sub;
+      }
+      if (!error && claims) return null; // token válido, mas não é de um jogador (ex.: chave anon)
+    } catch { /* cai no getUser */ }
+  }
+  const { data, error } = await admin.auth.getUser(token);
+  return !error && data?.user?.id ? data.user.id : null;
+}
+
 Deno.serve(async request => {
   const headers = { ...corsHeaders(request), 'Content-Type': 'application/json' };
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'Método não permitido.' }), { status: 405, headers });
 
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const { data: auth, error: authError } = await admin.auth.getUser(token);
-  if (authError || !auth?.user) {
+  const userId = await authenticatedUserId(token);
+  if (!userId) {
     return new Response(JSON.stringify({ ok: false, code: 'unauthorized', error: 'Sua sessão expirou. Entre novamente.' }), { status: 401, headers });
   }
 
@@ -159,7 +190,7 @@ Deno.serve(async request => {
   }
 
   try {
-    const result = await Server.handleAction(store, auth.user.id, body.action, body.payload, {
+    const result = await Server.handleAction(store, userId, body.action, body.payload, {
       now: Date.now(),
       catalogs,
       random,

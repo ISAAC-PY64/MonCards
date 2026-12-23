@@ -368,3 +368,94 @@ body > nav { top: calc(64px + env(safe-area-inset-top, 0px)); }
 /* Aba Testes (só no modo local) */
 .dev-actions { display: grid; gap: 8px; margin: 10px 0; }
 .dev-actions .btn { width: 100%; min-height: 44px; }
+
+/* O aviso flutuante nunca bloqueia toques (no iPhone pequeno ele ficava sobre o botão
+   "Continuar" da descoberta do ovo) e fica acima da barra de início do iPhone. */
+#toast {
+  pointer-events: none;
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  text-align: center;
+}
+body[data-backend="local"]::after { bottom: max(8px, env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+
+/* Números dos painéis: a Georgia só tem algarismos de estilo antigo (o "0" parecia um "o"). */
+.metric { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+
+/* ---------- cabeçalho e menu ---------- */
+/* Telas largas: o menu fica logo abaixo do cabeçalho, pela altura medida (setupHeader). */
+body > nav { top: var(--header-h, calc(64px + env(safe-area-inset-top, 0px))); align-items: center; }
+.nav-wallet {
+  display: none;
+  position: sticky;
+  right: 0;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 8px 4px 8px 12px;
+  background: inherit;
+  box-shadow: -10px 0 10px -6px rgba(0, 0, 0, .12);
+  color: #7a5a1c;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* Celular: o cabeçalho rola com a página e só o menu fica preso, liberando espaço na tela. */
+@media (max-width: 650px) {
+  body > header { position: relative; }
+  body > nav { top: env(safe-area-inset-top, 0px); }
+  body.header-away .nav-wallet { display: block; }
+}
+
+/* ---------- baralhos: busca e edição na lista ---------- */
+.card-search { align-items: flex-end; }
+.card-search > div { min-width: 160px; }
+.card-row-deck { font-size: 12px; }
+.edit-form { border-color: #c49a52; background: #fffaf0; }
+.edit-form .row { margin-top: 4px; }
+.edit-form .row > .btn { flex: 0 0 auto; }
+form.card-row.edit-form { display: block; padding: 12px; margin: 8px 0; border: 1px solid #d9b66e; border-radius: 12px; }
+
+/* Texto só para leitores de tela. */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Início: missões e sequência ao lado ---------- */
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.home-side { position: sticky; top: calc(var(--header-h, 64px) + 64px); display: grid; gap: 18px; padding: 16px; }
+.home-side h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.home-side h3 { margin: 10px 0 6px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mission-group + .mission-group { border-top: 1px solid var(--line); padding-top: 4px; }
+.mission-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mission { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.mission-check { width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid #c9b88f; border-radius: 8px; background: #fff; color: #fff; font-weight: 900; font-size: 15px; }
+.mission.is-done .mission-check { border-color: #4f7a58; background: #4f7a58; }
+.mission-body b { display: block; font-size: 14px; line-height: 1.3; }
+.mission.is-done .mission-body b { color: #4f7a58; }
+.mission-body .bar { margin: 6px 0 3px; }
+.mission-body small { font-size: 12px; }
+.mission-days { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 12px 0 6px; padding: 0; }
+.mission-day { display: grid; justify-items: center; gap: 2px; padding: 5px 0 6px; border-radius: 9px; background: #f2ecdf; font-weight: 800; font-size: 13px; }
+.mission-day small { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.mission-day.is-done { background: #dcebd8; color: #3c6a45; }
+.mission-day.is-missed { color: #a3998a; }
+.mission-day.is-today { outline: 2px solid var(--gold); background: #fff6df; }
+.mission-day.is-future { color: #8a8170; }
+.mission-next { display: block; color: var(--muted); }
+.streak-count { display: flex; align-items: baseline; gap: 6px; font-size: 15px; }
+.streak-count b { font: 800 34px/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: lining-nums; color: #b4581f; }
+.streak-status { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.streak-status.is-done { color: #3c6a45; font-weight: 700; }
+.streak-timeline { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.streak-timeline li { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 0 0 12px; font-size: 13px; }
+.streak-timeline li:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: #e0d3b6; }
+.streak-dot { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #d8c8a4; background: #fff; font-size: 12px; }
+.streak-timeline .is-next .streak-dot { border-color: #b4581f; background: #fbe7d6; }
+.streak-timeline .is-next b { color: #b4581f; }
+.streak-timeline .is-mystery .streak-dot { border-color: #8a62c9; background: #efe6fb; }
+.chests-section { margin-bottom: 20px; }
+
+/* Telas estreitas: o painel vem logo depois do destaque do topo, antes dos números do dia. */
+@media (max-width: 900px) {
+  .home-layout { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .home-main { display: contents; }
+  .home-main > * { order: 2; }
+  .home-main > .hero { order: 0; }
+  .home-side { order: 1; position: static; margin-bottom: 13px; }
+}

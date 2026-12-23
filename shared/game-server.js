@@ -202,7 +202,7 @@
       challengerTeam = game().teamFromState(challenger.state);
     } catch {
       await closeWithRefund(store, challenge, 'cancelled', base);
-      fail('Quem desafiou não tem mais três monstros ativos. O desafio foi cancelado e a aposta devolvida.');
+      fail('A equipe de quem desafiou não pode mais batalhar (precisa de três monstros ativos de espécies diferentes). O desafio foi cancelado e a aposta devolvida.');
     }
 
     const seed = base.randomInt(0xffffffff);
@@ -279,23 +279,24 @@
       const found = await store.getFlashcard(userId, String(payload.cardId || ''));
       if (!found) fail('Cartão não encontrado.');
       const schedule = game().scheduleReview(found.card, payload.rating, base.now);
-      let state = player.state;
-      let events = [];
+      const events = [];
       let reward = { status: 'not-language' };
-      if (found.deck.category === 'Idioma') {
-        state = game().clone(player.state);
-        const ctx = makeContext(base, state.timeZone);
-        game().resetDaily(state, ctx);
+      // Toda revisão conta no registro do dia (missões); por isso o estado é gravado sempre.
+      const state = game().clone(player.state);
+      const ctx = makeContext(base, state.timeZone);
+      game().resetDaily(state, ctx);
+      game().logDay(state, ctx, 'reviews', 1);
+      // A categoria é texto do jogador: "idioma" ou " Idioma " também valem.
+      if (String(found.deck.category || '').trim().toLocaleLowerCase('pt-BR') === 'idioma') {
         reward = game().rewardLanguageWord(state, found.card.front, ctx, events);
       }
-      const changed = reward.status === 'rewarded';
       events.push({ title: 'Flashcard revisado', detail: `${found.card.front} · ${payload.rating} · próxima revisão em ${schedule.interval} dia(s)` });
       await store.commit({
-        states: changed ? [stateChange(userId, player, state)] : [],
+        states: [stateChange(userId, player, state)],
         activity: activityFor(userId, events),
         flashcard: { id: found.card.id, userId, fields: schedule }
       });
-      return response(changed ? state : player.state, changed ? player.version + 1 : player.version, { schedule, reward });
+      return response(state, player.version + 1, { schedule, reward });
     },
 
     'challenge.create': createChallenge,

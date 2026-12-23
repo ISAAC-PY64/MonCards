@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.7.4';
+const CACHE = 'moncards-suite-v2.8.0';
 const FILES = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ const FILES = [
   './shared/discovery.js',
   './shared/game-actions.js',
   './shared/game-server.js',
+  './shared/missions.js',
   './shared/memory-store.js',
   './manifest.webmanifest',
   './icon.svg',
@@ -89,7 +90,8 @@ const FILES = [
   './data/abilities.json',
   './data/battle_effects.json',
   './data/discovery.json',
-  './data/card_layout.json'
+  './data/card_layout.json',
+  './data/missions.json'
 ];
 
 self.addEventListener('install', event => {
@@ -136,4 +138,18 @@ self.addEventListener('fetch', event => {
   event.respondWith(fetch(event.request).then(store).catch(() =>
     caches.match(event.request).then(cached => cached ||
       (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+});
+
+// Toque numa notificação de desafio: volta para o MonCards aberto ou abre na seção Batalha.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || './index.html', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const open = windows.find(client => client.url.startsWith(self.registration.scope));
+    if (open) {
+      open.postMessage({ type: 'moncards-open-section', section: new URL(target).searchParams.get('secao') || 'inicio' });
+      return open.focus();
+    }
+    return self.clients.openWindow(target);
+  }));
 });
