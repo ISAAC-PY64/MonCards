@@ -159,26 +159,215 @@ async function syncTimeZone() {
   if (result?.changed) toast(`Fuso horário atualizado (${zone}): seus dias de estudo seguem o horário deste aparelho.`);
 }
 
-// Minutos de uma sessão de estudo aberta (0 sem sessão).
-function sessionMinutes(session = App.state?.activeStudySession) {
-  const startedAt = Date.parse(session?.startedAt || '');
-  return Number.isFinite(startedAt) ? Math.max(0, Math.floor((Date.now() - startedAt) / 60000)) : 0;
-}
-
 function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
 }
 
-// Cronômetro aberto há mais de 3 h: provavelmente esquecido.
-const FORGOTTEN_TIMER_MINUTES = 180;
-function forgottenTimerHtml() {
-  const minutes = sessionMinutes();
-  if (minutes < FORGOTTEN_TIMER_MINUTES) return '';
-  return `<div class="panel notice" role="status"><b>O cronômetro de estudo está ligado há ${formatDuration(minutes)}.</b>
-    Esqueceu de finalizar? Ao finalizar, você pode informar quanto tempo estudou de verdade.
-    ${App.view === 'estudar' ? '' : '<button class="btn alt" data-view="estudar">Ir para Estudar</button>'}</div>`;
+// ---------- sessão de estudo em foco ----------
+// Com uma sessão de estudo geral aberta, o site vira uma tela só com a contagem regressiva e os
+// monstros ativos treinando: o menu e as outras seções voltam quando a sessão termina (sozinha, ao
+// zerar, ou pelo botão). O tempo vem do servidor (startedAt), então vale em qualquer aparelho.
+const STUDY_DURATIONS = [10, 20, 30, 40, 60, 90, 120];
+const STUDY_DEFAULT_MINUTES = 30;
+// Rótulo curto dos botões de duração: 40 min, 1 h, 1h30.
+const shortDuration = minutes => minutes < 60 ? `${minutes} min` : minutes % 60 ? `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}` : `${minutes / 60} h`;
+const studyFocusActive = () => Boolean(App.session && App.state?.activeStudySession && !App.recovery);
+
+function chosenStudyMinutes() {
+  let saved = App.studyMinutes;
+  if (!saved) try { saved = Number(localStorage.getItem('moncards-study-minutes')); } catch { saved = 0; }
+  return STUDY_DURATIONS.includes(saved) ? saved : STUDY_DEFAULT_MINUTES;
 }
+
+// Segundos estudados e duração escolhida (total 0 = sessão antiga, sem contagem regressiva).
+function studyClock(session = App.state?.activeStudySession) {
+  const startedAt = Date.parse(session?.startedAt || '');
+  const elapsed = Number.isFinite(startedAt) ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
+  const target = Number(session?.targetMinutes);
+  const total = Number.isSafeInteger(target) && target > 0 ? target * 60 : 0;
+  return { elapsed, total, remaining: total ? Math.max(0, total - elapsed) : 0 };
+}
+
+function formatClock(seconds) {
+  const pad = number => String(number).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${pad(minutes)}:${pad(seconds % 60)}`;
+}
+
+// O anel começa cheio e esvazia até o fim da sessão (pathLength 100).
+const ringOffset = clock => (clock.total ? 100 * Math.min(1, clock.elapsed / clock.total) : 0).toFixed(2);
+
+function focusHint(clock) {
+  const study = ECON.study;
+  const today = playerToday();
+  const before = App.state.daily?.date === today ? Number(App.state.daily.generalMinutes) || 0 : 0;
+  if (before >= study.dailyLimitMinutes) return `Você já fez os ${study.dailyLimitMinutes} minutos pontuáveis de hoje. Bom estudo mesmo assim!`;
+  if (App.state.streak?.lastDate >= today) return 'A sequência de hoje já está garantida. Continue no seu ritmo.';
+  const missing = study.streakMinutes - before - Math.floor(clock.elapsed / 60);
+  return missing > 0 ? `Faltam ${missing} min para garantir a sequência de hoje.` : 'Ao terminar, a sequência de hoje fica garantida.';
+}
+
+// Boneco de treino de madeira (desenho próprio; só ele balança, a arte do monstro nunca é deformada).
+const TRAINING_DUMMY = `<svg viewBox="0 0 60 100" aria-hidden="true" focusable="false">
+  <ellipse cx="30" cy="96" rx="19" ry="3.5" fill="#3b2a1a22"/>
+  <rect x="17" y="89" width="26" height="7" rx="2.5" fill="#6e4526"/>
+  <rect x="26.5" y="40" width="7" height="52" rx="2" fill="#8a5a33"/>
+  <rect x="5" y="45" width="50" height="7" rx="3.5" fill="#9c6a3e"/>
+  <rect x="16" y="33" width="28" height="36" rx="10" fill="#b07a47"/>
+  <rect x="16" y="42" width="28" height="3.5" fill="#dcc48d"/>
+  <rect x="16" y="57" width="28" height="3.5" fill="#dcc48d"/>
+  <circle cx="30" cy="21" r="12" fill="#bb8851"/>
+  <path d="M22 17 h16" stroke="#8a5a33" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+function trainingHtml() {
+  const active = App.state.monsters.filter(monster => monster.active);
+  if (!active.length) return '<p class="training-empty">Ative monstros na aba Monstros: na próxima sessão, eles treinam aqui enquanto você estuda.</p>';
+  const names = active.map(monster => def(speciesOf(monster))?.name).filter(Boolean);
+  const label = `${names.join(', ')} ${names.length > 1 ? 'treinam' : 'treina'} com bonecos de madeira enquanto você estuda`;
+  return `<div class="training" role="img" aria-label="${esc(label)}">${active.map((monster, index) => safeHtml('um monstro treinando', () =>
+    `<div class="trainer" style="--train-delay:${(-1.4 * index).toFixed(1)}s">
+      <img class="trainer-art" src="${esc(monsterImage(monster))}" alt="" draggable="false" decoding="async">
+      <span class="trainer-dummy">${TRAINING_DUMMY}</span></div>`, '')).join('')}</div>`;
+}
+
+function studyFocusHtml() {
+  const clock = studyClock();
+  const timed = clock.total > 0;
+  return `<section class="study-focus" aria-labelledby="focusTitle">
+    <h1 class="focus-kicker" id="focusTitle">Sessão de estudo</h1>
+    <div class="focus-ring${timed ? '' : ' is-open'}">
+      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <circle class="focus-ring-track" cx="60" cy="60" r="54"/>
+        <circle class="focus-ring-fill" id="focusRing" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:${ringOffset(clock)}"/>
+      </svg>
+      <div class="focus-ring-text"><b id="focusTime" role="timer">${formatClock(timed ? clock.remaining : clock.elapsed)}</b>
+        <small>${timed ? `restantes de ${formatDuration(clock.total / 60)}` : 'estudados'}</small></div>
+    </div>
+    <p class="focus-hint" id="focusHint">${esc(focusHint(clock))}</p>
+    ${safeHtml('o treino dos monstros', trainingHtml, '')}
+    <button class="btn alt focus-stop" id="timerStop" type="button">Encerrar sessão</button>
+    <p class="focus-note">As outras seções voltam quando a sessão terminar. Você pode fechar o site: o tempo continua contando.</p>
+  </section>`;
+}
+
+// Se a tela da sessão falhar, o jogador ainda consegue encerrar e voltar ao resto do site.
+function studyFocusErrorHtml() {
+  return `<section class="panel notice section-error" role="alert"><h1>Sessão de estudo em andamento</h1>
+    <p>Não foi possível mostrar o cronômetro agora. O tempo continua contando no servidor.</p>
+    <button class="btn" id="timerStop" type="button">Encerrar sessão</button></section>`;
+}
+
+// Redesenhar reinicia as animações: a tela só é refeita quando a sessão ou a equipe mudam.
+function paintStudyFocus(app) {
+  const session = App.state.activeStudySession;
+  const team = App.state.monsters.filter(monster => monster.active).map(monster => `${monster.id}:${stageOf(monster).id}:${monster.variant || ''}`).join(',');
+  const key = `${session.id}|${session.targetMinutes || ''}|${team}`;
+  if (paintedScreen === 'study-focus' && app.dataset.focusKey === key) { updateStudyFocus(); return; }
+  paint(app, safeHtml('a sessão de estudo', studyFocusHtml, studyFocusErrorHtml), 'study-focus');
+  app.dataset.focusKey = key;
+}
+
+function updateStudyFocus() {
+  const session = App.state?.activeStudySession;
+  if (!session) return;
+  const clock = studyClock(session);
+  const time = $('#focusTime');
+  if (time) time.textContent = formatClock(clock.total ? clock.remaining : clock.elapsed);
+  const ring = $('#focusRing');
+  if (ring) ring.style.strokeDashoffset = ringOffset(clock);
+  const hint = $('#focusHint');
+  const text = focusHint(clock);
+  if (hint && hint.textContent !== text) hint.textContent = text;
+  // Chegou a zero: a sessão termina sozinha (o servidor pontua no máximo a duração escolhida).
+  if (clock.total && !clock.remaining && Date.now() >= (App.studyRetryAt || 0)) finishStudy({ auto: true });
+}
+
+async function finishStudy({ auto = false } = {}) {
+  const session = App.state?.activeStudySession;
+  if (!session || App.finishingStudy || App.busy) return;
+  const clock = studyClock(session);
+  let payload = {};
+  if (!clock.total) {
+    // Sessão antiga, sem duração: se passou do limite do dia, pergunta o tempo real (só pode diminuir).
+    const elapsed = Math.floor(clock.elapsed / 60);
+    if (elapsed > ECON.study.dailyLimitMinutes) {
+      const answer = prompt(`O cronômetro ficou ligado por ${formatDuration(elapsed)}. Quantos minutos você estudou de verdade?`, String(elapsed));
+      if (answer === null) return;
+      const minutes = Number(String(answer).trim().replace(',', '.'));
+      if (!Number.isFinite(minutes) || minutes < 0) { toast('Informe o tempo em minutos, por exemplo 90.'); return; }
+      if (Math.floor(minutes) < elapsed) payload = { minutes: Math.floor(minutes) };
+    }
+  } else if (!auto && clock.remaining > 0) {
+    const ok = confirm(`Encerrar a sessão agora? Ainda faltam ${formatClock(clock.remaining)}.\n\nVocê recebe pelo tempo que já estudou: os prêmios saem a cada ${ECON.study.blockMinutes} minutos completos no dia.`);
+    if (!ok) return;
+  }
+  App.finishingStudy = true;
+  try {
+    const result = await run('study.finish', payload);
+    if (result) {
+      App.studyRetryAt = 0;
+      App.studySummary = { ...result.reward, milestone: result.milestone, complete: Boolean(clock.total) && (auto || !clock.remaining) };
+      App.view = 'estudar';
+      render();
+      window.scrollTo({ top: 0 });
+    } else {
+      // Sem rede ou sessão já encerrada em outro aparelho: tenta de novo daqui a pouco, sem insistir.
+      App.studyRetryAt = Date.now() + 15000;
+      refreshPlayer({ force: true });
+    }
+  } finally {
+    App.finishingStudy = false;
+  }
+}
+
+function studySummaryHtml() {
+  const summary = App.studySummary;
+  if (!summary) return '';
+  const study = ECON.study;
+  const gains = [summary.xp ? `+${summary.xp} XP` : '', summary.coins ? `+${summary.coins} moedas` : ''].filter(Boolean).join(' · ');
+  const trained = summary.xp && App.state.monsters.some(monster => monster.active);
+  let note = '';
+  if (!summary.blocks) {
+    note = summary.elapsedMinutes && !summary.creditedMinutes
+      ? `O limite de ${study.dailyLimitMinutes} minutos pontuáveis de hoje já tinha sido alcançado.`
+      : `Os minutos de hoje se somam: o prêmio sai a cada ${study.blockMinutes} minutos completos.`;
+  }
+  return `<section class="panel study-summary" role="status">
+    <h2>${summary.complete ? 'Sessão concluída!' : 'Sessão encerrada'}</h2>
+    <p><b>${formatDuration(summary.elapsedMinutes)} de estudo</b>${gains ? ` · ${gains}` : ''}</p>
+    ${trained ? '<p class="muted">Seus monstros ativos treinaram junto e ganharam XP.</p>' : ''}
+    ${note ? `<p class="muted">${note}</p>` : ''}
+    ${summary.milestone ? `<p><b>Marco de ${summary.milestone.days} dias de sequência alcançado!</b></p>` : ''}
+    <button class="btn alt" type="button" data-dismiss-summary>OK</button></section>`;
+}
+
+// Mantém a tela acesa durante a sessão (quando o navegador permite).
+const StudyWakeLock = {
+  lock: null,
+  pending: false,
+  async sync() {
+    const want = studyFocusActive() && document.visibilityState === 'visible';
+    if (this.pending || !('wakeLock' in navigator) || want === Boolean(this.lock)) return;
+    this.pending = true;
+    try {
+      if (want) {
+        this.lock = await navigator.wakeLock.request('screen');
+        this.lock.addEventListener?.('release', () => { this.lock = null; });
+      } else {
+        const lock = this.lock;
+        this.lock = null;
+        await lock.release();
+      }
+    } catch {
+      this.lock = null;
+    } finally {
+      this.pending = false;
+    }
+  }
+};
 
 // Por que a equipe ativa não pode batalhar agora (null quando pode). O servidor confere de novo.
 function teamProblem(state = App.state) {
@@ -220,10 +409,6 @@ function monsterCardHtml(monster, size = 'medium', options = {}) {
 function bonusText(card) {
   const labels = { attack: 'ATQ', defense: 'DEF', hp: 'HP', speed: 'VEL', elementDamage: 'Dano elemental', resistance: 'Resistência' };
   return Object.entries(card.bonus || {}).map(([key, value]) => `+${value} ${labels[key] || key}`).join(' · ');
-}
-
-function formatTimer(seconds) {
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 // ---------- ações no servidor ----------
@@ -496,7 +681,7 @@ function homeView() {
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
   const study = ECON.study;
   const side = safeHtml('as missões', missionsHtml, '') + safeHtml('a sequência', streakHtml, '');
-  return `${forgottenTimerHtml()}${incoming ? `<div class="panel notice"><b>Você tem ${incoming} desafio(s) de batalha aguardando.</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : ''}
+  return `${incoming ? `<div class="panel notice"><b>Você tem ${incoming} desafio(s) de batalha aguardando.</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : ''}
   <div class="home-layout">
     <div class="home-main">
     <section class="hero"><h1>Aprenda. Evolua. Colecione.</h1><p>Estude para ganhar moedas e experiência e fortalecer sua equipe.</p>
@@ -540,15 +725,16 @@ function reviewPanel() {
 }
 
 function studyView() {
-  const session = App.state.activeStudySession;
-  const elapsed = session ? Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)) : 0;
   const study = ECON.study;
-  return `<h1>Estudar</h1>${forgottenTimerHtml()}<div class="two">${reviewPanel()}
-    <div class="panel"><h2>Estudo geral</h2>
+  const chosen = chosenStudyMinutes();
+  return `<h1>Estudar</h1>${safeHtml('o resumo da sessão', studySummaryHtml, '')}<div class="two">${reviewPanel()}
+    <div class="panel study-start"><h2>Estudo geral</h2>
       <p class="muted">Ganhe ${study.xpPerBlock} XP e ${study.coinsPerBlock} moedas a cada ${study.blockMinutes} minutos de estudo. Até ${study.dailyLimitMinutes} minutos por dia.</p>
-      <div class="metric" id="timerDisplay">${formatTimer(elapsed)}</div>
-      <div class="row"><button class="btn" id="timerStart" ${session ? 'disabled' : ''}>Iniciar</button><button class="btn alt" id="timerStop" ${session ? '' : 'disabled'}>Finalizar sessão</button></div>
-      <p class="muted">O tempo é medido pelo servidor: você pode fechar o site e voltar depois, inclusive em outro aparelho.</p>
+      <fieldset class="study-durations"><legend>Quanto tempo você vai estudar?</legend>
+        <div class="duration-chips">${STUDY_DURATIONS.map(minutes => `<button type="button" class="duration-chip${minutes === chosen ? ' is-on' : ''}" data-study-minutes="${minutes}" aria-pressed="${minutes === chosen}" aria-label="${formatDuration(minutes)}">${shortDuration(minutes)}</button>`).join('')}</div>
+      </fieldset>
+      <button class="btn study-go" id="timerStart" type="button">Começar a estudar</button>
+      <p class="muted">Durante a sessão, a tela mostra só a contagem regressiva e seus monstros treinando; as outras seções voltam quando ela terminar. O tempo é medido pelo servidor: você pode fechar o site e voltar depois, inclusive em outro aparelho.</p>
     </div></div>`;
 }
 
@@ -1064,6 +1250,17 @@ function render() {
   const app = $('#app');
   const nav = $('#nav');
   if (!Backend) return;
+  const focus = studyFocusActive();
+  document.documentElement.classList.toggle('study-focus-on', focus);
+  StudyWakeLock.sync();
+  if (focus) {
+    // Sessão de estudo aberta: só o cronômetro e o treino. O menu volta quando ela terminar.
+    nav.innerHTML = '';
+    paintStudyFocus(app);
+    renderOverlaySafely();
+    return;
+  }
+  delete app.dataset.focusKey;
   if (App.recovery) { nav.innerHTML = ''; paint(app, recoveryScreen(), 'recovery'); return; }
   if (!App.session) { nav.innerHTML = ''; paint(app, authScreen(), `auth:${App.authView}`); renderOverlaySafely(); return; }
   if (!App.state) { nav.innerHTML = ''; paint(app, onboardingScreen(), 'onboarding'); return; }
@@ -1130,9 +1327,7 @@ function renderOverlaySafely() {
 function startTimerTick() {
   clearInterval(App.timerTick);
   App.timerTick = setInterval(() => {
-    const display = $('#timerDisplay');
-    const session = App.state?.activeStudySession;
-    if (display && session) display.textContent = formatTimer(Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)));
+    if (studyFocusActive() && paintedScreen === 'study-focus') updateStudyFocus();
   }, 500);
 }
 
@@ -1193,25 +1388,23 @@ document.addEventListener('click', async event => {
   if (target.id === 'startReview') { startReview($('#reviewDeck').value); return; }
   if (data.rate) { await rateCurrent(data.rate); return; }
   if (data.studyDeck) { App.view = 'estudar'; startReview(data.studyDeck); return; }
-  if (target.id === 'timerStart') { await run('study.start'); return; }
-  if (target.id === 'timerStop') {
-    // Sessão longa (mais que o limite do dia): pergunta o tempo real. Só pode diminuir o registro.
-    const elapsed = sessionMinutes();
-    let payload = {};
-    if (elapsed > ECON.study.dailyLimitMinutes) {
-      const answer = prompt(`O cronômetro ficou ligado por ${formatDuration(elapsed)}. Quantos minutos você estudou de verdade?`, String(elapsed));
-      if (answer === null) return;
-      const minutes = Number(String(answer).trim().replace(',', '.'));
-      if (!Number.isFinite(minutes) || minutes < 0) { toast('Informe o tempo em minutos, por exemplo 90.'); return; }
-      if (Math.floor(minutes) < elapsed) payload = { minutes: Math.floor(minutes) };
-    }
-    const result = await run('study.finish', payload);
-    if (result) {
-      const milestone = result.milestone ? ` · Marco de ${result.milestone.days} dias alcançado!` : '';
-      toast(`${result.reward.elapsedMinutes} min registrados · +${result.reward.xp} XP · +${result.reward.coins} moedas${milestone}`);
+  if (data.studyMinutes) {
+    const minutes = Number(data.studyMinutes);
+    if (STUDY_DURATIONS.includes(minutes)) {
+      App.studyMinutes = minutes;
+      try { localStorage.setItem('moncards-study-minutes', String(minutes)); } catch { /* navegação privada */ }
+      render();
     }
     return;
   }
+  if (target.id === 'timerStart') {
+    App.studySummary = null;
+    const result = await run('study.start', { minutes: chosenStudyMinutes() });
+    if (result) window.scrollTo({ top: 0 });
+    return;
+  }
+  if (target.id === 'timerStop') { await finishStudy(); return; }
+  if (target.hasAttribute('data-dismiss-summary')) { App.studySummary = null; render(); return; }
 
   if (data.chest) {
     const result = await run('chest.open', { type: data.chest });
@@ -1429,6 +1622,7 @@ document.addEventListener('submit', async event => {
 });
 
 document.addEventListener('visibilitychange', () => {
+  StudyWakeLock.sync();
   if (document.visibilityState === 'visible') {
     refreshPlayer();
     Notices.check({ force: true }).catch(() => {});
@@ -1535,7 +1729,8 @@ const Notices = {
   },
   announce(item) {
     const { title, body } = this.message(item);
-    toast(body);
+    // Durante a sessão de estudo nada aparece na tela; o desafio fica esperando na aba Batalha.
+    if (!studyFocusActive()) toast(body);
     if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
     navigator.serviceWorker?.ready
       .then(registration => registration.showNotification(title, { body, tag: item.challenge.id, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './index.html?secao=batalha' } }))

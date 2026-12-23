@@ -373,6 +373,35 @@ test('o tempo informado ao finalizar o cronômetro só pode diminuir o registro'
   assert.equal(more.result.reward.elapsedMinutes, 20, 'não dá para informar mais do que passou');
 });
 
+test('sessão com duração escolhida: o tempo pontuado não passa da duração', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana');
+  for (const minutes of [0, -10, 1.5, 241, '30 min']) {
+    await assert.rejects(w.act('u1', 'study.start', { minutes }), /Duração da sessão de estudo inválida/);
+  }
+  const started = await w.act('u1', 'study.start', { minutes: 30 });
+  assert.equal(started.state.activeStudySession.targetMinutes, 30);
+  // Pedir de novo não troca a sessão aberta.
+  const again = await w.act('u1', 'study.start', { minutes: 90 });
+  assert.equal(again.state.activeStudySession.targetMinutes, 30);
+  // Fechou o site e só voltou 5 horas depois: valem os 30 minutos escolhidos.
+  w.clock.now += 300 * MIN;
+  const late = await w.act('u1', 'study.finish');
+  assert.equal(late.result.reward.elapsedMinutes, 30);
+  assert.equal(late.result.reward.creditedMinutes, 30);
+  assert.equal(late.state.activeStudySession, null);
+  // Encerrou antes: vale o tempo que passou.
+  await w.act('u1', 'study.start', { minutes: 60 });
+  w.clock.now += 25 * MIN;
+  const early = await w.act('u1', 'study.finish');
+  assert.equal(early.result.reward.elapsedMinutes, 25);
+  // Sessão antiga, sem duração, continua igual.
+  await w.act('u1', 'study.start');
+  w.clock.now += 50 * MIN;
+  const legacy = await w.act('u1', 'study.finish');
+  assert.equal(legacy.result.reward.elapsedMinutes, 50);
+});
+
 test('fuso horário: troca no máximo a cada 3 dias e viajar para o oeste não zera o dia nem a sequência', async () => {
   const w = world();
   await w.act('u1', 'player.bootstrap', { username: 'ana', displayName: 'Ana', timeZone: 'Asia/Tokyo' });

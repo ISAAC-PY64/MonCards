@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.8.1';
+const CACHE = 'moncards-suite-v2.9.0';
 const FILES = [
   './',
   './index.html',
@@ -73,6 +73,18 @@ const FILES = [
   './Assets/Cards/Monsters/Glacius-2.webp',
   './Assets/Cards/Monsters/Cryon-2.webp',
   './Assets/Cards/Monsters/Polektor-2.webp',
+  './Assets/Cards/Monsters/Ignis-3.webp',
+  './Assets/Cards/Monsters/Magmor-3.webp',
+  './Assets/Cards/Monsters/Nébulo-3.webp',
+  './Assets/Cards/Monsters/Sylvi-3.webp',
+  './Assets/Cards/Monsters/Voltik-3.webp',
+  './Assets/Cards/Monsters/Zaptor-3.webp',
+  './Assets/Cards/Monsters/Terrak-3.webp',
+  './Assets/Cards/Monsters/Granito-3.webp',
+  './Assets/Cards/Monsters/Glacius-3.webp',
+  './Assets/Cards/Monsters/Polektor-3.webp',
+  './Assets/Cards/Monsters/Bronti-3.webp',
+  './Assets/Cards/Monsters/Cryon-3.webp',
   './Assets/Chests/basico.webp',
   './Assets/Chests/intermediario.webp',
   './Assets/Chests/avancado.webp',

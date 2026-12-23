@@ -24,6 +24,8 @@
   const fail = message => { throw new GameError(message); };
 
   const TIME_ZONE_COOLDOWN = 3 * 86400000;
+  // Duração máxima que o jogador pode escolher para uma sessão de estudo (study.start).
+  const STUDY_TARGET_MAX_MINUTES = 240;
 
   function emptyDaily(date) {
     return { date, generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0 };
@@ -264,7 +266,16 @@
   const actions = {
     'study.start'(state, payload, ctx) {
       if (!state.activeStudySession) {
-        state.activeStudySession = { id: ctx.uuid(), startedAt: new Date(ctx.now).toISOString() };
+        // Duração escolhida (opcional): o site mostra a contagem regressiva e o tempo pontuado
+        // nunca passa dela, mesmo que o jogador feche o site e só volte horas depois.
+        let targetMinutes = null;
+        if (payload.minutes !== undefined && payload.minutes !== null) {
+          targetMinutes = Number(payload.minutes);
+          if (!Number.isSafeInteger(targetMinutes) || targetMinutes < 1 || targetMinutes > STUDY_TARGET_MAX_MINUTES) {
+            fail('Duração da sessão de estudo inválida.');
+          }
+        }
+        state.activeStudySession = { id: ctx.uuid(), startedAt: new Date(ctx.now).toISOString(), ...(targetMinutes ? { targetMinutes } : {}) };
       }
       return { session: state.activeStudySession };
     },
@@ -275,6 +286,8 @@
       resetDaily(state, ctx);
       const startedAt = Date.parse(session.startedAt);
       let elapsed = Math.max(0, ctx.now - (Number.isFinite(startedAt) ? startedAt : ctx.now));
+      const target = Number(session.targetMinutes);
+      if (Number.isSafeInteger(target) && target > 0) elapsed = Math.min(elapsed, target * 60000);
       // Cronômetro esquecido ligado: o jogador pode informar o tempo real. Só diminui, nunca aumenta.
       if (payload.minutes !== undefined && payload.minutes !== null) {
         const minutes = Number(payload.minutes);

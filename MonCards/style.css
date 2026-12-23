@@ -459,3 +459,68 @@ form.card-row.edit-form { display: block; padding: 12px; margin: 8px 0; border: 
   .home-main > .hero { order: 0; }
   .home-side { order: 1; position: static; margin-bottom: 13px; }
 }
+
+/* ---------- Estudar: escolha da duração e resumo da sessão ---------- */
+.study-durations { border: 0; margin: 4px 0 14px; padding: 0; min-width: 0; }
+.study-durations legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.duration-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.duration-chip { min-height: 44px; padding: 9px 15px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: 700 15px system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: lining-nums; }
+.duration-chip.is-on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.study-go { width: 100%; margin-bottom: 4px; padding: 14px; font-size: 16px; }
+.study-summary { border-color: #b9cdb5; background: #f3f7ef; }
+.study-summary h2 { color: #3c6a45; }
+.study-summary p { margin: 0 0 8px; }
+
+/* ---------- sessão de estudo em foco: só o cronômetro e o treino ---------- */
+.study-focus-on body > header,
+.study-focus-on body > nav,
+.study-focus-on body > footer { display: none; }
+.study-focus-on body > main {
+  display: grid;
+  place-items: center;
+  max-width: 780px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.study-focus { display: grid; justify-items: center; gap: 14px; width: 100%; text-align: center; }
+.study-focus .focus-kicker { margin: 0; color: var(--muted); font: 700 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.focus-ring { position: relative; width: min(70vw, 300px, 42vh); aspect-ratio: 1; }
+.focus-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.focus-ring circle { fill: none; stroke-width: 7; }
+.focus-ring-track { stroke: #e4d9c1; }
+.focus-ring-fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .6s linear; }
+.focus-ring-text { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; }
+.focus-ring-text b { color: var(--ink); font: 700 clamp(40px, 13vw, 64px)/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; }
+.focus-ring-text small { font-size: 14px; }
+.focus-hint { margin: 0; color: #4b6a52; font-size: 15px; }
+.focus-stop { min-width: 210px; min-height: 46px; }
+.focus-note { max-width: 36ch; margin: 0; color: var(--muted); font-size: 12.5px; }
+.training-empty { max-width: 36ch; margin: 6px 0; color: var(--muted); }
+
+/* Treino: cada monstro ativo bate num boneco de madeira, devagar e sem números nem efeitos.
+   A arte só se desloca e gira no máximo 2° (nunca é deformada); quem balança é o boneco. */
+.training { display: flex; justify-content: center; gap: clamp(6px, 3vw, 30px); width: 100%; margin: 4px 0 6px; }
+.trainer { position: relative; display: flex; align-items: flex-end; width: clamp(100px, 28vw, 210px); height: clamp(88px, 23vw, 160px); }
+.trainer::before { position: absolute; right: 6%; bottom: -2px; left: 6%; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, #5b4a3022, transparent); content: ""; }
+.trainer-art { position: relative; width: 68%; height: 100%; object-fit: contain; object-position: center bottom; transform-origin: center bottom; animation: trainer-strike 3.8s ease-in-out infinite; animation-delay: var(--train-delay, 0s); }
+.trainer-dummy { position: relative; width: 34%; height: 76%; margin-left: -4%; transform-origin: 50% 96%; animation: dummy-wobble 3.8s ease-in-out infinite; animation-delay: var(--train-delay, 0s); }
+.trainer-dummy svg { display: block; width: 100%; height: 100%; }
+@keyframes trainer-strike {
+  0%, 56% { transform: translateX(0) rotate(0); }
+  66% { transform: translateX(-5%) rotate(-2deg); }
+  72% { transform: translateX(11%) rotate(2deg); }
+  82%, 100% { transform: translateX(0) rotate(0); }
+}
+@keyframes dummy-wobble {
+  0%, 71% { transform: rotate(0); }
+  75% { transform: rotate(7deg); }
+  83% { transform: rotate(-4deg); }
+  91% { transform: rotate(1.5deg); }
+  100% { transform: rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trainer-art, .trainer-dummy { animation: none; }
+  .focus-ring-fill { transition: none; }
+}
