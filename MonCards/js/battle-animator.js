@@ -44,9 +44,10 @@ const MonCardsAnimator = (() => {
         sprite.dataset.cutout = 'no';
       }
     };
+    // Se a imagem falhar, o app.js tenta de novo; quando ela carregar, a arte volta a aparecer.
     if (img.complete && img.naturalWidth) check();
-    else img.addEventListener('load', check, { once: true });
-    img.addEventListener('error', () => { sprite.dataset.cutout = 'missing'; }, { once: true });
+    img.addEventListener('load', check);
+    img.addEventListener('error', () => { sprite.dataset.cutout = 'missing'; });
   }
 
   function createSprite({ image, alt = '', element = '' }) {

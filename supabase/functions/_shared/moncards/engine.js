@@ -29,8 +29,12 @@
     return evolutionStages.find(stage => stage.minLevel > (Number(level) || 1)) || null;
   }
 
+  // XP para passar do nível `level` ao seguinte. Até o 15 (estágio jovem) a curva é quadrática;
+  // depois cresce bem mais devagar, para o adulto e o nível máximo não ficarem distantes demais.
   function xpForNext(level) {
-    return Math.round(35 + level * level * 1.35);
+    if (level < 15) return Math.round(35 + level * level * 1.35);
+    const extra = level - 15;
+    return Math.round(310 + extra * 18 + extra * extra * 0.6);
   }
 
   function levelStats(monster, level) {

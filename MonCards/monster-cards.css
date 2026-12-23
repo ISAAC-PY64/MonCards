@@ -680,6 +680,42 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 
+/* Usar outra carta do mesmo monstro como XP */
+.monster-feed-options {
+  margin: 24px auto 0;
+}
+
+.monster-feed-options > h2 {
+  color: #f1d59a;
+}
+
+.monster-feed-options > p {
+  color: #e3dfeb;
+}
+
+.monster-feed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 14px;
+}
+
+.monster-feed-choice {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.monster-feed-choice .monster-card-design {
+  --monster-card-width: 170px;
+}
+
+.monster-feed-choice > button {
+  width: 100%;
+  min-height: 44px;
+}
+
 .chest-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));

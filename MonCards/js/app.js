@@ -586,6 +586,20 @@ function equipmentOptions(monster) {
   </section>`;
 }
 
+// Outras cartas do mesmo monstro que podem virar XP para esta (opcional).
+function feedOptions(monster) {
+  const others = App.state.monsters.filter(item => speciesOf(item) === speciesOf(monster) && item.instanceId !== monster.instanceId);
+  if (!others.length) return '';
+  const name = def(speciesOf(monster)).name;
+  const maxed = monster.level >= ECON.maxLevel;
+  return `<section class="monster-feed-options" aria-label="Usar outra carta como XP"><h2>Dar XP com outra carta</h2>
+    <p class="muted">${others.length > 1 ? `Você tem outras ${others.length} cartas de ${esc(name)}. Se quiser, pode usar uma delas` : `Você tem outra carta de ${esc(name)}. Se quiser, pode usá-la`} para dar XP a esta. A carta usada some, e as cartas de efeito equipadas nela voltam para a sua coleção.</p>
+    ${maxed ? '<p class="muted">Esta carta já está no nível máximo.</p>' : ''}
+    <div class="monster-feed-grid">${others.map(item => `<div class="monster-feed-choice">${monsterCardHtml(item, 'small')}
+      <button class="btn alt" type="button" data-feed-source="${esc(item.instanceId)}" data-feed-target="${esc(monster.instanceId)}" ${maxed ? 'disabled' : ''}>Usar e dar ${MonCardsGame.feedXpOf(item)} XP</button></div>`).join('')}</div>
+  </section>`;
+}
+
 function currentEvolution() {
   while (App.evolutions.length) {
     const evolution = App.evolutions[0];
@@ -648,7 +662,7 @@ function renderOverlay() {
   const key = discovery
     ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
     : evolution ? `evolution:${evolution.instanceId}:${evolution.to}`
-    : `card:${monster.instanceId}:${JSON.stringify([monster.equipment, App.state.collection, monster.level])}`;
+    : `card:${monster.instanceId}:${JSON.stringify([monster.equipment, App.state.collection, monster.level, monster.xp, App.state.monsters.length])}`;
   if (key === renderedOverlayKey) return;
   const isNew = !renderedOverlayKey || renderedOverlayKey.split(':')[0] !== key.split(':')[0];
   renderedOverlayKey = key;
@@ -672,7 +686,7 @@ function renderOverlay() {
   root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-close-backdrop>
     <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
       <div class="equipment-modal-heading"><h2>${esc(name)}</h2><button class="btn alt" type="button" data-close-monster>Fechar</button></div>
-      <div class="monster-reveal-card">${monsterCardHtml(monster, 'large')}</div>${equipmentOptions(monster)}
+      <div class="monster-reveal-card">${monsterCardHtml(monster, 'large')}</div>${equipmentOptions(monster)}${feedOptions(monster)}
     </section></div>`;
   if (isNew) requestAnimationFrame(() => root.querySelector('.monster-card-modal-dialog')?.focus());
 }
@@ -819,6 +833,15 @@ document.addEventListener('click', async event => {
   }
   if (data.equip) { await run('card.equip', { instanceId: data.monster, cardId: data.equip }); return; }
   if (data.unequip !== undefined) { await run('card.unequip', { instanceId: data.monster, slot: Number(data.unequip) }); return; }
+  if (data.feedSource) {
+    const source = App.state.monsters.find(item => item.instanceId === data.feedSource);
+    if (!source) return;
+    const xp = MonCardsGame.feedXpOf(source);
+    if (!confirm(`Usar esta carta de ${def(speciesOf(source)).name} (nível ${source.level}) para dar ${xp} XP? Ela vai sumir da sua coleção.`)) return;
+    const result = await run('monster.feed', { targetId: data.feedTarget, sourceId: data.feedSource });
+    if (result) toast(`+${result.xp} XP!`);
+    return;
+  }
   if (data.buyEgg) { if (await run('egg.buy', { type: data.buyEgg })) toast('Ovo adicionado.'); return; }
   if (data.openEgg) { await run('egg.open', { type: data.openEgg }); return; }
 
@@ -985,9 +1008,27 @@ document.addEventListener('submit', async event => {
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPlayer(); });
 window.addEventListener('focus', () => refreshPlayer());
+// Imagens do jogo (monstros, cartas, elementos) que falharem tentam de novo sozinhas: uma falha
+// passageira de rede ou da atualização do site não pode deixar a arena ou a carta sem a arte.
+const IMAGE_RETRY_DELAYS = [500, 1500, 4000];
 document.addEventListener('error', event => {
-  if (event.target instanceof HTMLImageElement && event.target.matches('[data-monster-illustration]')) {
-    event.target.closest('.monster-card-illustration')?.classList.add('image-missing');
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  if (image.matches('[data-monster-illustration]')) image.closest('.monster-card-illustration')?.classList.add('image-missing');
+  const source = image.dataset.retrySource || image.getAttribute('src') || '';
+  if (!source.includes('/Assets/')) return;
+  const attempt = Number(image.dataset.retryCount || 0);
+  if (attempt >= IMAGE_RETRY_DELAYS.length) return;
+  image.dataset.retrySource = source;
+  image.dataset.retryCount = String(attempt + 1);
+  setTimeout(() => {
+    if (image.isConnected) image.src = `${source}${source.includes('?') ? '&' : '?'}tentativa=${attempt + 1}`;
+  }, IMAGE_RETRY_DELAYS[attempt]);
+}, true);
+document.addEventListener('load', event => {
+  const image = event.target;
+  if (image instanceof HTMLImageElement && image.matches('[data-monster-illustration]')) {
+    image.closest('.monster-card-illustration')?.classList.remove('image-missing');
   }
 }, true);
 

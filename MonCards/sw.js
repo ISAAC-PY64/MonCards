@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.4.1';
+const CACHE = 'moncards-suite-v2.5.0';
 const FILES = [
   './',
   './index.html',
@@ -109,8 +109,11 @@ self.addEventListener('fetch', event => {
     return response;
   };
 
+  // Imagens: cache primeiro (a nova tentativa do site, com ?tentativa=N, também acha a cópia do
+  // cache) e, se a rede falhar, mais uma tentativa antes de desistir.
   if (url.pathname.includes('/Assets/')) {
-    event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(store)));
+    event.respondWith(caches.match(event.request, { ignoreSearch: true }).then(cached => cached ||
+      fetch(event.request).then(store).catch(() => fetch(event.request, { cache: 'reload' }).then(store))));
     return;
   }
 

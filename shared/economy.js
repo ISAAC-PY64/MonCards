@@ -33,6 +33,9 @@
       })
     }),
     fusionCost: 25,
+    // Usar uma carta repetida de um monstro para dar XP a outra da mesma espécie (opcional).
+    // A carta usada some; o alvo recebe baseXp + refundShare do XP que a carta usada já tinha.
+    feed: Object.freeze({ baseXp: 400, refundShare: 0.5 }),
     streakMilestones: Object.freeze({
       3: { coins: 50 },
       5: { chest: 'intermediario' },

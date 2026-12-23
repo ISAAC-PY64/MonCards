@@ -100,15 +100,27 @@
   function distributeXp(state, amount, ctx, events) {
     const engine = dep('MonCardsEngine');
     const result = dep('MonCardsProgression').distributeXP(state.monsters, amount, engine.xpForNext);
-    for (const levelUp of result.levelUps) {
+    levelUpEvents(state, ctx, result.levelUps, events, 'Progressão por estudo');
+    return result.awarded;
+  }
+
+  // XP que uma carta repetida rende ao ser usada em outra da mesma espécie.
+  function feedXpOf(monster) {
+    const feed = rules().feed;
+    const invested = dep('MonCardsProgression').totalXP(monster, dep('MonCardsEngine').xpForNext);
+    return feed.baseXp + Math.floor(invested * feed.refundShare);
+  }
+
+  function levelUpEvents(state, ctx, levelUps, events, why) {
+    const engine = dep('MonCardsEngine');
+    for (const levelUp of levelUps) {
       const monster = state.monsters.find(item => item.instanceId === levelUp.instanceId);
-      events.push({ title: `${monsterName(ctx, monster)} alcançou nível ${levelUp.level}`, detail: 'Progressão por estudo' });
+      events.push({ title: `${monsterName(ctx, monster)} alcançou nível ${levelUp.level}`, detail: why });
       const stage = engine.stageForLevel(levelUp.level);
       if (stage.minLevel === levelUp.level && levelUp.level > 1) {
         events.push({ title: `${monsterName(ctx, monster)} evoluiu para o estágio ${stage.name}`, detail: `Atributos ${Math.round((stage.statMultiplier - 1) * 100)}% maiores que no estágio inicial` });
       }
     }
-    return result.awarded;
   }
 
   // ---------- baús ----------
@@ -298,6 +310,24 @@
       return {};
     },
 
+    // Usa uma carta repetida (outro exemplar da mesma espécie) para dar XP a esta. É opcional.
+    // A carta usada some; as cartas de efeito equipadas nela voltam para a coleção.
+    'monster.feed'(state, { targetId, sourceId }, ctx, events) {
+      const target = findMonster(state, targetId);
+      const source = findMonster(state, sourceId);
+      if (target === source) fail('Escolha outra carta deste monstro.');
+      if (speciesOf(target) !== speciesOf(source)) fail('Só dá para usar uma carta do mesmo monstro.');
+      if (target.level >= rules().maxLevel) fail('Este monstro já está no nível máximo.');
+      if (state.pendingDiscovery?.instanceId === sourceId) fail('Veja a descoberta do ovo antes de usar esta carta.');
+      const xp = feedXpOf(source);
+      state.collection.push(...(source.equipment || []));
+      state.monsters.splice(state.monsters.indexOf(source), 1);
+      const levelUps = dep('MonCardsProgression').addXP(target, xp, dep('MonCardsEngine').xpForNext);
+      events.push({ title: 'Carta usada como XP', detail: `${monsterName(ctx, target)} recebeu ${xp} XP de uma carta repetida` });
+      levelUpEvents(state, ctx, levelUps, events, 'XP de uma carta repetida');
+      return { xp, level: target.level };
+    },
+
     'monster.setActive'(state, { instanceId, active }) {
       const monster = findMonster(state, instanceId);
       if (typeof active !== 'boolean') fail('Valor inválido.');
@@ -427,6 +457,7 @@
     rewardLanguageWord,
     scheduleReview,
     teamFromState,
+    feedXpOf,
     openChest,
     markStudy,
     pendingStreakEggs,
