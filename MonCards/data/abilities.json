@@ -190,7 +190,7 @@
       "trigger": "Todo ataque; o alvo sangra no fim dos próprios turnos por 2 turnos."
     },
     {
-      "monsterId": "Templário",
+      "monsterId": "Costantheon",
       "name": "Fé Inabalável",
       "type": "lastStand",
       "values": [

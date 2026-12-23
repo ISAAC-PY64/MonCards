@@ -224,8 +224,9 @@
     const overflows = () => range.getBoundingClientRect().width > title.getBoundingClientRect().width;
     let size = 1.05;
     title.style.fontSize = `${size}em`;
-    while (overflows() && size > 0.72) {
-      size = Math.max(0.72, size - 0.05);
+    // Nomes longos (ex.: Costantheon) em cartas pequenas podem ir até 0.58em.
+    while (overflows() && size > 0.58) {
+      size = Math.max(0.58, size - 0.04);
       title.style.fontSize = `${size.toFixed(2)}em`;
     }
   }

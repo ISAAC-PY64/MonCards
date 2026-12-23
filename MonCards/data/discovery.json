@@ -26,14 +26,14 @@
         "Polektor": 1
       }
     },
-    "templario": {
+    "costantheon": {
       "price": null,
       "purchasable": false,
-      "name": "Ovo do Templário",
+      "name": "Ovo do Costantheon",
       "duplicatePolicy": "keep",
       "duplicateCoins": 50,
       "weights": {
-        "Templário": 1
+        "Costantheon": 1
       }
     }
   }

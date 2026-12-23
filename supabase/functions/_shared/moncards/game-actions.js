@@ -51,7 +51,7 @@
       }],
       discoveredSpecies: [starter],
       eggs: { basic: 0 },
-      // Recompensas que só podem ser recebidas uma vez por conta (ex.: 'egg:templario').
+      // Recompensas que só podem ser recebidas uma vez por conta (ex.: 'egg:costantheon').
       rewardsGranted: [],
       discoveryHistory: [],
       pendingDiscovery: null,

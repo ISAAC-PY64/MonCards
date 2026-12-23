@@ -39,8 +39,8 @@
     streakMilestones: Object.freeze({
       3: { coins: 50 },
       5: { chest: 'intermediario' },
-      // O ovo do Templário sai uma única vez por conta (eggOnce), mesmo que a sequência recomece.
-      7: { chest: 'basico', egg: 'templario', eggOnce: true },
+      // O ovo do Costantheon sai uma única vez por conta (eggOnce), mesmo que a sequência recomece.
+      7: { chest: 'basico', egg: 'costantheon', eggOnce: true },
       10: { chest: 'intermediario' },
       14: { chest: 'avancado', cosmetic: 'streak-frame-14' },
       21: { coins: 150, chest: 'intermediario' },

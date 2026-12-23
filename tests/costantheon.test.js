@@ -1,6 +1,6 @@
 'use strict';
 
-// Templário: monstro raro do elemento Normal, com a habilidade exclusiva Fé Inabalável,
+// Costantheon: monstro raro do elemento Normal, com a habilidade exclusiva Fé Inabalável,
 // e o ovo dele, que sai uma única vez por conta no marco de 7 dias de sequência.
 
 const assert = require('node:assert/strict');
@@ -25,18 +25,18 @@ const catalogs = {
   battleEffects: data('battle_effects'),
   discovery: data('discovery')
 };
-const ID = 'Templário';
+const ID = 'Costantheon';
 const team = (ids, level) => ids.map(monsterId => ({ monsterId, level, cardIds: [] }));
 
 function ctxFor(today, yesterday) {
   return { catalogs, now: Date.parse(`${today}T12:00:00Z`), today, yesterday, random: () => 0.5, randomInt: () => 0, uuid: () => 'sessao' };
 }
 
-test('o Templário é Raro, do elemento Normal, e o Normal é neutro contra todos', () => {
-  const templario = catalogs.monsters.find(monster => monster.id === ID);
-  assert.equal(templario.cardRarity, 'Raro');
-  assert.equal(templario.element, 'Normal');
-  assert.equal(templario.ability.type, 'lastStand');
+test('o Costantheon é Raro, do elemento Normal, e o Normal é neutro contra todos', () => {
+  const costantheon = catalogs.monsters.find(monster => monster.id === ID);
+  assert.equal(costantheon.cardRarity, 'Raro');
+  assert.equal(costantheon.element, 'Normal');
+  assert.equal(costantheon.ability.type, 'lastStand');
   for (const element of ['Fogo', 'Água', 'Natureza', 'Elétrico', 'Terra', 'Gelo']) {
     assert.equal(engine.elementMultiplier('Normal', element, catalogs.elements), 1);
     assert.equal(engine.elementMultiplier(element, 'Normal', catalogs.elements), 1);
@@ -65,7 +65,7 @@ test('Fé Inabalável resiste a um golpe fatal por duelo, com o HP do nível', (
   assert.ok(resisted > 30, `a habilidade deveria ativar na maioria das batalhas (ativou ${resisted})`);
 });
 
-test('a habilidade nova não muda batalhas sem o Templário', () => {
+test('a habilidade nova não muda batalhas sem o Costantheon', () => {
   // Resultado fixo gravado antes da mudança (mesma semente, mesmas equipes).
   const a = engine.simulateBattle({ mode: 'normal', teams: [team(['Ignis', 'Magmor', 'Aquilo'], 10), team(['Nébulo', 'Sylvi', 'Bronti'], 10)] }, catalogs, 123456);
   const b = engine.simulateBattle({ mode: 'normal', teams: [team(['Ignis', 'Magmor', 'Aquilo'], 10), team(['Nébulo', 'Sylvi', 'Bronti'], 10)] }, catalogs, 123456);
@@ -73,10 +73,10 @@ test('a habilidade nova não muda batalhas sem o Templário', () => {
   assert.ok(!a.log.some(entry => entry.action === 'Fé Inabalável'));
 });
 
-test('o ovo do Templário não está à venda', () => {
+test('o ovo do Costantheon não está à venda', () => {
   const state = game.createInitialState(ctxFor('2026-12-22', '2026-12-21'), { timeZone: 'UTC' });
   state.profile.coins = 10000;
-  assert.throws(() => game.applyAction(state, 'egg.buy', { type: 'templario' }, ctxFor('2026-12-22', '2026-12-21')), /não está à venda/);
+  assert.throws(() => game.applyAction(state, 'egg.buy', { type: 'costantheon' }, ctxFor('2026-12-22', '2026-12-21')), /não está à venda/);
   assert.equal(catalogs.discovery.eggs.basic.weights[ID], undefined, 'não sai no ovo básico');
 });
 
@@ -93,39 +93,39 @@ function studyDays(state, days, startDay = 1) {
   return state;
 }
 
-test('o marco de 7 dias dá o baú básico e o ovo do Templário, uma única vez por conta', () => {
+test('o marco de 7 dias dá o baú básico e o ovo do Costantheon, uma única vez por conta', () => {
   let state = game.createInitialState(ctxFor('2026-12-01', '2026-11-30'), { timeZone: 'UTC' });
   studyDays(state, 7);
   assert.equal(state.streak.count, 7);
-  assert.equal(state.eggs.templario, 1);
-  assert.deepEqual(state.rewardsGranted, ['egg:templario']);
+  assert.equal(state.eggs.costantheon, 1);
+  assert.deepEqual(state.rewardsGranted, ['egg:costantheon']);
   assert.ok(state.collection.length >= 1, 'o baú básico continua vindo');
 
   // A sequência quebra e chega a 7 de novo: o baú vem, o ovo não.
   const cards = state.collection.length;
   studyDays(state, 7, 10);
   assert.equal(state.streak.count, 7);
-  assert.equal(state.eggs.templario, 1);
+  assert.equal(state.eggs.costantheon, 1);
   assert.ok(state.collection.length > cards);
 
-  // Abrir o ovo dá o Templário.
+  // Abrir o ovo dá o Costantheon.
   const ctx = ctxFor('2026-12-16', '2026-12-15');
-  state = game.applyAction(state, 'egg.open', { type: 'templario' }, ctx).state;
-  assert.equal(state.eggs.templario, 0);
+  state = game.applyAction(state, 'egg.open', { type: 'costantheon' }, ctx).state;
+  assert.equal(state.eggs.costantheon, 0);
   assert.ok(state.monsters.some(monster => monster.monsterId === ID));
 });
 
 test('quem já tinha a sequência viva em 7+ dias recebe o ovo ao entrar (rewards.sync)', () => {
-  // Estado antigo: sem rewardsGranted e sem eggs.templario.
+  // Estado antigo: sem rewardsGranted e sem eggs.costantheon.
   const old = game.createInitialState(ctxFor('2026-12-01', '2026-11-30'), { timeZone: 'UTC' });
   delete old.rewardsGranted;
   old.streak = { count: 9, lastDate: '2026-12-21', claimed: [3, 5, 7] };
 
   const ctx = ctxFor('2026-12-22', '2026-12-21');
-  assert.deepEqual(game.pendingStreakEggs(old, ctx), ['templario']);
+  assert.deepEqual(game.pendingStreakEggs(old, ctx), ['costantheon']);
   const { state, result } = game.applyAction(old, 'rewards.sync', {}, ctx);
-  assert.deepEqual(result.eggs, ['templario']);
-  assert.equal(state.eggs.templario, 1);
+  assert.deepEqual(result.eggs, ['costantheon']);
+  assert.equal(state.eggs.costantheon, 1);
   // Chamar de novo não dá outro ovo.
   assert.deepEqual(game.pendingStreakEggs(state, ctx), []);
   assert.deepEqual(game.applyAction(state, 'rewards.sync', {}, ctx).result.eggs, []);
