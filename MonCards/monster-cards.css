@@ -310,6 +310,8 @@
   white-space: nowrap;
 }
 
+/* O texto começa grande e o monster-card.js (fitCardText) só o diminui quando não cabe inteiro.
+   Sem JavaScript, fica no tamanho mínimo e corta em 4 linhas, como antes. */
 .monster-card-ability > p,
 .monster-card-description > p {
   display: -webkit-box;
@@ -320,6 +322,22 @@
   line-height: 1.25;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+.monster-card-design[data-text-fit] .monster-card-ability > p,
+.monster-card-design[data-text-fit] .monster-card-description > p {
+  display: block;
+  -webkit-line-clamp: none;
+}
+
+.monster-card-design.is-text-roomy {
+  grid-template-rows: auto minmax(0, 1.35fr) auto minmax(0, .66fr) minmax(0, .6fr);
+}
+
+.monster-card-design[data-text-fit] .monster-card-ability > p.is-clamped,
+.monster-card-design[data-text-fit] .monster-card-description > p.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: var(--fit-lines, 4);
 }
 
 .monster-card-design--large {

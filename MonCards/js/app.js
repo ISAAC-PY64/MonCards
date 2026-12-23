@@ -1035,6 +1035,7 @@ async function loadCatalogs() {
 
 (async function boot() {
   initializeServiceWorker();
+  MonCardsMonsterCard.fitCardText(document);
   try {
     C = await loadCatalogs();
   } catch (error) {

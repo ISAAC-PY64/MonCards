@@ -183,5 +183,82 @@
     </article>`;
   }
 
-  return { abilityDescription, imageFor, cardImageFor, battleImageFor, variantFor, variantsOf, render };
+  // Ajusta o texto da habilidade e da descrição: começa em TEXT_MAX (em relação à fonte da carta)
+  // e só diminui, até TEXT_MIN, quando o texto inteiro não cabe na área. Se nem no mínimo couber,
+  // corta com reticências nas linhas que cabem.
+  const TEXT_MAX = 1;
+  const TEXT_MIN = 0.72;
+
+  function fitSection(section) {
+    const text = section.querySelector(':scope > p');
+    if (!text || !section.clientHeight) return;
+    const fits = () => section.scrollHeight <= section.clientHeight + 1;
+    text.classList.remove('is-clamped');
+    text.style.fontSize = `${TEXT_MAX}em`;
+    if (fits()) return;
+    let low = TEXT_MIN;
+    let high = TEXT_MAX;
+    text.style.fontSize = `${low}em`;
+    if (fits()) {
+      for (let step = 0; step < 6; step++) {
+        const middle = (low + high) / 2;
+        text.style.fontSize = `${middle}em`;
+        if (fits()) low = middle; else high = middle;
+      }
+      text.style.fontSize = `${low.toFixed(3)}em`;
+      return;
+    }
+    const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 1;
+    const available = text.clientHeight - (section.scrollHeight - section.clientHeight);
+    text.style.setProperty('--fit-lines', String(Math.max(1, Math.floor(available / lineHeight))));
+    text.classList.add('is-clamped');
+  }
+
+  // Se nem no tamanho mínimo o texto couber, a carta dá mais espaço ao texto e menos à imagem.
+  function fitCard(card) {
+    card.setAttribute('data-text-fit', '');
+    const sections = [...card.querySelectorAll('.monster-card-ability, .monster-card-description')];
+    card.classList.remove('is-text-roomy');
+    sections.forEach(fitSection);
+    if (!sections.some(section => section.querySelector(':scope > p.is-clamped'))) return;
+    card.classList.add('is-text-roomy');
+    sections.forEach(fitSection);
+  }
+
+  // Liga o ajuste para todas as cartas do documento, inclusive as que aparecerem depois,
+  // e refaz quando a carta muda de tamanho (giro da tela, janela, zoom) ou a fonte carrega.
+  function fitCardText(doc) {
+    if (!doc || fitCardText.started || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+    fitCardText.started = true;
+    const pending = new Set();
+    let frame = 0;
+    const schedule = card => {
+      pending.add(card);
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        const cards = [...pending];
+        pending.clear();
+        cards.forEach(item => { if (item.isConnected) fitCard(item); });
+      });
+    };
+    const widths = new WeakMap();
+    const resize = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+        if (widths.get(entry.target) === size) continue;
+        widths.set(entry.target, size);
+        schedule(entry.target);
+      }
+    });
+    const watch = root => {
+      const cards = root.matches?.('[data-monster-card]') ? [root] : [...(root.querySelectorAll?.('[data-monster-card]') || [])];
+      cards.forEach(card => { if (!card.querySelector('.monster-card-description, .monster-card-ability')) return; resize.observe(card); schedule(card); });
+    };
+    new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => { if (node.nodeType === 1) watch(node); })))
+      .observe(doc.body, { childList: true, subtree: true });
+    watch(doc.body);
+    doc.fonts?.ready?.then(() => doc.querySelectorAll('[data-monster-card][data-text-fit]').forEach(schedule));
+  }
+
+  return { abilityDescription, imageFor, cardImageFor, battleImageFor, variantFor, variantsOf, render, fitCardText };
 });
