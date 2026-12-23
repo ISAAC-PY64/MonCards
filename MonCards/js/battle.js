@@ -31,7 +31,13 @@ function battleOpened() {
   loadChallenges();
 }
 
+// Um desafio com dados inesperados vira um aviso na lista, sem travar a seção Batalha.
 function challengeRow(challenge, actions) {
+  return safeHtml('um desafio', () => challengeRowHtml(challenge, actions),
+    '<article class="panel challenge-item"><small>Este desafio não pôde ser exibido.</small></article>');
+}
+
+function challengeRowHtml(challenge, actions) {
   const mine = challenge.challenger_id === myId();
   const other = mine ? challenge.opponent_name : challenge.challenger_name;
   const expired = challenge.status === 'pending' && Date.parse(challenge.expires_at) <= Date.now();
@@ -170,29 +176,32 @@ function buildBeats(log) {
   return ordered.map(entry => ({ entry, kind: classify(entry) }));
 }
 
+// Números do registro sempre inteiros (o motor guarda frações, ex.: 4.2437999…).
+const whole = value => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : value);
+
 function describe(beat) {
   const { entry, kind } = beat;
   const actor = entry.actor;
   switch (kind) {
     case 'attack': {
-      const parts = [`${actor} atacou ${entry.target}: ${entry.damage} de dano`];
+      const parts = [`${actor} atacou ${entry.target}: ${whole(entry.damage)} de dano`];
       if (entry.critical) parts.push('crítico');
       if (entry.elementMultiplier > 1) parts.push('vantagem elemental');
       if (entry.elementMultiplier < 1) parts.push('desvantagem elemental');
-      if (entry.hpDamage !== undefined && entry.hpDamage < entry.damage) parts.push(`escudo absorveu ${entry.damage - entry.hpDamage}`);
+      if (entry.hpDamage !== undefined && whole(entry.damage - entry.hpDamage) > 0) parts.push(`escudo absorveu ${whole(entry.damage - entry.hpDamage)}`);
       return parts.join(' · ');
     }
     case 'stunned': return `${actor} está atordoado e perdeu a vez`;
     case 'defeat': return `${actor} foi derrotado`;
     case 'enter': return `${actor} entrou no duelo`;
     case 'surge': return `${actor}: surto de energia (+10% de dano)`;
-    case 'tick-heal': return `${actor}: ${entry.action} de ${entry.healing} HP`;
+    case 'tick-heal': return `${actor}: ${entry.action} de ${whole(entry.healing)} HP`;
     case 'tick-reduce': return `${actor}: ${entry.action}`;
-    case 'tick-bleed': return `${actor} sangrou e perdeu ${entry.damage} HP`;
+    case 'tick-bleed': return `${actor} sangrou e perdeu ${whole(entry.damage)} HP`;
     default: {
       const extras = [];
-      if (entry.healing !== undefined) extras.push(`recuperou ${entry.healing} HP`);
-      if (entry.shield !== undefined) extras.push(`escudo de ${entry.shield}`);
+      if (entry.healing !== undefined) extras.push(`recuperou ${whole(entry.healing)} HP`);
+      if (entry.shield !== undefined) extras.push(`escudo de ${whole(entry.shield)}`);
       return `${actor} usou ${entry.action}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
     }
   }
@@ -200,12 +209,18 @@ function describe(beat) {
 
 // ---------- montagem do palco ----------
 
+// Nomes longos (ex.: Costantheon) ganham uma fonte um pouco menor na plaquinha, em vez de cortar.
+function nameFontStyle(name) {
+  const length = String(name || '').length;
+  return length > 9 ? ` style="font-size:${Math.max(0.7, 9 / length).toFixed(2)}em"` : '';
+}
+
 function plateHtml(monster, stage) {
   const definition = def(monster.id);
   const icon = ELEMENT_ICONS[monster.element];
   return `<div class="bf-plate">
       <div class="bf-plate-row">${icon ? `<img class="bf-el" src="./Assets/Cards/Elements/${icon}.svg" alt="">` : `<span class="bf-el">${esc(definition?.emoji || '◈')}</span>`}
-        <b class="bf-name">${esc(monster.name)}</b><span class="bf-lv">N${Number(monster.level)}</span><span class="bf-adv" hidden></span></div>
+        <b class="bf-name"${nameFontStyle(monster.name)}>${esc(monster.name)}</b><span class="bf-lv">N${Number(monster.level)}</span><span class="bf-adv" hidden></span></div>
       <div class="bf-hp"><i class="bf-hp-lag"></i><i class="bf-hp-fill"></i><i class="bf-hp-shield"></i></div>
       <div class="bf-plate-row bf-plate-sub"><small class="bf-hp-text">${Math.round(monster.maxHp)}/${Math.round(monster.maxHp)}</small><small class="bf-evo">${esc(stage.name)}</small></div>
     </div>`;

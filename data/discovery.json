@@ -27,6 +27,7 @@
       }
     },
     "costantheon": {
+      "formerIds": ["templario"],
       "price": null,
       "purchasable": false,
       "name": "Ovo do Costantheon",

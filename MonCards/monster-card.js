@@ -20,6 +20,8 @@
   // Bronze/Prata/Ouro continuam aceitos para catálogos antigos.
   const rarityClasses = { Comum: 'comum', Raro: 'raro', Lendário: 'lendario', Bronze: 'bronze', Prata: 'prata', Ouro: 'ouro' };
   const rarityLabels = { Raro: 'Raro', Lendário: 'Lendário' };
+  // Cartas raras e lendárias usam a própria arte, esmaecida, como fundo da carta inteira.
+  const backdropRarities = new Set(['Raro', 'Lendário']);
   const cardSizes = ['large', 'medium', 'small', 'mini'];
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;',
@@ -151,6 +153,7 @@
         <section class="monster-card-description" data-card-section="description">
           <p>${description}</p>
         </section>`;
+    const backdrop = backdropRarities.has(definition.cardRarity);
     const statEntries = [
       ['HP', stats.hp],
       ['ATQ', stats.attack],
@@ -158,7 +161,8 @@
       ['VEL', stats.speed]
     ];
 
-    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}" ${selectionAttributes} data-monster-card data-card-size="${size}"${stage ? ` data-stage="${escapeHtml(stage.id)}"` : ''}>
+    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}${backdrop ? ' monster-card-design--backdrop' : ''}" ${selectionAttributes} data-monster-card data-card-size="${size}"${stage ? ` data-stage="${escapeHtml(stage.id)}"` : ''}>
+      ${backdrop ? `<span class="monster-card-art-backdrop" aria-hidden="true"><img src="${image}" alt="" decoding="async"></span>` : ''}
       <header class="monster-card-header" data-card-section="header">
         <div class="monster-card-title">
           <span class="monster-card-element-icon" role="img" aria-label="Elemento ${element}">${emoji}</span>

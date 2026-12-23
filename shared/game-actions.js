@@ -430,6 +430,68 @@
 
   const clone = value => JSON.parse(JSON.stringify(value));
 
+  // ---------- ids antigos ----------
+  // Quando uma espécie, um ovo ou uma carta muda de id, o catálogo guarda o id anterior em
+  // `formerIds`. Estados salvos com o id antigo são convertidos aqui, na leitura (servidor e site),
+  // para nenhuma conta ficar com algo que o catálogo não conhece.
+  function renameMap(entries) {
+    const map = new Map();
+    for (const [id, entry] of entries) for (const former of entry?.formerIds || []) map.set(former, id);
+    return map;
+  }
+
+  function renameMaps(catalogs) {
+    return {
+      species: renameMap((catalogs?.monsters || []).map(monster => [monster.id, monster])),
+      eggs: renameMap(Object.entries(catalogs?.discovery?.eggs || {})),
+      cards: renameMap((catalogs?.cards || []).map(card => [card.id, card]))
+    };
+  }
+
+  // Devolve o próprio estado quando não há nada a converter; senão, uma cópia convertida.
+  // Nunca lança erro: um estado estranho é devolvido como veio.
+  function upgradeState(state, catalogs) {
+    if (!state || typeof state !== 'object') return state;
+    const maps = renameMaps(catalogs);
+    const has = (map, id) => typeof id === 'string' && map.has(id);
+    const list = value => (Array.isArray(value) ? value : []);
+    const needs =
+      list(state.monsters).some(monster => has(maps.species, monster?.monsterId) || has(maps.species, monster?.id) ||
+        list(monster?.equipment).some(id => has(maps.cards, id))) ||
+      list(state.discoveredSpecies).some(id => has(maps.species, id)) ||
+      list(state.discoveryHistory).some(item => has(maps.species, item?.speciesId)) ||
+      has(maps.species, state.pendingDiscovery?.speciesId) ||
+      Object.keys(state.eggs || {}).some(id => maps.eggs.has(id)) ||
+      list(state.rewardsGranted).some(key => typeof key === 'string' && key.startsWith('egg:') && maps.eggs.has(key.slice(4))) ||
+      list(state.collection).some(id => has(maps.cards, id));
+    if (!needs) return state;
+    const next = clone(state);
+    const rename = (map, id) => (has(map, id) ? map.get(id) : id);
+    for (const monster of list(next.monsters)) {
+      if (!monster) continue;
+      if ('monsterId' in monster) monster.monsterId = rename(maps.species, monster.monsterId);
+      if ('id' in monster) monster.id = rename(maps.species, monster.id);
+      if (Array.isArray(monster.equipment)) monster.equipment = monster.equipment.map(id => rename(maps.cards, id));
+    }
+    if (Array.isArray(next.discoveredSpecies)) next.discoveredSpecies = [...new Set(next.discoveredSpecies.map(id => rename(maps.species, id)))];
+    for (const item of list(next.discoveryHistory)) if (item) item.speciesId = rename(maps.species, item.speciesId);
+    if (next.pendingDiscovery) next.pendingDiscovery.speciesId = rename(maps.species, next.pendingDiscovery.speciesId);
+    if (next.eggs && typeof next.eggs === 'object') {
+      const eggs = {};
+      for (const [id, count] of Object.entries(next.eggs)) {
+        const key = rename(maps.eggs, id);
+        eggs[key] = (eggs[key] || 0) + (Number(count) || 0);
+      }
+      next.eggs = eggs;
+    }
+    if (Array.isArray(next.rewardsGranted)) {
+      next.rewardsGranted = [...new Set(next.rewardsGranted.map(key =>
+        typeof key === 'string' && key.startsWith('egg:') ? `egg:${rename(maps.eggs, key.slice(4))}` : key))];
+    }
+    if (Array.isArray(next.collection)) next.collection = next.collection.map(id => rename(maps.cards, id));
+    return next;
+  }
+
   // Ovos de marco ainda não recebidos pela sequência atual (o site usa para decidir se chama rewards.sync).
   function pendingStreakEggs(state, ctx) {
     const probe = clone(state);
@@ -461,6 +523,7 @@
     openChest,
     markStudy,
     pendingStreakEggs,
+    upgradeState,
     clone
   };
   root.MonCardsGame = api;

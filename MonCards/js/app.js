@@ -48,8 +48,47 @@ function toast(message) {
   toast.timer = setTimeout(() => { element.style.display = 'none'; }, 3400);
 }
 
-const def = id => C.monsters.find(monster => monster.id === id);
-const cardDef = id => C.cards.find(card => card.id === id);
+// ---------- proteção contra erros ----------
+// Um problema em um item (uma carta, um monstro, um desafio) nunca pode travar a seção inteira,
+// e um problema em uma seção nunca pode travar o menu e as outras seções.
+function reportError(where, error) {
+  console.error(`MonCards: erro ao mostrar ${where}.`, error);
+}
+
+function safeHtml(where, build, fallback = '') {
+  try {
+    return build();
+  } catch (error) {
+    reportError(where, error);
+    try { return typeof fallback === 'function' ? fallback(error) : fallback; } catch { return ''; }
+  }
+}
+
+let lastErrorToast = 0;
+function unexpectedError(error) {
+  reportError('uma ação', error);
+  if (Date.now() - lastErrorToast < 5000) return;
+  lastErrorToast = Date.now();
+  toast('Algo deu errado aqui. O resto do site continua funcionando; tente de novo.');
+}
+window.addEventListener('error', event => { if (event.error) unexpectedError(event.error); });
+window.addEventListener('unhandledrejection', event => unexpectedError(event.reason));
+
+// Converte ids antigos (formerIds do catálogo) em estados salvos antes de uma renomeação.
+function upgradedState(state) {
+  try {
+    return MonCardsGame.upgradeState(state, C);
+  } catch (error) {
+    reportError('os dados salvos', error);
+    return state;
+  }
+}
+
+// Busca no catálogo aceitando também ids antigos (formerIds).
+const findById = (list, id) => list.find(item => item.id === id) ||
+  list.find(item => Array.isArray(item.formerIds) && item.formerIds.includes(id));
+const def = id => findById(C.monsters, id);
+const cardDef = id => findById(C.cards, id);
 const speciesOf = monster => monster.monsterId || monster.id;
 const slotsFor = level => MonCardsEconomy.slotsForLevel(level);
 const myId = () => App.session?.user?.id;
@@ -59,8 +98,17 @@ const monsterImage = monster => MonCardsMonsterCard.battleImageFor(def(speciesOf
 // Guarda as evoluções que aconteceram entre o estado anterior e o novo, para mostrar a animação.
 function setState(next) {
   const previous = App.state;
+  next = upgradedState(next);
   App.state = next;
   if (!previous || !next || previous.profile?.username !== next.profile?.username) return;
+  try {
+    queueEvolutions(previous, next);
+  } catch (error) {
+    reportError('a animação de evolução', error);
+  }
+}
+
+function queueEvolutions(previous, next) {
   for (const monster of next.monsters || []) {
     const before = previous.monsters?.find(item => item.instanceId === monster.instanceId);
     if (!before) continue;
@@ -97,17 +145,27 @@ function monsterStats(monster) {
   return MonCardsEngine.statsWithCards({ ...definition, individualModifiers: monster.individualModifiers }, monster.level, cards);
 }
 
+// Carta no lugar de uma que não pôde ser desenhada (ex.: espécie fora do catálogo).
+function unavailableCardHtml(monster, size = 'medium') {
+  const sizeClass = ['mini', 'small', 'medium', 'large'].includes(size) ? size : 'medium';
+  return `<article class="monster-card-design monster-card-design--${sizeClass} monster-card-unavailable" role="note">
+    <span aria-hidden="true">❔</span><b>Carta indisponível</b><small>${esc(speciesOf(monster || {}) || 'Monstro')}</small></article>`;
+}
+
 function monsterCardHtml(monster, size = 'medium', options = {}) {
-  const definition = def(speciesOf(monster));
-  const ability = C.abilities.find(item => item.monsterId === definition.id) || definition.ability;
-  return MonCardsMonsterCard.render({
-    monster,
-    stage: stageOf(monster),
-    definition,
-    ability,
-    stats: monsterStats(monster),
-    description: `${definition.name} é uma espécie do elemento ${definition.element}, com função ${definition.role.toLowerCase()}.`
-  }, size, options);
+  return safeHtml(`a carta de ${speciesOf(monster || {})}`, () => {
+    const definition = def(speciesOf(monster));
+    if (!definition) throw new Error(`Espécie fora do catálogo: ${speciesOf(monster)}`);
+    const ability = C.abilities.find(item => item.monsterId === definition.id) || definition.ability;
+    return MonCardsMonsterCard.render({
+      monster,
+      stage: stageOf(monster),
+      definition,
+      ability,
+      stats: monsterStats(monster),
+      description: `${definition.name} é uma espécie do elemento ${definition.element}, com função ${String(definition.role || '').toLowerCase()}.`
+    }, size, options);
+  }, () => unavailableCardHtml(monster, size));
 }
 
 function bonusText(card) {
@@ -191,7 +249,7 @@ async function enterGame(session) {
     const player = await Backend.loadPlayer();
     if (player) {
       App.profile = player.profile;
-      App.state = player.state;
+      App.state = upgradedState(player.state);
       App.version = player.version;
       const [decks, flashcards, challenges] = await Promise.all([
         Backend.decks.list(), Backend.flashcards.list(), Backend.challenges.list()
@@ -415,7 +473,8 @@ function monstersView() {
     ${specialEggsHtml(state)}
     <h2>Minha coleção de monstros</h2>
     <p class="muted">Toque em um monstro para ver a carta completa e equipar cartas de efeito.</p>
-    <div class="monster-collection-grid">${state.monsters.map(monsterEntry).join('')}</div>
+    <div class="monster-collection-grid">${state.monsters.map(monster => safeHtml('um monstro da coleção', () => monsterEntry(monster),
+      () => `<div class="monster-collection-entry"><div class="collection-monster-card">${unavailableCardHtml(monster, 'small')}</div></div>`)).join('')}</div>
     <div class="panel"><h2>Histórico de descobertas</h2>${(state.discoveryHistory || []).slice(0, 50).map(item => `<p><b>${esc(def(item.speciesId)?.name || item.speciesId)}</b> · ${esc(new Date(item.createdAt).toLocaleString('pt-BR'))} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
 }
 
@@ -682,7 +741,7 @@ function renderOverlay() {
     requestAnimationFrame(() => root.querySelector('[data-dismiss-evolution]')?.focus());
     return;
   }
-  const name = def(speciesOf(monster)).name;
+  const name = def(speciesOf(monster))?.name || speciesOf(monster);
   root.innerHTML = `<div class="monster-reveal-backdrop monster-card-backdrop" data-close-backdrop>
     <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
       <div class="equipment-modal-heading"><h2>${esc(name)}</h2><button class="btn alt" type="button" data-close-monster>Fechar</button></div>
@@ -733,7 +792,7 @@ function render() {
   const nav = $('#nav');
   if (!Backend) return;
   if (App.recovery) { nav.innerHTML = ''; app.innerHTML = recoveryScreen(); return; }
-  if (!App.session) { nav.innerHTML = ''; app.innerHTML = authScreen(); renderOverlay(); return; }
+  if (!App.session) { nav.innerHTML = ''; app.innerHTML = authScreen(); renderOverlaySafely(); return; }
   if (!App.state) { nav.innerHTML = ''; app.innerHTML = onboardingScreen(); return; }
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
   // A aba "Testes" só existe no modo local (Backend.devTools).
@@ -742,9 +801,45 @@ function render() {
   nav.innerHTML = Object.entries(views).map(([id, label]) => `<button data-view="${id}" class="${App.view === id ? 'active' : ''}" ${App.view === id ? 'aria-current="page"' : ''}>${label}${id === 'batalha' && incoming ? `<span class="badge" aria-label="${incoming} desafios pendentes">${incoming}</span>` : ''}</button>`).join('');
   const pages = { inicio: homeView, estudar: studyView, baralhos: decksView, monstros: monstersView, cartas: cardsView, baus: chestsView, batalha: battleView, historico: historyView, conta: accountView, testes: devToolsView };
   const focusedId = document.activeElement?.id;
-  app.innerHTML = (pages[App.view] || homeView)();
+  app.innerHTML = safeHtml(`a seção ${views[App.view]}`, () => (pages[App.view] || homeView)(), sectionErrorHtml);
   if (focusedId && document.getElementById(focusedId)) document.getElementById(focusedId).focus({ preventScroll: true });
-  renderOverlay();
+  renderOverlaySafely();
+}
+
+function sectionErrorHtml() {
+  return `<section class="panel notice section-error" role="alert">
+    <h2>Não foi possível mostrar esta seção agora</h2>
+    <p>Algum dado não pôde ser exibido. Seus dados continuam salvos e as outras seções funcionam normalmente.</p>
+    <div class="row"><button class="btn" data-view="${esc(App.view)}">Tentar de novo</button>
+    ${App.view === 'inicio' ? '' : '<button class="btn alt" data-view="inicio">Ir para o Início</button>'}</div></section>`;
+}
+
+// Se um diálogo falhar, o site continua usável: a descoberta do ovo ainda pode ser fechada
+// e a carta ampliada simplesmente não abre.
+function renderOverlaySafely() {
+  try {
+    renderOverlay();
+  } catch (error) {
+    reportError('o diálogo', error);
+    const root = $('#monster-reveal-root');
+    if (App.state?.pendingDiscovery) {
+      renderedOverlayKey = 'discovery:erro';
+      document.body.classList.add('monster-reveal-open');
+      root.innerHTML = `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
+        <h2 class="monster-reveal-heading" id="revealTitle">NOVO MONSTRO OBTIDO!</h2>
+        <p class="monster-reveal-message">A descoberta foi registrada, mas a carta não pôde ser mostrada agora.</p>
+        <button class="btn" type="button" data-dismiss-discovery>CONTINUAR</button></section></div>`;
+      requestAnimationFrame(() => root.querySelector('[data-dismiss-discovery]')?.focus());
+      return;
+    }
+    const wasCard = Boolean(App.selectedMonster);
+    App.evolutions = [];
+    App.selectedMonster = null;
+    renderedOverlayKey = null;
+    root.innerHTML = '';
+    document.body.classList.remove('monster-reveal-open');
+    if (wasCard) toast('Não foi possível abrir esta carta agora.');
+  }
 }
 
 function startTimerTick() {
@@ -837,7 +932,7 @@ document.addEventListener('click', async event => {
     const source = App.state.monsters.find(item => item.instanceId === data.feedSource);
     if (!source) return;
     const xp = MonCardsGame.feedXpOf(source);
-    if (!confirm(`Usar esta carta de ${def(speciesOf(source)).name} (nível ${source.level}) para dar ${xp} XP? Ela vai sumir da sua coleção.`)) return;
+    if (!confirm(`Usar esta carta de ${def(speciesOf(source))?.name || speciesOf(source)} (nível ${source.level}) para dar ${xp} XP? Ela vai sumir da sua coleção.`)) return;
     const result = await run('monster.feed', { targetId: data.feedTarget, sourceId: data.feedSource });
     if (result) toast(`+${result.xp} XP!`);
     return;

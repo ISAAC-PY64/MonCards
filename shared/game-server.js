@@ -324,8 +324,21 @@
     return response(state, player.version + 1, result);
   }
 
+  // Lê os jogadores já com os ids antigos convertidos (MonCardsGame.upgradeState). O estado
+  // convertido é gravado no próximo commit, junto com a ação.
+  function withStateUpgrade(store, catalogs) {
+    return Object.assign(Object.create(store), {
+      async getPlayer(userId) {
+        const player = await store.getPlayer(userId);
+        if (player && player.state) return { ...player, state: game().upgradeState(player.state, catalogs) };
+        return player;
+      }
+    });
+  }
+
   // base: { now, catalogs, random(), randomInt(n), uuid() }
-  async function handleAction(store, userId, action, payload, base, { attempts = 3 } = {}) {
+  async function handleAction(rawStore, userId, action, payload, base, { attempts = 3 } = {}) {
+    const store = withStateUpgrade(rawStore, base && base.catalogs);
     if (typeof userId !== 'string' || !userId) fail('Sessão inválida.', 'unauthorized', 401);
     if (typeof action !== 'string') fail('Ação inválida.');
     const handler = serverActions[action] ||

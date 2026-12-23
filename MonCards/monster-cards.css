@@ -47,6 +47,61 @@
   pointer-events: none;
 }
 
+/* Cartas raras e lendárias: a própria arte, ampliada e esmaecida, forma o fundo da carta.
+   Fica abaixo de tudo (z-index -1 dentro do isolamento da carta) e um véu escuro mantém o texto legível. */
+.monster-card-design--backdrop {
+  isolation: isolate;
+}
+
+.monster-card-art-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.monster-card-art-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.12);
+  filter: blur(1.5px) saturate(1.1);
+}
+
+.monster-card-art-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #0b0d14b3 0%, #0b0d1466 28%, #0b0d1480 52%, #0b0d14d9 100%),
+    radial-gradient(ellipse at 50% 35%, transparent 30%, #0b0d1499 100%);
+}
+
+.monster-card-art-backdrop.image-missing {
+  display: none;
+}
+
+/* Carta que não pôde ser desenhada: ocupa o mesmo espaço e não trava a lista. */
+.monster-card-unavailable {
+  display: grid;
+  grid-template-rows: none;
+  place-content: center;
+  justify-items: center;
+  gap: .5em;
+  text-align: center;
+}
+
+.monster-card-unavailable > span {
+  font-size: 2.4em;
+}
+
+.monster-card-unavailable small {
+  color: #c9c3d6;
+  overflow-wrap: anywhere;
+}
+
 .monster-element--fogo {
   --element-primary: #f15c3e;
   --element-secondary: #ff9a37;

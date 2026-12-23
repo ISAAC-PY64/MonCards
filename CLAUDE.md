@@ -51,6 +51,7 @@ Depois de editar a raiz, rode `npm run sync`. `tests/catalog-sync.test.js` falha
 - Limites por trigger: 200 baralhos e 5000 cartões por jogador.
 - **Nunca edite uma migração já aplicada.** Crie um arquivo novo com timestamp maior. `tests/database.test.js` aplica todas as migrações no PGlite e testa RLS, permissões e as RPCs.
 - O estado do jogador tem schema `moncards-online-1`. Todo campo novo precisa de um valor padrão tanto em `createInitialState` quanto na leitura de estados antigos, para que as contas existentes continuem abrindo.
+- **Nunca remova nem renomeie o id de uma espécie, ovo ou carta sem deixar o id antigo em `formerIds`** de quem o substituiu (ex.: `Templário` → `Costantheon`). `MonCardsGame.upgradeState` converte os ids antigos na leitura: no servidor (`withStateUpgrade` no `handleAction`) e no site (`upgradedState` no `app.js`). Todo id que já existiu fica em `tests/fixtures/catalog-ids.json` (não apague linhas; acrescente os novos), e `tests/resilience.test.js` falha se algum ficar sem destino.
 
 ### Desafios (batalha assíncrona)
 
@@ -103,6 +104,7 @@ Todos os valores ficam em `shared/economy.js`:
 
 ## Segurança e privacidade
 
+- **Um problema em um item nunca pode travar o site.** O `app.js` desenha cada seção com `safeHtml` (se falhar, aparece "Não foi possível mostrar esta seção agora" com "Tentar de novo", e o menu continua funcionando), cada carta de monstro e cada desafio isoladamente (a carta vira "Carta indisponível") e os diálogos por `renderOverlaySafely`. Erros não tratados viram um aviso (`unhandledrejection`). Em código novo de lista, use `safeHtml` por item; `tests/resilience.test.js` confere os pontos principais.
 - Escape com `esc()` todo dado do usuário ou de outro jogador (nomes, baralhos, cartões) antes de colocar em HTML, porque a UI é montada com `innerHTML`. `tests/site.test.js` confere isso nos nomes de jogadores do `battle.js`.
 - A Edge Function valida a sessão com `auth.getUser` (`verify_jwt = false` em `supabase/config.toml`) e aceita só as origens de `ALLOWED_ORIGINS`, preenchido com `vars.SITE_ORIGIN`.
 - Erros esperados voltam com HTTP 200 e `{ ok: false, code, error }`; erros inesperados voltam com 500, sem detalhes internos.
