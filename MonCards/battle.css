@@ -140,7 +140,7 @@
 }
 .bf-plate {
   position: relative;
-  width: max(100%, 96px);
+  width: max(100%, 112px);
   padding: 4px 6px 3px;
   border: 1px solid #ffffff22;
   border-left: 3px solid var(--team);
@@ -157,7 +157,8 @@
 .bf-el { width: 15px; height: 15px; flex: 0 0 auto; font-size: 11px; line-height: 15px; }
 .bf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .bf-lv { flex: 0 0 auto; color: var(--gold); font-weight: 800; font-size: 10px; }
-.bf-adv { flex: 0 0 auto; width: 15px; height: 15px; border-radius: 50%; font-size: 9px; line-height: 15px; text-align: center; font-weight: 900; }
+/* O selo de vantagem fica no canto da placa, sem tirar espaço do nome. */
+.bf-adv { position: absolute; top: -11px; right: -11px; z-index: 1; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 0 2px #0d1124; font-size: 9px; line-height: 15px; text-align: center; font-weight: 900; }
 .bf-adv[data-kind="up"] { background: #2f9e5b; color: #eaffef; }
 .bf-adv[data-kind="down"] { background: #a8384c; color: #ffe9ec; }
 .bf-plate-sub { justify-content: space-between; }
@@ -179,7 +180,7 @@
 
 /* ---------- sprite ---------- */
 
-.bf-sprite { position: relative; width: var(--size); height: var(--size); }
+.bf-sprite { position: relative; flex: 0 0 auto; width: calc(var(--size) * var(--art-scale, 1)); height: calc(var(--size) * var(--art-scale, 1)); }
 .bf-shadow {
   position: absolute;
   left: 14%;
@@ -403,7 +404,7 @@
 @media (max-width: 640px) {
   .bf-stage { gap: 6px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
   .bf-controls .btn { padding: 8px 10px; }
-  .bf-plate { width: max(100%, 84px); padding: 3px 5px 2px; font-size: 10px; }
+  .bf-plate { width: max(100%, 104px); padding: 3px 5px 2px; font-size: 10px; }
   .bf-plate-sub small { font-size: 9px; }
   .bf-ticker { font-size: 12px; }
   .bf-arena { border-radius: 14px; }

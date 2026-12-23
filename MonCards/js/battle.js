@@ -209,10 +209,16 @@ function describe(beat) {
 
 // ---------- montagem do palco ----------
 
-// Nomes longos (ex.: Costantheon) ganham uma fonte um pouco menor na plaquinha, em vez de cortar.
-function nameFontStyle(name) {
-  const length = String(name || '').length;
-  return length > 9 ? ` style="font-size:${Math.max(0.7, 9 / length).toFixed(2)}em"` : '';
+// O nome na plaquinha diminui até caber (nomes longos, fileira de trás, telas estreitas);
+// só corta com reticências se nem no tamanho mínimo couber.
+function fitPlateName(name) {
+  if (!name) return;
+  name.style.fontSize = '';
+  let size = 1;
+  while (name.scrollWidth > name.clientWidth + 0.5 && size > 0.66) {
+    size = Math.max(0.66, size - 0.04);
+    name.style.fontSize = `${size.toFixed(2)}em`;
+  }
 }
 
 function plateHtml(monster, stage) {
@@ -220,7 +226,7 @@ function plateHtml(monster, stage) {
   const icon = ELEMENT_ICONS[monster.element];
   return `<div class="bf-plate">
       <div class="bf-plate-row">${icon ? `<img class="bf-el" src="./Assets/Cards/Elements/${icon}.svg" alt="">` : `<span class="bf-el">${esc(definition?.emoji || '◈')}</span>`}
-        <b class="bf-name"${nameFontStyle(monster.name)}>${esc(monster.name)}</b><span class="bf-lv">N${Number(monster.level)}</span><span class="bf-adv" hidden></span></div>
+        <b class="bf-name">${esc(monster.name)}</b><span class="bf-lv">N${Number(monster.level)}</span><span class="bf-adv" hidden></span></div>
       <div class="bf-hp"><i class="bf-hp-lag"></i><i class="bf-hp-fill"></i><i class="bf-hp-shield"></i></div>
       <div class="bf-plate-row bf-plate-sub"><small class="bf-hp-text">${Math.round(monster.maxHp)}/${Math.round(monster.maxHp)}</small><small class="bf-evo">${esc(stage.name)}</small></div>
     </div>`;
@@ -309,6 +315,9 @@ function buildStage() {
     element.setAttribute('aria-label', `${monster.name}, ${monster.element}, nível ${monster.level}, estágio ${stageInfo.name}, equipe ${side === near ? 'sua' : 'adversária'}`);
     element.innerHTML = plateHtml(monster, stageInfo);
     const sprite = Anim.createSprite({ image, alt: '', element: monster.element });
+    // Tamanho da arte na arena, por espécie (só aparência; escala uniforme, entre 0,5 e 1,6).
+    const scale = Number(definition?.battleScale);
+    if (Number.isFinite(scale) && scale !== 1) sprite.style.setProperty('--art-scale', String(Math.min(1.6, Math.max(0.5, scale))));
     element.append(sprite);
     stage.unitsBox.append(element);
     const remaining = monster.remainingHp ?? result.remaining?.[side]?.[index] ?? 0;
@@ -339,6 +348,7 @@ function layoutStage() {
     style.setProperty('--size', `${Math.round(base * depth)}px`);
     style.zIndex = String(Math.round(y * 10));
   }
+  for (const unit of stage.units.values()) fitPlateName(unit.element.querySelector('.bf-name'));
   stage.fx.back.resize();
   stage.fx.front.resize();
 }

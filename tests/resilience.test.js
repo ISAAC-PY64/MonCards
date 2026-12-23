@@ -71,6 +71,14 @@ test('toda referência a espécie nos catálogos aponta para uma espécie atual'
   }
 });
 
+test('battleScale, quando existe, é uma escala uniforme razoável', () => {
+  for (const monster of catalogs.monsters) {
+    if (monster.battleScale === undefined) continue;
+    assert.equal(typeof monster.battleScale, 'number', monster.id);
+    assert.ok(monster.battleScale >= 0.5 && monster.battleScale <= 1.6, monster.id);
+  }
+});
+
 function legacyState() {
   return {
     schema: Game.SCHEMA,
