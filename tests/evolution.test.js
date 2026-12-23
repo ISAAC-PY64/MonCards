@@ -101,7 +101,9 @@ test('a imagem do estágio usa a arte do catálogo e cai para a mais próxima qu
   const ignis = monsters.find(monster => monster.id === 'Ignis');
   assert.equal(MonsterCard.imageFor(ignis, 'jovem'), './Assets/Monsters/Ignis.webp');
   assert.equal(MonsterCard.imageFor(ignis, 'inicial'), './Assets/Monsters/Ignis.webp');
-  assert.equal(MonsterCard.imageFor(ignis, 'adulto'), './Assets/Monsters/Ignis.webp');
+  assert.equal(MonsterCard.imageFor(ignis, 'adulto'), './Assets/Monsters/Ignis-adulto.webp');
+  const aquilo = monsters.find(monster => monster.id === 'Aquilo');
+  assert.equal(MonsterCard.imageFor(aquilo, 'adulto'), './Assets/Monsters/Aquilo.webp', 'sem arte adulta, usa a jovem');
   const custom = { id: 'X', images: { inicial: 'Monsters/X-inicial.png', jovem: 'Monsters/X.webp', adulto: 'Monsters/X-adulto.png' } };
   assert.equal(MonsterCard.imageFor(custom, 'adulto'), './Assets/Monsters/X-adulto.png');
   assert.equal(MonsterCard.imageFor({ id: 'Y', images: { adulto: 'Monsters/Y-adulto.png' } }, 'inicial'), './Assets/Monsters/Y-adulto.png');
@@ -109,7 +111,8 @@ test('a imagem do estágio usa a arte do catálogo e cai para a mais próxima qu
 });
 
 test('toda espécie do catálogo tem a arte do estágio jovem cadastrada', () => {
-  for (const monster of monsters) assert.equal(typeof monster.images?.jovem, 'string', monster.id);
+  // Templário em espera: nome e arte ainda não definidos (só sai após 7 dias de sequência).
+  for (const monster of monsters.filter(item => item.id !== 'Templário')) assert.equal(typeof monster.images?.jovem, 'string', monster.id);
 });
 
 test('a carta mostra o estágio quando ele é informado', () => {

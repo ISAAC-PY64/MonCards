@@ -50,6 +50,15 @@
         "level35": 4,
         "level50": 5
       }
+    },
+    "Templário": {
+      "effect": "survives one fatal hit per individual duel",
+      "keepsHpRatio": "ability values"
+    },
+    "Polektor": {
+      "effect": "every hit applies bleeding",
+      "durationTurns": 2,
+      "stacking": "refresh"
     }
   },
   "randomEvents": {
@@ -82,6 +91,9 @@
     },
     "Cryon": {
       "trigger": "start-of-individual-duel"
+    },
+    "Polektor": {
+      "bleedDuration": 2
     }
   }
 }

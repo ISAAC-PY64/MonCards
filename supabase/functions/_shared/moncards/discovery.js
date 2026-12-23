@@ -21,6 +21,9 @@
   function buyEgg(state, type, catalog) {
     const egg = catalog.eggs[type];
     if (!egg) throw Error('Tipo de ovo desconhecido.');
+    if (egg.purchasable === false || !Number.isSafeInteger(egg.price) || egg.price < 0) {
+      throw Error('Este ovo não está à venda.');
+    }
     if (!Number.isSafeInteger(state.profile.coins) || state.profile.coins < egg.price) {
       throw Error('Moedas insuficientes.');
     }

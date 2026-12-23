@@ -13,9 +13,13 @@
     Natureza: 'natureza',
     Elétrico: 'eletrico',
     Terra: 'terra',
-    Gelo: 'gelo'
+    Gelo: 'gelo',
+    Normal: 'normal'
   };
-  const rarityClasses = { Bronze: 'bronze', Prata: 'prata', Ouro: 'ouro' };
+  // Raridade do monstro (Comum, Raro, Lendário) define o metal da moldura.
+  // Bronze/Prata/Ouro continuam aceitos para catálogos antigos.
+  const rarityClasses = { Comum: 'comum', Raro: 'raro', Lendário: 'lendario', Bronze: 'bronze', Prata: 'prata', Ouro: 'ouro' };
+  const rarityLabels = { Raro: 'Raro', Lendário: 'Lendário' };
   const cardSizes = ['large', 'medium', 'small', 'mini'];
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;',
@@ -59,6 +63,10 @@
         return `O primeiro ataque reduz a VEL adversária em ${percent(value)} por 2 turnos.`;
       case 'shield':
         return `Começa cada duelo com um escudo de ${percent(value)} do HP máximo.`;
+      case 'bleed':
+        return `Todo ataque deixa o alvo sangrando: ele perde ${percent(value)} do HP máximo no fim de cada turno, por 2 turnos.`;
+      case 'lastStand':
+        return `Uma vez por duelo, resiste a um golpe fatal e fica com ${percent(value)} do HP máximo.`;
       default:
         return ability.trigger || 'Ativação automática.';
     }
@@ -130,6 +138,7 @@
         <div class="monster-card-badges">
           <span class="monster-card-level" aria-label="Nível ${level}">N${level}</span>
           ${stage ? `<span class="monster-card-stage monster-stage--${escapeHtml(stage.id)}">${escapeHtml(stage.name)}</span>` : ''}
+          ${rarityLabels[definition.cardRarity] ? `<span class="monster-card-rarity">${escapeHtml(rarityLabels[definition.cardRarity])}</span>` : ''}
         </div>
       </header>
       <div class="monster-card-illustration" data-card-section="art">

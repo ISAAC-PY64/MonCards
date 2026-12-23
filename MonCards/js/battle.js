@@ -83,7 +83,7 @@ function battleView() {
 
 const Anim = MonCardsAnimator;
 const Fx = MonCardsBattleFx;
-const ELEMENT_ICONS = { Fogo: 'fire', Água: 'water', Natureza: 'nature', Elétrico: 'electric', Terra: 'earth', Gelo: 'ice' };
+const ELEMENT_ICONS = { Fogo: 'fire', Água: 'water', Natureza: 'nature', Elétrico: 'electric', Terra: 'earth', Gelo: 'ice', Normal: 'normal' };
 
 // Posições dos pés (x %, y %, profundidade) em uma câmera superior inclinada.
 // Índice 0 = primeiro a lutar, à frente; 1 e 2 esperam atrás. "near" é a equipe de quem assiste.
@@ -131,6 +131,7 @@ function classify(entry) {
   if (action === 'derrotado') return 'defeat';
   if (action === 'entrada') return 'enter';
   if (action.startsWith('evento:')) return 'surge';
+  if (entry.effect === 'sangramento') return 'tick-bleed';
   const ability = abilityOf(entry.monsterId);
   if (ability && action.startsWith(ability.name)) {
     if (action !== ability.name && entry.healing !== undefined) return 'tick-heal';
@@ -187,6 +188,7 @@ function describe(beat) {
     case 'surge': return `${actor}: surto de energia (+10% de dano)`;
     case 'tick-heal': return `${actor}: ${entry.action} de ${entry.healing} HP`;
     case 'tick-reduce': return `${actor}: ${entry.action}`;
+    case 'tick-bleed': return `${actor} sangrou e perdeu ${entry.damage} HP`;
     default: {
       const extras = [];
       if (entry.healing !== undefined) extras.push(`recuperou ${entry.healing} HP`);
@@ -488,6 +490,7 @@ async function performAttack(entry) {
       const point = { x: where.center.x + dx / length * where.radius * 0.6, y: where.center.y + dy / length * where.radius * 0.45 };
       Fx.impact(stage.fx, element, point, { radius: where.radius, feet: where.feet, strength: entry.critical ? 1.4 : 1 });
       Fx.hitSpark(stage.fx, point, entry.critical);
+      if (entry.bleed) Fx.slashes(stage.fx, point, where.radius);
       if (entry.critical && !Anim.reduced()) Fx.shake(stage.scene, 5, Anim.speed);
       Anim.hit(target.sprite, actor.sprite, stage.scene, { critical: entry.critical });
       setHp(target, entry.targetHp);
@@ -496,6 +499,7 @@ async function performAttack(entry) {
       if (entry.critical) float(target, 'CRÍTICO!', 'crit-label', 26);
       else if (entry.elementMultiplier > 1) float(target, 'Vantagem!', 'advantage', 24);
       else if (entry.elementMultiplier < 1) float(target, 'Resistido', 'resist', 24);
+      else if (entry.bleed) float(target, 'Sangrando!', 'crit-label', 24);
     }
   });
   setActing(actor, false);
@@ -552,6 +556,12 @@ async function performBeat(beat) {
       float(unit, `+${entry.healing}`, 'heal');
       Fx.abilityEffect(stage.fx, 'heal', unit.monster.element, geometry(unit));
       return sleep(480);
+    case 'tick-bleed':
+      if (!unit) return;
+      setHp(unit, entry.hp);
+      float(unit, `-${entry.damage}`, 'damage');
+      Fx.abilityEffect(stage.fx, 'bleed', unit.monster.element, geometry(unit));
+      return sleep(420);
     case 'tick-reduce':
       if (!unit) return;
       Fx.abilityEffect(stage.fx, 'veil', unit.monster.element, geometry(unit));

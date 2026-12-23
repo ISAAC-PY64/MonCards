@@ -1,6 +1,10 @@
 {
-  "discoveryVersion": "1.0.0",
-  "starterPool": ["Ignis", "Aquilo", "Sylvi"],
+  "discoveryVersion": "1.1.0",
+  "starterPool": [
+    "Ignis",
+    "Aquilo",
+    "Sylvi"
+  ],
   "eggs": {
     "basic": {
       "price": 100,
@@ -18,7 +22,18 @@
         "Terrak": 1,
         "Granito": 1,
         "Glacius": 1,
-        "Cryon": 1
+        "Cryon": 1,
+        "Polektor": 1
+      }
+    },
+    "templario": {
+      "price": null,
+      "purchasable": false,
+      "name": "Ovo do Templário",
+      "duplicatePolicy": "keep",
+      "duplicateCoins": 50,
+      "weights": {
+        "Templário": 1
       }
     }
   }

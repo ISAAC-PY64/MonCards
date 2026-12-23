@@ -17,7 +17,8 @@ const MonCardsBattleFx = (() => {
     Natureza: { main: '#5fc15a', light: '#d2f7a4', dark: '#2f7d3a' },
     Elétrico: { main: '#ffd93b', light: '#fff7b8', dark: '#d49a00' },
     Terra: { main: '#b98a55', light: '#e6c79c', dark: '#6e4f2f' },
-    Gelo: { main: '#8fe3ff', light: '#f2fdff', dark: '#4aa6cf' }
+    Gelo: { main: '#8fe3ff', light: '#f2fdff', dark: '#4aa6cf' },
+    Normal: { main: '#ffd76a', light: '#fff8dc', dark: '#c79a2e' }
   };
   const neutral = { main: '#c9b8ff', light: '#ffffff', dark: '#6d5bb0' };
   const palette = element => palettes[element] || neutral;
@@ -47,7 +48,12 @@ const MonCardsBattleFx = (() => {
       else layer.add({ x, y, vx: rand(-40, 40) * s, vy: rand(-50, -10) * s, drag: 2, life: rand(0.5, 0.8), size: rand(3, 6) * s, shape: 'shard', color: c.main, rot: rand(0, TAU), vr: rand(-4, 4) });
     }
   };
-  const mote = (element, ...args) => (motes[element] || motes.Gelo)(...args);
+  // Normal: luz dourada, com cintilações de quatro pontas.
+  motes.Normal = (layer, x, y, c, s = 1) => {
+    if (Math.random() < 0.5) layer.add({ x, y, vx: rand(-20, 20), vy: rand(-50, -20), drag: 1, life: rand(0.5, 0.9), size: rand(3, 6) * s, shape: 'star', color: c.light, rot: rand(0, TAU), vr: rand(-3, 3), blend: 'lighter', fade: 'inout' });
+    else layer.add({ x, y, vx: rand(-30, 30) * s, vy: rand(-60, -20) * s, drag: 1.4, life: rand(0.4, 0.7), size: rand(3, 6) * s, size2: 1, shape: 'glow', color: c.main, blend: 'lighter' });
+  };
+  const mote = (element, ...args) => (motes[element] || motes.Normal)(...args);
 
   function ringAt(layer, point, color, { size = 10, size2 = 60, squash = 1, life = 0.45, line = 3, alpha = 0.9 } = {}) {
     layer.add({ x: point.x, y: point.y, size, size2, squash, life, line, alpha, shape: 'ring', color, blend: 'lighter' });
@@ -179,8 +185,16 @@ const MonCardsBattleFx = (() => {
         break;
       }
       default: {
-        head({ size: 18 * s, shape: 'glow', color: c.main, blend: 'lighter' });
-        trail(0.022, p => mote(element, fx.front, p.x + rand(-3, 3), p.y + rand(-3, 3), c, s));
+        // Normal (e qualquer elemento novo): esfera de luz dourada com uma estrela girando
+        // e um rastro de cintilações.
+        head({ size: 34 * s, shape: 'glow', color: c.dark, blend: 'lighter', alpha: 0.7, flicker: true });
+        head({ size: 20 * s, shape: 'glow', color: c.main, blend: 'lighter' });
+        head({ size: 18 * s, shape: 'star', color: c.light, blend: 'lighter', spin: 6 });
+        head({ size: 10 * s, shape: 'star', color: '#ffffff', blend: 'lighter', spin: -9 });
+        trail(0.016, p => {
+          mote('Normal', fx.front, p.x + rand(-8, 8) * s, p.y + rand(-8, 8) * s, c, s);
+          if (Math.random() < 0.4) fx.front.add({ x: p.x, y: p.y, vx: rand(-120, 120), vy: rand(-120, 120), drag: 5, life: rand(0.15, 0.3), size: rand(8, 14) * s, shape: 'streak', line: 1.6, color: c.light, blend: 'lighter' });
+        });
       }
     }
   }
@@ -262,12 +276,21 @@ const MonCardsBattleFx = (() => {
         ringAt(fx.back, feet, c.light, { size: radius * 0.3, size2: radius * 1.35, squash: 0.3, life: 0.9, line: 5, alpha: 0.8 });
         break;
       }
-      default:
+      default: {
+        // Normal: explosão de luz, com raios e estrelas.
+        const s = radius / 60;
+        fx.front.add({ x: point.x, y: point.y, size: 14 * s, size2: 40 * s * strength, rot: rand(0, TAU), vr: 1.5, life: 0.55, shape: 'star', color: c.light, blend: 'lighter' });
+        fx.front.burst(10, i => {
+          const angle = i / 10 * TAU;
+          return { x: point.x, y: point.y, vx: Math.cos(angle) * 260 * strength, vy: Math.sin(angle) * 260 * strength, drag: 6, life: 0.32, size: 22 * s, shape: 'streak', line: 2.4, color: c.light, blend: 'lighter' };
+        });
         fx.front.burst(count, () => {
           const angle = rand(0, TAU);
-          const speed = rand(80, 180);
-          return { x: point.x, y: point.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 3, life: 0.5, size: 4, shape: 'glow', color: c.main, blend: 'lighter' };
+          const speed = rand(80, 200) * strength;
+          return { x: point.x, y: point.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 3, life: rand(0.4, 0.8), size: rand(3, 6) * s, shape: Math.random() < 0.5 ? 'star' : 'glow', color: Math.random() < 0.5 ? c.main : c.light, rot: rand(0, TAU), blend: 'lighter', fade: 'inout' };
         });
+        ringAt(fx.back, feet, c.main, { size: radius * 0.3, size2: radius * 1.3, squash: 0.3, life: 0.7, line: 4, alpha: 0.7 });
+      }
     }
   }
 
@@ -364,6 +387,50 @@ const MonCardsBattleFx = (() => {
     for (let i = 0; i < 10; i++) motes.Gelo(fx.front, point.x + rand(-radius, radius) * 0.9, point.y + rand(-radius, radius) * 0.6, c);
   }
 
+  // Lâminas Ardentes: dois cortes em X sobre a borda do alvo, com faíscas e brasas.
+  function slashes(fx, point, radius) {
+    const c = palette('Fogo');
+    const s = radius / 60;
+    for (const [angle, delay] of [[-0.75, 90], [0.75, 190]]) {
+      setTimeout(() => {
+        fx.front.add({ x: point.x, y: point.y, size: 48 * s, rot: angle, life: 0.55, shape: 'slash', color: '#fffaf0', color2: 'rgba(255,110,40,.8)', fade: 'out' });
+        fx.front.burst(8, () => {
+          const a = angle + rand(-0.4, 0.4) + (Math.random() < 0.5 ? 0 : Math.PI);
+          const speed = rand(140, 280);
+          return { x: point.x, y: point.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 5, life: rand(0.2, 0.35), size: rand(8, 14) * s, shape: 'streak', line: 1.6, color: c.light, blend: 'lighter' };
+        });
+      }, delay);
+    }
+  }
+
+  // Sangramento: pequenas brasas e gotas escuras caindo do monstro, sem cobrir a arte.
+  function bleedTick(fx, point, feet, radius) {
+    const c = palette('Fogo');
+    const s = radius / 60;
+    for (let i = 0; i < 10; i++) {
+      const x = point.x + rand(-0.6, 0.6) * radius;
+      const y = point.y + rand(-0.2, 0.5) * radius;
+      fx.front.add({ x, y, vx: rand(-15, 15), vy: rand(20, 60), ay: 220, life: rand(0.4, 0.7), size: rand(2, 3.5) * s, shape: 'dot', color: Math.random() < 0.5 ? '#b3261e' : c.dark });
+      if (i % 2) fx.front.add({ x, y, vx: rand(-20, 20), vy: rand(-60, -30), drag: 1.2, life: rand(0.4, 0.7), size: rand(3, 6) * s, size2: 1, shape: 'glow', color: c.main, blend: 'lighter' });
+    }
+    ringAt(fx.back, feet, '#b3261e', { size: radius * 0.3, size2: radius * 0.9, squash: 0.3, life: 0.5, line: 3, alpha: 0.6 });
+  }
+
+  // Fé Inabalável: coluna de luz dourada, anel no chão e estrelas subindo em volta do monstro.
+  function faith(fx, point, feet, radius) {
+    const c = palette('Normal');
+    ringAt(fx.back, feet, c.main, { size: radius * 0.4, size2: radius * 1.4, squash: 0.3, life: 1, line: 5, alpha: 0.9 });
+    ringAt(fx.front, point, c.light, { size: radius * 1.2, size2: radius * 1.05, life: 0.7, line: 4, alpha: 0.8 });
+    for (let i = 0; i < 4; i++) fx.back.add({ x: point.x, y: feet.y - radius * (0.4 + i * 0.45), size: radius * 0.55, size2: radius * 0.75, life: 0.9, shape: 'glow', color: c.main, alpha: 0.45, blend: 'lighter', fade: 'inout' });
+    emitter(fx.front, {
+      x: point.x, y: point.y, life: 0.8, every: 0.03,
+      spawn: () => {
+        const angle = rand(0, TAU);
+        fx.front.add({ x: point.x + Math.cos(angle) * radius * rand(0.7, 1), y: feet.y - rand(0, radius * 0.4), vy: rand(-140, -80), life: rand(0.6, 0.9), size: rand(4, 8) * radius / 60, shape: 'star', color: Math.random() < 0.5 ? c.light : '#ffffff', rot: rand(0, TAU), blend: 'lighter', fade: 'inout' });
+      }
+    });
+  }
+
   function celebrate(fx, point, radius) {
     emitter(fx.front, {
       x: point.x, y: point.y, life: 1.2, every: 0.05,
@@ -387,7 +454,9 @@ const MonCardsBattleFx = (() => {
     quake: { motion: 'special', effect: 'quake', on: 'target', text: 'DEF reduzida' },
     guard: { motion: 'defend', effect: 'barrier', on: 'self', text: 'Guarda erguida' },
     slow: { motion: 'special', effect: 'frost', on: 'target', text: 'VEL reduzida' },
-    shield: { motion: 'defend', effect: 'barrier', on: 'self', text: 'Escudo inicial' }
+    shield: { motion: 'defend', effect: 'barrier', on: 'self', text: 'Escudo inicial' },
+    lastStand: { motion: 'defend', effect: 'faith', on: 'self', text: 'Resistiu!' },
+    bleed: { motion: 'special', effect: 'power', on: 'self' }
   };
   const abilityVisual = type => abilityVisuals[type] || { motion: 'special', effect: 'power', on: 'self' };
 
@@ -402,6 +471,8 @@ const MonCardsBattleFx = (() => {
       case 'stun': stun(fx, center, radius); break;
       case 'quake': quake(fx, element, feet, radius); break;
       case 'frost': frost(fx, center, feet, radius); break;
+      case 'faith': faith(fx, center, feet, radius); break;
+      case 'bleed': bleedTick(fx, center, feet, radius); break;
       default: aura(fx, element, { ...center, feetY: feet.y }, radius, 600);
     }
   }
@@ -440,5 +511,5 @@ const MonCardsBattleFx = (() => {
     ], { duration: 260 / speed, easing: 'ease-out' });
   }
 
-  return { palette, projectile, impact, hitSpark, aura, abilityVisual, abilityEffect, celebrate, floatText, shake };
+  return { palette, projectile, impact, hitSpark, aura, slashes, abilityVisual, abilityEffect, celebrate, floatText, shake };
 })();

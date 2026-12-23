@@ -178,6 +178,8 @@
         defenseTurns: 0,
         regen: 0,
         regenTurns: 0,
+        bleed: 0,
+        bleedTurns: 0,
         actedThisRound: false,
         elementBonus: cards.reduce((sum, card) => sum + (card.bonus?.elementDamage || 0), 0) / 100,
         resistance: cards.reduce((sum, card) => sum + (card.bonus?.resistance || 0), 0) / 100,
@@ -220,6 +222,21 @@
         monster.regenTurns--;
         if (monster.regenTurns === 0) monster.regen = 0;
         addLog(turn, side, monster, 'Raízes Vivas — cura', { healing: Math.round(healing), hp: Math.round(monster.hp), turnsLeft: monster.regenTurns });
+      }
+      // Sangramento (Lâminas Ardentes): perde parte do HP máximo no fim do próprio turno.
+      if (monster.hp > 0 && monster.bleedTurns > 0) {
+        const raw = Math.max(1, Math.round(monster.maxHp * monster.bleed));
+        // O HP tem casas decimais: o que sobraria abaixo de meio ponto conta como zero.
+        const damage = monster.hp - raw < 0.5 ? Math.round(monster.hp) : raw;
+        monster.hp = monster.hp - raw < 0.5 ? 0 : monster.hp - raw;
+        monster.bleedTurns--;
+        if (monster.bleedTurns === 0) monster.bleed = 0;
+        addLog(turn, side, monster, 'sangramento', { effect: 'sangramento', damage, hp: Math.round(monster.hp), turnsLeft: monster.bleedTurns });
+        if (monster.hp <= 0) {
+          addLog(turn, side, monster, 'derrotado');
+          active[side]++;
+          if (active[side] < 3) addLog(turn, side, teams[side][active[side]], 'entrada');
+        }
       }
       if (monster.guardTurns > 0 && --monster.guardTurns === 0) monster.guard = 0;
       if (monster.slowTurns > 0 && --monster.slowTurns === 0 && monster.slowRestore) {
@@ -324,6 +341,13 @@
           damage -= absorbed;
         }
         target.hp = Math.max(0, target.hp - damage);
+        // Fé Inabalável: uma vez por duelo, resiste a um golpe fatal e fica com parte do HP.
+        // Não sorteia nada, então não altera as batalhas sem esta habilidade.
+        if (target.hp <= 0 && target.ability.type === 'lastStand' && !target.used) {
+          target.hp = Math.max(1, Math.round(target.maxHp * abilityValue(target, target.level)));
+          target.used = true;
+          addLog(turn, enemySide, target, target.ability.name, { effect: 'resistiu ao golpe fatal', hp: Math.round(target.hp) });
+        }
 
         // First incoming attack triggers Nébulo's protection for the following hit.
         if (target.ability.type === 'reduceNext' && !target.used) {
@@ -348,6 +372,15 @@
           target.boost = abilityValue(target, target.level);
           target.used = true;
           addLog(turn, enemySide, target, target.ability.name, { nextAttackBonus: target.boost });
+        }
+
+        // Lâminas Ardentes: todo golpe deixa o alvo sangrando por 2 turnos (renova, não acumula).
+        // Não sorteia nada, então não altera as batalhas sem esta habilidade.
+        let bleedApplied = 0;
+        if (actor.ability.type === 'bleed' && target.hp > 0) {
+          bleedApplied = abilityValue(actor, actor.level);
+          target.bleed = bleedApplied;
+          target.bleedTurns = actor.effectConfig.bleedDuration ?? 2;
         }
 
         // Attacker abilities are triggered automatically on their first attack.
@@ -395,7 +428,8 @@
           critical,
           elementMultiplier: multiplier,
           targetHp: Math.round(target.hp),
-          targetShield: Math.round(target.shield)
+          targetShield: Math.round(target.shield),
+          ...(bleedApplied ? { bleed: bleedApplied } : {})
         });
 
         if (target.hp <= 0) {

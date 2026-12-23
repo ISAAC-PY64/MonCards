@@ -49,6 +49,8 @@
       }],
       discoveredSpecies: [starter],
       eggs: { basic: 0 },
+      // Recompensas que só podem ser recebidas uma vez por conta (ex.: 'egg:templario').
+      rewardsGranted: [],
       discoveryHistory: [],
       pendingDiscovery: null,
       collection: [],
@@ -155,12 +157,41 @@
 
   // ---------- sequência ----------
 
+  // Dá um ovo de recompensa. Com `once`, a conta recebe esse ovo uma única vez
+  // (estados antigos não têm `rewardsGranted`: vale como lista vazia).
+  function grantEgg(state, ctx, type, { once = false, why = '' } = {}, events) {
+    const egg = ctx.catalogs.discovery.eggs[type];
+    if (!egg) fail('Ovo de recompensa desconhecido.');
+    const key = `egg:${type}`;
+    state.rewardsGranted = state.rewardsGranted || [];
+    if (once && state.rewardsGranted.includes(key)) return null;
+    state.eggs = state.eggs || {};
+    state.eggs[type] = (state.eggs[type] || 0) + 1;
+    if (once) state.rewardsGranted.push(key);
+    events.push({ title: `${egg.name || 'Ovo'} recebido`, detail: why });
+    return type;
+  }
+
+  // Ovos "uma vez por conta" dos marcos que a sequência atual já alcançou. Serve para quem
+  // passou do marco antes de o ovo existir. A sequência precisa estar viva (estudou hoje ou ontem).
+  function catchUpStreakEggs(state, ctx, events) {
+    const streak = state.streak || {};
+    if (!(streak.lastDate === ctx.today || streak.lastDate === ctx.yesterday)) return [];
+    const granted = [];
+    for (const [days, reward] of Object.entries(rules().streakMilestones)) {
+      if (!reward.egg || !reward.eggOnce || streak.count < Number(days)) continue;
+      const type = grantEgg(state, ctx, reward.egg, { once: true, why: `Marco de sequência: ${days} dias` }, events);
+      if (type) granted.push(type);
+    }
+    return granted;
+  }
+
   function grantMilestone(state, ctx, events) {
     const n = state.streak.count;
     const reward = dep('MonCardsEconomy').streakReward(n);
     if (!reward || state.streak.claimed.includes(n)) return null;
     state.streak.claimed.push(n);
-    const granted = { days: n, coins: 0, cards: [], cosmetic: null };
+    const granted = { days: n, coins: 0, cards: [], cosmetic: null, egg: null };
     if (reward.coins) {
       addCoins(state, reward.coins, `Marco de sequência: ${n} dias`, events);
       granted.coins = reward.coins;
@@ -171,6 +202,7 @@
       granted.cosmetic = reward.cosmetic;
     }
     if (reward.chest) granted.cards = openChest(state, reward.chest, ctx, events, { free: true });
+    if (reward.egg) granted.egg = grantEgg(state, ctx, reward.egg, { once: reward.eggOnce, why: `Marco de sequência: ${n} dias` }, events);
     events.push({ title: `Recompensa de sequência — ${n} dias`, detail: JSON.stringify(reward) });
     return granted;
   }
@@ -288,6 +320,11 @@
       return { discovery: result };
     },
 
+    // Chamada pelo site ao entrar, só quando há algo a receber (ver `pendingStreakEggs`).
+    'rewards.sync'(state, payload, ctx, events) {
+      return { eggs: catchUpStreakEggs(state, ctx, events) };
+    },
+
     'discovery.dismiss'(state) {
       state.pendingDiscovery = null;
       return {};
@@ -358,6 +395,12 @@
 
   const clone = value => JSON.parse(JSON.stringify(value));
 
+  // Ovos de marco ainda não recebidos pela sequência atual (o site usa para decidir se chama rewards.sync).
+  function pendingStreakEggs(state, ctx) {
+    const probe = clone(state);
+    return catchUpStreakEggs(probe, ctx, []);
+  }
+
   // Aplica uma ação a uma cópia do estado. Nunca altera o estado recebido.
   function applyAction(state, action, payload, ctx) {
     const handler = actions[action];
@@ -381,6 +424,7 @@
     teamFromState,
     openChest,
     markStudy,
+    pendingStreakEggs,
     clone
   };
   root.MonCardsGame = api;

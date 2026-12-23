@@ -92,7 +92,9 @@ Todos os valores ficam em `shared/economy.js`:
 - **Novo jogador:** 80 moedas, itens iniciais e um monstro sorteado de `data/discovery.json`.
 - **Ovos:** o básico custa 100 moedas. Duplicatas viram 50 moedas ou um novo exemplar, conforme a escolha do jogador.
 - **Baús:** 100, 250 e 500 moedas, com proteção contra azar. A fusão custa 25 moedas.
-- **Sequência:** conta um dia com pelo menos 20 minutos de estudo geral. Tem marcos em 3, 5, 7, 10, 14, 21, 30, 45, 60, 90 e 100 dias e, depois disso, a cada 30. Quando a sequência quebra, os marcos podem ser ganhos de novo.
+- **Sequência:** conta um dia com pelo menos 20 minutos de estudo geral. Tem marcos em 3, 5, 7, 10, 14, 21, 30, 45, 60, 90 e 100 dias e, depois disso, a cada 30. Quando a sequência quebra, os marcos podem ser ganhos de novo. O marco de 7 dias também dá o **Ovo do Templário** (não vendido), uma única vez por conta (`eggOnce`, registrado em `state.rewardsGranted`); quem já estava com a sequência viva em 7+ dias recebe pela ação `rewards.sync`, chamada pelo site ao entrar.
+- **Raridade dos monstros** (`cardRarity`): Comum, Raro e Lendário (os 12 originais e o Polektor são Comuns; o Templário, do elemento Normal, é Raro). O elemento Normal não tem vantagem nem desvantagem contra ninguém.
+- **Habilidades exclusivas:** `lastStand` (Templário, Fé Inabalável) e `bleed` (Polektor, Lâminas Ardentes) não sorteiam nada no motor, para não mudar batalhas antigas.
 - **Monstros:** slots de cartas abrem nos níveis 5, 15 e 30. O nível máximo é 50, e o jogador tem no máximo 3 monstros ativos.
 - **Evolução** (em `shared/engine.js`, `evolutionStages`): o estágio é jovem no nível 15 e adulto no 30. O bônus multiplica HP, ATQ, DEF e VEL do nível, antes das cartas, e não se acumula: jovem ×1,08 e adulto ×1,15. Na Arena Equilibrada, os atributos seguem o nível da arena (25, jovem) e a aparência segue o nível real. Mudar esses valores altera o equilíbrio das batalhas e exige aumentar `rulesVersion` em `data/combat_rules.json`.
 

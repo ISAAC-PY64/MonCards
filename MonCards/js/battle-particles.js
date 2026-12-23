@@ -223,6 +223,25 @@ const MonCardsParticles = (() => {
       }
       ctx.stroke();
     },
+    slash(ctx, p, size, t) {
+      // Corte de lâmina: meia-lua fina, afiada nas pontas, que se abre rápido de um lado ao outro.
+      const reveal = Math.min(1, t * 6);
+      const half = size * reveal;
+      const left = -size;
+      const right = left + 2 * half;
+      const crescent = (bulge, inner) => {
+        ctx.beginPath();
+        ctx.moveTo(left, 0);
+        ctx.quadraticCurveTo((left + right) / 2, -size * bulge, right, 0);
+        ctx.quadraticCurveTo((left + right) / 2, -size * inner, left, 0);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ctx.fillStyle = p.color2 || 'rgba(255,90,30,.7)';
+      crescent(0.42, 0.06);
+      ctx.fillStyle = p.color;
+      crescent(0.3, 0.16);
+    },
     plus(ctx, p, size) {
       ctx.fillStyle = p.color;
       const w = size * 0.36;

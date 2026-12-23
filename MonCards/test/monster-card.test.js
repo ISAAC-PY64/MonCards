@@ -17,7 +17,7 @@ function renderFor(definition, size = 'medium') {
   }, size);
 }
 
-test('as 12 espécies compartilham a mesma estrutura visual e indicam raridade somente pela borda', () => {
+test('todas as espécies compartilham a mesma estrutura visual; a raridade aparece na borda (e no selo, se não for comum)', () => {
   const sections = ['header', 'art', 'stats', 'ability', 'description'];
 
   for (const definition of monsters) {
@@ -25,7 +25,11 @@ test('as 12 espécies compartilham a mesma estrutura visual e indicam raridade s
     const actualSections = [...html.matchAll(/data-card-section="([^"]+)"/g)].map(match => match[1]);
     assert.deepEqual(actualSections, sections, definition.name);
     assert.match(html, /monster-card-design--medium/);
-    assert.match(html, /monster-rarity--bronze/);
+    const rarityClass = { Comum: 'comum', Raro: 'raro', Lendário: 'lendario' }[definition.cardRarity];
+    assert.ok(rarityClass, `raridade inválida: ${definition.cardRarity}`);
+    assert.match(html, new RegExp(`monster-rarity--${rarityClass}`));
+    if (definition.cardRarity === 'Comum') assert.doesNotMatch(html, /monster-card-rarity/);
+    else assert.match(html, new RegExp(`class="monster-card-rarity">${definition.cardRarity}<`));
     assert.doesNotMatch(html, />Bronze</);
     assert.doesNotMatch(html, /MONCARDS ·/);
     assert.doesNotMatch(html, />HABILIDADE</);

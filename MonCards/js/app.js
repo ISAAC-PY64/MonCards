@@ -171,6 +171,17 @@ async function refreshPlayer({ force = false } = {}) {
   }
 }
 
+// Quem já tinha a sequência viva acima de um marco com ovo antes de o ovo existir recebe agora.
+// O servidor decide (rewards.sync); aqui só evitamos chamá-lo sem necessidade.
+async function claimStreakEggs() {
+  const state = App.state;
+  if (!state?.streak) return;
+  const ctx = MonCardsServer.makeContext({ now: Date.now() }, state.timeZone);
+  if (!MonCardsGame.pendingStreakEggs(state, ctx).length) return;
+  const result = await run('rewards.sync', {});
+  if (result?.eggs?.length) toast(`Você recebeu: ${result.eggs.map(type => C.discovery.eggs[type]?.name || 'ovo').join(', ')}!`);
+}
+
 async function enterGame(session) {
   if (App.loadingUser === session.user.id) return;
   App.loadingUser = session.user.id;
@@ -189,6 +200,7 @@ async function enterGame(session) {
       App.flashcards = flashcards;
       App.challenges = challenges;
       App.lastRefresh = Date.now();
+      await claimStreakEggs();
     } else {
       App.profile = null;
       App.state = null;
@@ -374,6 +386,17 @@ function monsterEntry(monster) {
     </div></div>`;
 }
 
+// Ovos que não são vendidos (recompensas, como o do marco de 7 dias de sequência).
+function specialEggsHtml(state) {
+  const owned = Object.entries(C.discovery.eggs).filter(([type, egg]) => egg.purchasable === false && (state.eggs?.[type] || 0) > 0);
+  if (!owned.length) return '';
+  return `<div class="panel special-eggs"><h2>Ovos especiais</h2>${owned.map(([type, egg]) => {
+    const species = Object.keys(egg.weights).map(id => def(id)?.name || id).join(', ');
+    return `<div class="row"><p><b>${esc(egg.name || 'Ovo especial')}</b> ×${state.eggs[type]} · contém ${esc(species)}</p>
+      <button class="btn gold" data-open-egg="${esc(type)}" ${state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div>`;
+  }).join('')}</div>`;
+}
+
 function monstersView() {
   const egg = C.discovery.eggs.basic;
   const state = App.state;
@@ -389,6 +412,7 @@ function monstersView() {
       <button class="btn alt" data-open-egg="basic" ${!state.eggs.basic || state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div>
       <label for="duplicatePolicy">Quando sair uma espécie repetida</label>
       <select id="duplicatePolicy"><option value="keep" ${policy === 'keep' ? 'selected' : ''}>Manter outro exemplar</option><option value="coins" ${policy === 'coins' ? 'selected' : ''}>Converter em ${egg.duplicateCoins} moedas</option></select></div>
+    ${specialEggsHtml(state)}
     <h2>Minha coleção de monstros</h2>
     <p class="muted">Toque em um monstro para ver a carta completa e equipar cartas de efeito.</p>
     <div class="monster-collection-grid">${state.monsters.map(monsterEntry).join('')}</div>
@@ -423,12 +447,12 @@ function cardsView() {
 function chestsView() {
   const prices = ECON.chests.prices;
   const chests = [
-    ['basico', 'Básico', '1 carta Bronze garantida', 'Baú de madeira', '🧰'],
-    ['intermediario', 'Intermediário', '3 cartas e chance de Prata', 'Baú de prata', '💎'],
-    ['avancado', 'Avançado', '5 cartas e chance de Prata ou Ouro', 'Baú real', '👑']
+    ['basico', 'Básico', '1 carta Bronze garantida', 'Baú de madeira'],
+    ['intermediario', 'Intermediário', '3 cartas e chance de Prata', 'Baú de prata'],
+    ['avancado', 'Avançado', '5 cartas e chance de Prata ou Ouro', 'Baú real']
   ];
-  return `<h1>Baús de cartas</h1><div class="chest-grid">${chests.map(([id, title, description, name, icon]) => `<article class="chest-card chest-card--${id}">
-    <div class="chest-art" aria-hidden="true">${icon}</div><span class="chest-ribbon">${name}</span><h2>${title}</h2><p>${description}</p>
+  return `<h1>Baús de cartas</h1><div class="chest-grid">${chests.map(([id, title, description, name]) => `<article class="chest-card chest-card--${id}">
+    <div class="chest-art" aria-hidden="true"><img src="./Assets/Chests/${id}.webp" alt="" width="512" height="512" decoding="async"></div><span class="chest-ribbon">${name}</span><h2>${title}</h2><p>${description}</p>
     <div class="chest-price">${prices[id]} 🪙</div><button class="btn" data-chest="${id}" ${App.state.profile.coins < prices[id] ? 'disabled' : ''}>Abrir baú</button>
   </article>`).join('')}</div>`;
 }

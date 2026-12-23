@@ -83,9 +83,38 @@
   --element-deep: #203647;
 }
 
-.monster-rarity--bronze {
+.monster-rarity--bronze,
+.monster-rarity--comum {
   --metal: #b87345;
   --metal-light: #e0ad79;
+}
+
+.monster-rarity--raro {
+  --metal: #9fb3d6;
+  --metal-light: #f1f5ff;
+}
+
+.monster-rarity--lendario {
+  --metal: #c99d35;
+  --metal-light: #ffe083;
+}
+
+.monster-element--normal {
+  --element-primary: #d9c38c;
+  --element-secondary: #fff1c7;
+  --element-deep: #2e2a24;
+}
+
+.monster-card-rarity {
+  padding: .2em .55em;
+  border-radius: 999px;
+  background: #10131bd9;
+  color: #e6ecff;
+  font-size: .9em;
+  font-weight: 800;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--metal-light);
 }
 
 .monster-rarity--prata {
@@ -669,28 +698,49 @@
   box-shadow: inset 0 0 0 3px #f4d9851a, 0 12px 26px #3023162c;
 }
 
+/* Arte do baú (Assets/Chests, fundo transparente) sobre um brilho suave da cor do baú. */
 .chest-art {
+  position: relative;
   display: grid;
-  width: 108px;
-  height: 92px;
+  width: min(100%, 150px);
+  aspect-ratio: 1;
   place-items: center;
-  margin: 8px 0 12px;
-  border: 1px solid #f3d58c72;
-  border-radius: 18px 18px 25px 25px;
-  background: linear-gradient(145deg, #d2a35a, #81532e 52%, #49342c);
-  box-shadow: inset 0 0 0 5px #38292155, 0 8px 18px #0005;
-  font-size: 48px;
+  margin: 0 0 8px;
+  --chest-glow: #f3c27a55;
+}
+
+.chest-art::before {
+  position: absolute;
+  inset: 12% 8% 4%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--chest-glow), transparent 68%);
+  content: "";
+}
+
+.chest-art img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px #0007);
+  transition: transform .2s ease;
+}
+
+.chest-card:hover .chest-art img {
+  transform: translateY(-3px) scale(1.03);
 }
 
 .chest-card--intermediario .chest-art {
-  border-color: #d7efff;
-  background: linear-gradient(145deg, #d7e6ed, #7191a9 52%, #3b5167);
+  --chest-glow: #cfe6ff55;
 }
 
 .chest-card--avancado .chest-art {
-  border-color: #ffe58f;
-  background: linear-gradient(145deg, #ffeb9d, #c99b39 52%, #7c552b);
-  box-shadow: inset 0 0 0 5px #5d442e55, 0 0 24px #f6d05c45;
+  --chest-glow: #ffd76a70;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chest-art img { transition: none; }
+  .chest-card:hover .chest-art img { transform: none; }
 }
 
 .chest-ribbon {
