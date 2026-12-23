@@ -214,9 +214,26 @@
     text.classList.add('is-clamped');
   }
 
+  // O nome fica numa linha: começa em 1,05em e diminui até 0,72em se não couber (sem quebrar a palavra).
+  function fitTitle(card) {
+    const title = card.querySelector('.monster-card-title h2');
+    if (!title || !title.clientWidth) return;
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    // Largura exata do texto (com frações de pixel) contra a largura disponível.
+    const overflows = () => range.getBoundingClientRect().width > title.getBoundingClientRect().width;
+    let size = 1.05;
+    title.style.fontSize = `${size}em`;
+    while (overflows() && size > 0.72) {
+      size = Math.max(0.72, size - 0.05);
+      title.style.fontSize = `${size.toFixed(2)}em`;
+    }
+  }
+
   // Se nem no tamanho mínimo o texto couber, a carta dá mais espaço ao texto e menos à imagem.
   function fitCard(card) {
     card.setAttribute('data-text-fit', '');
+    fitTitle(card);
     const sections = [...card.querySelectorAll('.monster-card-ability, .monster-card-description')];
     card.classList.remove('is-text-roomy');
     sections.forEach(fitSection);
@@ -252,7 +269,7 @@
     });
     const watch = root => {
       const cards = root.matches?.('[data-monster-card]') ? [root] : [...(root.querySelectorAll?.('[data-monster-card]') || [])];
-      cards.forEach(card => { if (!card.querySelector('.monster-card-description, .monster-card-ability')) return; resize.observe(card); schedule(card); });
+      cards.forEach(card => { resize.observe(card); schedule(card); });
     };
     new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => { if (node.nodeType === 1) watch(node); })))
       .observe(doc.body, { childList: true, subtree: true });

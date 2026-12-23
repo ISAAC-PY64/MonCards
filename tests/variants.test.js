@@ -18,7 +18,8 @@ const catalogs = {
   rules: require('../data/combat_rules.json'),
   battleEffects: require('../data/battle_effects.json')
 };
-const ignis = catalogs.monsters.find(monster => monster.id === 'Ignis');
+// Ignis sem variações no catálogo (o catálogo real pode ganhar variações a qualquer momento).
+const { variants: _ignored, ...ignis } = catalogs.monsters.find(monster => monster.id === 'Ignis');
 const withVariants = {
   ...ignis,
   variants: [

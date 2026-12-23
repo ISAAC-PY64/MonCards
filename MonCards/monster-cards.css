@@ -173,6 +173,16 @@
   -webkit-line-clamp: 2;
 }
 
+/* Com o ajuste do monster-card.js, o nome fica numa linha e diminui um pouco se não couber,
+   em vez de quebrar no meio da palavra. */
+.monster-card-design[data-text-fit] .monster-card-title h2 {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .monster-card-badges {
   flex: 0 0 auto;
   flex-direction: column;
