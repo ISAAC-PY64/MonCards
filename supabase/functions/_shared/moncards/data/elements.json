@@ -1,1 +1,1 @@
-{"advantages":{"Fogo":"Natureza","Natureza":"Terra","Terra":"Elétrico","Elétrico":"Água","Água":"Fogo","Gelo":"Natureza"},"multipliers":{"advantage":1.25,"disadvantage":0.8,"neutral":1.0}}
+{"advantages":{"Fogo":["Natureza","Gelo"],"Natureza":"Terra","Terra":"Elétrico","Elétrico":"Água","Água":"Fogo","Gelo":"Natureza"},"multipliers":{"advantage":1.25,"disadvantage":0.8,"neutral":1.0}}

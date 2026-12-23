@@ -72,10 +72,16 @@
     };
   }
 
+  // Em elements.advantages, cada elemento aponta para um elemento ou para uma lista deles.
+  function beats(advantages, attacker, defender) {
+    const targets = advantages[attacker];
+    return Array.isArray(targets) ? targets.includes(defender) : targets === defender;
+  }
+
   function elementMultiplier(attacker, defender, elements) {
     const advantages = elements.advantages || {};
-    if (advantages[attacker] === defender) return elements.multipliers.advantage;
-    if (advantages[defender] === attacker) return elements.multipliers.disadvantage;
+    if (beats(advantages, attacker, defender)) return elements.multipliers.advantage;
+    if (beats(advantages, defender, attacker)) return elements.multipliers.disadvantage;
     return elements.multipliers.neutral;
   }
 

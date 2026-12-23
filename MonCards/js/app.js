@@ -569,8 +569,8 @@ function onboardingScreen() {
     <p>O nome de usuário identifica você nas batalhas e não pode ser alterado depois.</p>
     <form id="onboardingForm" class="auth-form">
       <label for="username">Nome de usuário</label>
-      <input id="username" name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" value="${esc(suggestion)}" autocapitalize="none" autocomplete="username" spellcheck="false">
-      <small>Letras minúsculas, números e _ (de 3 a 20).</small>
+      <input id="username" name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="De 3 a 20 letras sem acento, números ou _" value="${esc(suggestion)}" autocapitalize="none" autocomplete="username" spellcheck="false">
+      <small>Letras sem acento, números e _ (de 3 a 20). Maiúsculas viram minúsculas.</small>
       <label for="displayName">Nome de exibição</label>
       <input id="displayName" name="displayName" required maxlength="30" value="${esc(suggestion)}">
       <button class="btn">Começar a jogar</button>
@@ -1505,6 +1505,14 @@ document.addEventListener('change', async event => {
 });
 
 document.addEventListener('input', event => {
+  const input = event.target;
+  if (input.id === 'username' && input.value !== input.value.toLowerCase()) {
+    // O nome de usuário é sempre minúsculo; mostra isso enquanto a pessoa digita, sem mover o cursor.
+    const { selectionStart, selectionEnd } = input;
+    input.value = input.value.toLowerCase();
+    try { input.setSelectionRange(selectionStart, selectionEnd); } catch {}
+    return;
+  }
   if (event.target.id !== 'cardSearch') return;
   App.cardList.query = event.target.value;
   App.cardList.limit = CARD_PAGE;
