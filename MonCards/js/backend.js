@@ -272,9 +272,10 @@ const MonCardsBackend = (() => {
     const RIVAL = 'rival_teste';
     const clampLevel = value => Math.max(1, Math.min(50, Math.round(Number(value) || 1)));
     const speciesId = monster => monster.monsterId || monster.id;
-    const newMonster = (id, level, active = false) => ({
+    const newMonster = (id, level, active = false, variant = null) => ({
       id, monsterId: id,
       instanceId: MonCardsIdentity.createInstanceId(),
+      variant: variant || MonCardsDiscovery.chooseVariant([], catalogs.monsters.find(monster => monster.id === id)),
       individualModifiers: MonCardsIdentity.generateIndividualModifiers(),
       level, xp: 0, active, images: null, equipment: []
     });
@@ -338,6 +339,21 @@ const MonCardsBackend = (() => {
           for (const monster of missing) state.monsters.push(newMonster(monster.id, target));
           state.discoveredSpecies = [...new Set([...(state.discoveredSpecies || []), ...catalogs.monsters.map(monster => monster.id)])];
           return missing.length ? `${missing.length} espécie(s) no nível ${target}` : 'Você já tinha todas as espécies';
+        });
+      },
+      // Um exemplar de cada variação de carta que ainda falta, nas espécies que têm mais de uma.
+      grantAllVariants(level) {
+        const target = clampLevel(level);
+        return editState(requireUser(), 'todas as variações', state => {
+          let added = 0;
+          for (const definition of catalogs.monsters) {
+            for (const variant of MonCardsDiscovery.variantsOf(definition)) {
+              const has = state.monsters.some(monster => speciesId(monster) === definition.id &&
+                MonCardsDiscovery.variantIdOf(definition, monster) === variant.id);
+              if (!has) { state.monsters.push(newMonster(definition.id, target, false, variant.id)); added++; }
+            }
+          }
+          return added ? `${added} variação(ões) no nível ${target}` : 'Você já tinha todas as variações';
         });
       },
       setLevel(level, { onlyActive = false } = {}) {

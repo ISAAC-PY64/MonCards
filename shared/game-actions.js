@@ -32,6 +32,7 @@
     if (!Array.isArray(pool) || !pool.length) fail('Grupo inicial de espécies ausente.');
     const identity = dep('MonCardsIdentity');
     const starter = pool[ctx.randomInt(pool.length)];
+    const starterDefinition = ctx.catalogs.monsters.find(monster => monster.id === starter);
     return {
       schema: SCHEMA,
       timeZone,
@@ -40,6 +41,7 @@
         id: starter,
         monsterId: starter,
         instanceId: identity.createInstanceId(),
+        variant: dep('MonCardsDiscovery').chooseVariant([], starterDefinition, ctx.randomInt),
         individualModifiers: identity.generateIndividualModifiers(),
         level: 1,
         xp: 0,
@@ -316,7 +318,8 @@
       const result = dep('MonCardsDiscovery').openEgg(
         state, type, { ...ctx.catalogs.discovery, monsters: ctx.catalogs.monsters }, new Date(ctx.now).toISOString()
       );
-      events.push({ title: 'Espécie descoberta', detail: `${result.speciesId}${result.duplicateConverted ? ' · duplicata convertida' : ''}` });
+      const discovered = ctx.catalogs.monsters.find(monster => monster.id === result.speciesId);
+      events.push({ title: 'Espécie descoberta', detail: `${discovered?.name || result.speciesId}${result.duplicateConverted ? ' · duplicata convertida' : ''}` });
       return { discovery: result };
     },
 
@@ -385,6 +388,8 @@
     const team = state.monsters.filter(monster => monster.active).map(monster => ({
       monsterId: speciesOf(monster),
       instanceId: monster.instanceId,
+      // Só estética: o replay usa para escolher a arte da variação.
+      ...(typeof monster.variant === 'string' ? { variant: monster.variant } : {}),
       level: monster.level,
       individualModifiers: monster.individualModifiers,
       cardIds: [...(monster.equipment || [])]

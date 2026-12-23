@@ -39,3 +39,33 @@ test('o catálogo tem as espécies esperadas, todas com ilustração no site', (
   assert.deepEqual(ids, species);
   for (const id of species.filter(id => !AWAITING_ART.includes(id))) assert.ok(fs.existsSync(path.join(root, 'MonCards', 'Assets', 'Monsters', `${id}.webp`)), id);
 });
+
+test('todas as imagens do catálogo (estágios e variações de carta) existem e entram no cache do site', () => {
+  const sw = fs.readFileSync(path.join(root, 'MonCards', 'sw.js'), 'utf8');
+  const monsters = JSON.parse(fs.readFileSync(path.join(root, 'data', 'monsters.json'), 'utf8')).monsters;
+  const checkImages = (images, label) => {
+    if (images === undefined) return;
+    assert.equal(typeof images, 'object', `${label}: imagens por estágio`);
+    for (const [stage, file] of Object.entries(images)) {
+      assert.ok(['inicial', 'jovem', 'adulto'].includes(stage), `${label}: estágio ${stage}`);
+      assert.ok(fs.existsSync(path.join(root, 'MonCards', 'Assets', file)), `${label}: ${file} não existe`);
+      assert.ok(sw.includes(`'./Assets/${file}'`), `${label}: ${file} fora do FILES do sw.js`);
+    }
+  };
+  for (const monster of monsters) {
+    checkImages(monster.images, monster.id);
+    if (monster.variants === undefined) continue;
+    assert.ok(Array.isArray(monster.variants) && monster.variants.length > 0, `${monster.id}: variants`);
+    const ids = monster.variants.map(variant => variant.id);
+    assert.equal(new Set(ids).size, ids.length, `${monster.id}: variações repetidas`);
+    for (const variant of monster.variants) {
+      const label = `${monster.id} variação ${variant.id}`;
+      assert.match(variant.id, /^[a-z0-9-]{1,32}$/i, label);
+      if (variant.name !== undefined) assert.equal(typeof variant.name, 'string', label);
+      assert.equal(typeof variant.description, 'string', `${label}: descrição`);
+      assert.ok(variant.fit === undefined || ['cover', 'contain'].includes(variant.fit), `${label}: fit`);
+      checkImages(variant.card, `${label} (carta)`);
+      checkImages(variant.battle, `${label} (batalha)`);
+    }
+  }
+});

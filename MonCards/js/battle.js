@@ -286,7 +286,7 @@ function buildStage() {
   result.teams.forEach((team, side) => team.forEach((monster, index) => {
     const definition = def(monster.id);
     const stageInfo = MonCardsEngine.evolutionStages.find(item => item.id === monster.stage) || MonCardsEngine.stageForLevel(monster.level);
-    const image = MonCardsMonsterCard.imageFor(definition || { id: monster.id }, stageInfo.id);
+    const image = MonCardsMonsterCard.battleImageFor(definition || { id: monster.id }, stageInfo.id, monster.variant);
     const element = document.createElement('button');
     element.type = 'button';
     element.className = `bf-unit bf-unit--${side === near ? 'near' : 'far'} element-${monster.element}`;

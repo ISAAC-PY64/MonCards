@@ -23,6 +23,7 @@ function devToolsView() {
         <small>Estágios: ${stages.map((stage, index) => `${esc(stage.name)} ${index < stages.length - 1 ? `${stage.minLevel}–${stages[index + 1].minLevel - 1}` : `${stage.minLevel}+`}`).join(' · ')}</small>
         <div class="dev-actions">
           <button class="btn" type="button" data-dev="species">Ganhar todas as espécies neste nível</button>
+          <button class="btn alt" type="button" data-dev="variants">Ganhar todas as variações de carta</button>
           <button class="btn alt" type="button" data-dev="levelAll">Pôr todos os meus monstros neste nível</button>
           <button class="btn alt" type="button" data-dev="levelActive">Pôr só a equipe ativa neste nível</button>
           <button class="btn alt" type="button" data-dev="activate">Ativar os 3 primeiros monstros</button>
@@ -73,6 +74,7 @@ async function devToolsClick(action) {
   const level = Number($('#devLevel')?.value);
   const tasks = {
     species: () => tools.grantAllSpecies(level),
+    variants: () => tools.grantAllVariants(level),
     levelAll: () => tools.setLevel(level),
     levelActive: () => tools.setLevel(level, { onlyActive: true }),
     activate: () => tools.activateFirstThree(),

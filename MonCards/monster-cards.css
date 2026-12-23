@@ -243,6 +243,12 @@
   filter: drop-shadow(0 5px 8px #0008);
 }
 
+/* Arte de carta com fundo próprio: preenche a moldura toda. */
+.monster-card-illustration--cover img {
+  object-fit: cover;
+  filter: none;
+}
+
 .monster-card-image-placeholder {
   position: absolute;
   display: none;

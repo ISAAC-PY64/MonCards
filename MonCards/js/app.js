@@ -54,7 +54,7 @@ const speciesOf = monster => monster.monsterId || monster.id;
 const slotsFor = level => MonCardsEconomy.slotsForLevel(level);
 const myId = () => App.session?.user?.id;
 const stageOf = monster => MonCardsEngine.stageForLevel(monster.level);
-const monsterImage = monster => MonCardsMonsterCard.imageFor(def(speciesOf(monster)), stageOf(monster).id);
+const monsterImage = monster => MonCardsMonsterCard.battleImageFor(def(speciesOf(monster)), stageOf(monster).id, monster.variant);
 
 // Guarda as evoluções que aconteceram entre o estado anterior e o novo, para mostrar a animação.
 function setState(next) {
@@ -596,13 +596,25 @@ function currentEvolution() {
   return null;
 }
 
+// Na revelação do ovo: avisa quando saiu uma variação de carta que o jogador ainda não tinha
+// de uma espécie que ele já tinha.
+function variantRevealHtml(monster) {
+  const definition = def(speciesOf(monster));
+  const variant = MonCardsMonsterCard.variantFor(definition, monster.variant);
+  if (variant.total < 2) return '';
+  const others = App.state.monsters.filter(item => speciesOf(item) === definition.id && item.instanceId !== monster.instanceId);
+  if (!others.length) return '';
+  const fresh = !others.some(item => MonCardsMonsterCard.variantFor(definition, item.variant).id === variant.id);
+  return fresh ? `<p class="monster-reveal-message">Você obteve uma variação nova da carta de <b>${esc(definition.name)}</b>!</p>` : '';
+}
+
 function evolutionDialog(evolution) {
   const definition = def(speciesOf(evolution.monster));
   const stages = MonCardsEngine.evolutionStages;
   const to = stages.find(stage => stage.id === evolution.to);
   const from = stages.find(stage => stage.id === evolution.from);
   const bonus = Math.round((to.statMultiplier - 1) * 100);
-  const image = id => esc(MonCardsMonsterCard.imageFor(definition, id));
+  const image = id => esc(MonCardsMonsterCard.battleImageFor(definition, id, evolution.monster.variant));
   return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog evolution-dialog" role="dialog" aria-modal="true" aria-labelledby="evolutionTitle" aria-describedby="evolutionText">
     <h2 class="monster-reveal-heading" id="evolutionTitle">EVOLUÇÃO!</h2>
     <div class="evolution-scene element-${esc(definition.element)}" aria-hidden="true">
@@ -644,7 +656,7 @@ function renderOverlay() {
     const found = discovery.duplicateConverted ? null : App.state.monsters.find(item => item.instanceId === discovery.instanceId);
     const content = discovery.duplicateConverted
       ? `<p class="monster-reveal-message">Espécie repetida convertida em ${C.discovery.eggs.basic.duplicateCoins} moedas.</p>`
-      : found ? `<div class="monster-reveal-card">${monsterCardHtml(found, 'large')}</div>` : '<p class="monster-reveal-message">Descoberta registrada.</p>';
+      : found ? `<div class="monster-reveal-card">${monsterCardHtml(found, 'large')}</div>${variantRevealHtml(found)}` : '<p class="monster-reveal-message">Descoberta registrada.</p>';
     root.innerHTML = `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
       <h2 class="monster-reveal-heading" id="revealTitle">${discovery.duplicateConverted ? 'RECOMPENSA DO OVO' : 'NOVO MONSTRO OBTIDO!'}</h2>${content}
       <button class="btn" type="button" data-dismiss-discovery>CONTINUAR</button></section></div>`;

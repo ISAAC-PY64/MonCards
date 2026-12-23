@@ -81,11 +81,41 @@
     adulto: ['adulto', 'jovem', 'inicial']
   };
 
-  function imageFor(definition, stageId = 'jovem') {
-    const images = definition?.images || {};
+  function stageImage(images, stageId) {
+    if (!images || typeof images !== 'object') return null;
     const order = fallbackOrder[stageId] || stageOrder;
     const found = order.find(id => typeof images[id] === 'string' && images[id]);
-    return found ? `./Assets/${images[found]}` : `./Assets/Monsters/${definition?.id}.webp`;
+    return found ? `./Assets/${images[found]}` : null;
+  }
+
+  // Arte base da espécie (a de batalha). Sem nada no catálogo, usa Monsters/<id>.webp.
+  function imageFor(definition, stageId = 'jovem') {
+    return stageImage(definition?.images, stageId) || `./Assets/Monsters/${definition?.id}.webp`;
+  }
+
+  // Variações de carta (só estética). Espécie sem `variants` tem uma variação implícita, '1'.
+  // Monstro sem `variant` (ou com uma que saiu do catálogo) é da primeira.
+  function variantsOf(definition) {
+    const list = Array.isArray(definition?.variants)
+      ? definition.variants.filter(item => item && typeof item.id === 'string' && item.id)
+      : [];
+    return list.length ? list : [{ id: '1' }];
+  }
+
+  function variantFor(definition, variantId) {
+    const list = variantsOf(definition);
+    const index = Math.max(0, list.findIndex(item => item.id === variantId));
+    return { ...list[index], number: index + 1, total: list.length };
+  }
+
+  // Arte da carta: a da variação (por estágio), senão a arte base da espécie.
+  function cardImageFor(definition, stageId = 'jovem', variantId = null) {
+    return stageImage(variantFor(definition, variantId).card, stageId) || imageFor(definition, stageId);
+  }
+
+  // Arte de batalha: a da variação, se um dia existir, senão a arte base da espécie.
+  function battleImageFor(definition, stageId = 'jovem', variantId = null) {
+    return stageImage(variantFor(definition, variantId).battle, stageId) || imageFor(definition, stageId);
   }
 
   function render(model, size = 'medium', { selectionId = null } = {}) {
@@ -103,8 +133,9 @@
     const element = escapeHtml(definition.element);
     const emoji = escapeHtml(definition.emoji || '◈');
     const stage = model.stage || null;
-    const image = escapeHtml(monster.image || imageFor(definition, stage?.id));
-    const description = escapeHtml(model.description);
+    const variant = variantFor(definition, monster.variant);
+    const image = escapeHtml(monster.image || cardImageFor(definition, stage?.id, variant.id));
+    const description = escapeHtml(variant.description || model.description);
     const level = Number(monster.level);
     const abilityName = escapeHtml(ability.name);
     const effect = escapeHtml(abilityDescription(ability, level));
@@ -141,7 +172,7 @@
           ${rarityLabels[definition.cardRarity] ? `<span class="monster-card-rarity">${escapeHtml(rarityLabels[definition.cardRarity])}</span>` : ''}
         </div>
       </header>
-      <div class="monster-card-illustration" data-card-section="art">
+      <div class="monster-card-illustration${variant.fit === 'cover' ? ' monster-card-illustration--cover' : ''}" data-card-section="art">
         <img data-monster-illustration src="${image}" alt="Ilustração de ${name}" decoding="async">
         <span class="monster-card-image-placeholder" aria-hidden="true">${emoji}</span>
       </div>
@@ -152,5 +183,5 @@
     </article>`;
   }
 
-  return { abilityDescription, imageFor, render };
+  return { abilityDescription, imageFor, cardImageFor, battleImageFor, variantFor, variantsOf, render };
 });

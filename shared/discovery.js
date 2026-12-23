@@ -49,6 +49,32 @@
     throw Error('Não foi possível sortear uma espécie do ovo.');
   }
 
+  // Variações de carta (só estética). Uma espécie sem `variants` no catálogo tem uma única
+  // variação implícita, '1'. Monstros antigos sem `variant` são da primeira variação.
+  function variantsOf(definition) {
+    const list = Array.isArray(definition?.variants)
+      ? definition.variants.filter(item => item && typeof item.id === 'string' && item.id)
+      : [];
+    return list.length ? list : [{ id: '1' }];
+  }
+
+  function variantIdOf(definition, monster) {
+    const list = variantsOf(definition);
+    return list.some(item => item.id === monster?.variant) ? monster.variant : list[0].id;
+  }
+
+  // Sorteia uma variação que o jogador ainda não tem dessa espécie; quando já tem todas, qualquer uma.
+  // Com uma só opção não consome aleatoriedade.
+  function chooseVariant(monsters, definition, randomInt = root.MonCardsIdentity.randomInt) {
+    const list = variantsOf(definition);
+    const owned = new Set((monsters || [])
+      .filter(monster => (monster.monsterId || monster.id) === definition.id)
+      .map(monster => variantIdOf(definition, monster)));
+    const missing = list.filter(item => !owned.has(item.id));
+    const pool = missing.length ? missing : list;
+    return pool.length === 1 ? pool[0].id : pool[randomInt(pool.length)].id;
+  }
+
   function openEgg(state, type, catalog, createdAt = new Date().toISOString()) {
     const egg = catalog.eggs[type];
     if (!egg || !state.eggs[type]) throw Error('Você não possui este ovo.');
@@ -63,6 +89,8 @@
       throw Error('A política de duplicatas está inválida.');
     }
     const duplicateConverted = duplicate && policy === 'coins';
+    const definition = catalog.monsters.find(monster => monster.id === speciesId);
+    const variant = duplicateConverted ? null : chooseVariant(state.monsters, definition);
 
     state.eggs[type]--;
     if (duplicateConverted) {
@@ -75,6 +103,7 @@
         id: speciesId,
         monsterId: speciesId,
         instanceId,
+        variant,
         individualModifiers: generateModifiers(),
         level: 1,
         xp: 0,
@@ -85,13 +114,13 @@
     }
 
     state.discoveredSpecies = [...new Set([...(state.discoveredSpecies || []), speciesId])];
-    const result = { speciesId, instanceId, createdAt, duplicateConverted };
+    const result = { speciesId, instanceId, createdAt, duplicateConverted, ...(variant ? { variant } : {}) };
     state.discoveryHistory = [result, ...(state.discoveryHistory || [])].slice(0, 500);
     state.pendingDiscovery = result;
     return result;
   }
 
-  const api = { buyEgg, openEgg };
+  const api = { buyEgg, openEgg, variantsOf, variantIdOf, chooseVariant };
   root.MonCardsDiscovery = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -153,6 +153,8 @@
       const monster = {
         id: definition.id,
         instanceId: entry.instanceId || null,
+        // Variação de carta: só aparência, não entra em nenhum cálculo.
+        variant: typeof entry.variant === 'string' && /^[a-z0-9-]{1,32}$/i.test(entry.variant) ? entry.variant : null,
         name: definition.name,
         element: definition.element,
         ability,
@@ -452,6 +454,7 @@
       teams: teams.map(team => team.map(monster => ({
         id: monster.id,
         instanceId: monster.instanceId,
+        ...(monster.variant ? { variant: monster.variant } : {}),
         name: monster.name,
         element: monster.element,
         level: monster.level,
