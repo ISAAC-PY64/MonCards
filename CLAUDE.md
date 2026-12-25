@@ -124,7 +124,7 @@ Todos os valores ficam em `shared/economy.js`:
 - **Flashcards de baralhos da categoria "Idioma":** 1 XP e 2 moedas por palavra, até 30 palavras por dia. A categoria é comparada sem diferenciar maiúsculas, e a recompensa sai mesmo sem monstro que possa ganhar XP (o XP vai para o jogador).
 - **Novo jogador:** 80 moedas, itens iniciais e um monstro sorteado de `data/discovery.json`.
 - **Ovos:** o básico custa 100 moedas e abre na hora (sem espera por tempo de estudo). Duplicatas viram 50 moedas ou um novo exemplar, conforme a escolha do jogador.
-- **Presente temporário** (`economy.gift`, ação `gift.claim`, botão no Início): 70 moedas, uma vez por conta (`state.rewardsGranted`, chave `gift:<id>`), até o dono pedir para encerrar (`gift: null`). Um presente novo precisa de outro `id`.
+- **Presente temporário** (`economy.gift`, ação `gift.claim`, botão no Início): desligado (`gift: null`). Quando ligado, com `{ id, coins }`, vale uma vez por conta (`state.rewardsGranted`, chave `gift:<id>`). Um presente novo precisa de outro `id`; `moedas-2026-12` (70 moedas) já foi usado.
 - **Baús:** 30, 75 e 160 moedas, com proteção contra azar. A fusão custa 10 moedas.
 - **Aposta:** no máximo 50 moedas por desafio (`maxBet`).
 - **Brilhos** (✨, `state.profile.brilhos`, nome provisório): moeda só estética. Ganha-se 1 por bloco de 10 minutos de estudo geral e 3, 10 ou 25 por missão diária, semanal ou mensal. Compra enfeites do santuário (`ornament.buy`, `ornament.show`) e deixa uma carta brilhante (`monster.shine`, 60). Nunca muda batalhas.
