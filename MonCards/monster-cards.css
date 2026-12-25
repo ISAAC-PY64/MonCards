@@ -685,10 +685,6 @@
   margin-bottom: 5px;
 }
 
-.effect-card-collection-grid .card {
-  width: 100%;
-}
-
 .equipment-modal-dialog {
   width: min(100%, 1040px);
   max-height: calc(100dvh - 28px);
@@ -730,19 +726,6 @@
 
 .monster-equipment-options > p {
   color: #e3dfeb;
-}
-
-.equipment-card-grid .equipment-card-choice {
-  min-width: 0;
-}
-
-.equipment-card-choice > button {
-  width: 100%;
-  margin-top: auto;
-}
-
-.equipment-modal-dialog .equipment-card-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 
 /* Usar outra carta do mesmo monstro como XP */
@@ -909,9 +892,7 @@
     border-radius: 16px;
   }
 
-  .monster-collection-grid,
-  .effect-card-collection-grid,
-  .equipment-card-grid {
+  .monster-collection-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1044,3 +1025,203 @@
 @keyframes hatch-flash { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes hatch-spark { 0% { opacity: 1; transform: rotate(var(--angle)) translateY(-30px); } 100% { opacity: 0; transform: rotate(var(--angle)) translateY(-170px) scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .monster-card-shine { animation: none; background-position: 50% 0; } }
+
+/* ---- cartas de efeito ----
+   Mesma família visual das cartas de monstro: corpo escuro, moldura metálica pela raridade
+   (Bronze, Prata, Ouro) e brilho na cor da categoria ou do elemento. */
+.effect-card-collection-grid,
+.equipment-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+.effect-card {
+  --tone: #9a7be0;
+  --metal: #b87345;
+  --metal-light: #f0c28e;
+  --metal-dark: #6d3f22;
+  display: flex;
+  width: 100%;
+  max-width: 270px;
+  min-width: 0;
+  margin: 0 auto;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.effect-card--prata { --metal: #9fafbf; --metal-light: #f1f6fb; --metal-dark: #55626f; }
+.effect-card--ouro { --metal: #d0a02f; --metal-light: #ffe9a3; --metal-dark: #805b10; }
+
+.effect-card--attack { --tone: #ef5a45; }
+.effect-card--defense { --tone: #4aa8ee; }
+.effect-card--hp { --tone: #6fce6a; }
+.effect-card--speed { --tone: #45c8e8; }
+.effect-card--elemental { --tone: #f2a13c; }
+.effect-card--resistance { --tone: #a874f2; }
+.effect-card--fire { --tone: #f15c3e; }
+.effect-card--water { --tone: #3eacd9; }
+.effect-card--nature { --tone: #66ae70; }
+.effect-card--electric { --tone: #e5c347; }
+.effect-card--earth { --tone: #b48057; }
+.effect-card--ice { --tone: #8bdcf4; }
+
+.effect-card-face {
+  position: relative;
+  display: flex;
+  padding: 11px;
+  overflow: hidden;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 105%, color-mix(in srgb, var(--tone) 42%, transparent), transparent 62%) padding-box,
+    linear-gradient(160deg, color-mix(in srgb, var(--tone) 26%, #1d2230), #141822 55%, #10131b) padding-box,
+    linear-gradient(140deg, var(--metal-light), var(--metal) 28%, var(--metal-dark) 52%, var(--metal) 74%, var(--metal-light)) border-box;
+  box-shadow: 0 10px 24px #100d1c47;
+  color: #f7f4ed;
+  text-align: center;
+}
+
+.effect-card--ouro .effect-card-face {
+  box-shadow: 0 10px 24px #100d1c47, 0 0 20px #e5b94a59;
+}
+
+.effect-card-head {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.effect-card-head h3 {
+  margin: 0;
+  color: #fff8e6;
+  font-family: var(--heading);
+  font-size: 17px;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.effect-card-gems {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+
+.effect-card-gems i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--metal-light);
+  background: linear-gradient(135deg, var(--metal-light), var(--metal));
+  transform: rotate(45deg);
+}
+
+.effect-card-art {
+  position: relative;
+  width: 100%;
+  margin-top: 8px;
+  overflow: hidden;
+  aspect-ratio: 5 / 4;
+  border: 2px solid var(--metal);
+  border-radius: 11px;
+  background: #11141d;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.effect-card-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.effect-card-art--emblem {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--tone) 85%, #fff) 0, color-mix(in srgb, var(--tone) 55%, transparent) 38%, transparent 70%),
+    repeating-conic-gradient(color-mix(in srgb, var(--tone) 34%, #171b27) 0 10deg, color-mix(in srgb, var(--tone) 16%, #171b27) 10deg 20deg);
+}
+
+.effect-card-art--emblem img {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: 66%;
+  margin: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 10px #0008);
+}
+
+.effect-card-count {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  padding: 3px 10px;
+  border: 1px solid var(--metal-light);
+  border-radius: 999px;
+  background: #141822e6;
+  color: #fff;
+  font-size: 14px;
+}
+
+.effect-card-rarity {
+  position: relative;
+  margin-top: -11px;
+  padding: 3px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--metal-light), var(--metal));
+  box-shadow: 0 2px 6px #0007;
+  color: #2a1c0c;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.effect-card-bonus {
+  margin-top: 9px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 850;
+  line-height: 1.15;
+  text-shadow: 0 0 14px var(--tone), 0 1px 2px #000;
+}
+
+.effect-card-face > p {
+  margin: 5px 0 2px;
+  color: #d9d5df;
+  font-size: 12px;
+}
+
+.effect-card > .btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* Em celulares, duas cartas por linha. */
+@media (max-width: 520px) {
+  .effect-card-collection-grid,
+  .equipment-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 10px;
+  }
+
+  .effect-card-face { padding: 8px; border-radius: 15px; }
+  .effect-card-head h3 { font-size: 14px; }
+  .effect-card-gems { gap: 3px; }
+  .effect-card-gems i { width: 7px; height: 7px; }
+  .effect-card-bonus { font-size: 16px; }
+  .effect-card > .btn { padding: 10px 6px; }
+}
+
+.effect-card-collection-grid > .panel,
+.equipment-card-grid > .panel {
+  grid-column: 1 / -1;
+}

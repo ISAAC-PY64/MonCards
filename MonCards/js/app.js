@@ -414,6 +414,30 @@ function bonusText(card) {
   return Object.entries(card.bonus || {}).map(([key, value]) => `+${value} ${labels[key] || key}`).join(' · ');
 }
 
+// Carta de efeito (coleção e equipamento). Moldura pela raridade, cor pela categoria ou pelo elemento.
+const EFFECT_THEMES = {
+  Ataque: 'attack', Defesa: 'defense', HP: 'hp', Velocidade: 'speed', 'Dano elemental': 'elemental', 'Resistência': 'resistance',
+  Fogo: 'fire', 'Água': 'water', Natureza: 'nature', 'Elétrico': 'electric', Terra: 'earth', Gelo: 'ice'
+};
+const EFFECT_GEMS = { Bronze: 1, Prata: 2, Ouro: 3 };
+
+function effectCardHtml(card, { count = 0, action = '' } = {}) {
+  const universal = card.compatibility === 'universal';
+  const theme = EFFECT_THEMES[universal ? card.category : card.compatibility] || 'elemental';
+  const illustrated = /\.webp$/.test(card.image || '');
+  // O nome do catálogo termina com a raridade, que já aparece na faixa.
+  const title = card.name.replace(new RegExp(`\\s+${card.rarity}$`), '');
+  return `<article class="effect-card effect-card--${theme} effect-card--${esc(card.rarity.toLowerCase())}">
+    <div class="effect-card-face">
+      <div class="effect-card-head"><h3>${esc(title)}</h3><span class="effect-card-gems" aria-hidden="true">${'<i></i>'.repeat(EFFECT_GEMS[card.rarity] || 1)}</span></div>
+      <div class="effect-card-art${illustrated ? '' : ' effect-card-art--emblem'}"><img src="./Assets/${esc(card.image)}" alt="" width="800" height="640" loading="lazy" decoding="async">${count > 1 ? `<b class="effect-card-count" aria-label="${count} cópias">×${count}</b>` : ''}</div>
+      <span class="effect-card-rarity">${esc(card.rarity)}</span>
+      <div class="effect-card-bonus">${esc(bonusText(card))}</div>
+      <p>${universal ? 'Serve em qualquer monstro' : `Só para monstros de ${esc(card.compatibility)}`}</p>
+    </div>
+    ${action}</article>`;
+}
+
 // ---------- ações no servidor ----------
 
 async function run(action, payload = {}, { quiet = false } = {}) {
@@ -912,12 +936,10 @@ function cardsView() {
     <div class="panel"><h2>Filtros</h2><div class="row">
       ${select('cardRarity', 'Raridade', rarities, filter.rarity)}${select('cardCategory', 'Categoria', categories, filter.category)}${select('cardElement', 'Elemento', elements, filter.element)}
     </div></div>
-    <div class="effect-card-collection-grid">${entries.map(({ card, count }) => `<article class="card ${esc(card.rarity)}">
-      <div class="card-head"><span>${esc(card.rarity.toUpperCase())}</span><small>${card.compatibility === 'universal' ? 'UNIVERSAL' : esc(card.compatibility.toUpperCase())}</small></div>
-      <div class="card-art"><img src="./Assets/${esc(card.image)}" alt=""></div>
-      <h3>${esc(card.name)} <span class="pill">×${count}</span></h3><div class="card-bonus">${esc(bonusText(card))}</div><p>${esc(card.description)}</p>
-      <button class="btn alt" data-fuse="${esc(card.id)}" ${count >= 3 && card.rarity !== 'Ouro' ? '' : 'disabled'}>${card.rarity === 'Ouro' ? 'Raridade máxima' : 'Fundir 3 iguais'}</button>
-    </article>`).join('') || '<p class="panel">Nenhuma carta corresponde aos filtros. Abra baús para conseguir cartas.</p>'}</div>`;
+    <div class="effect-card-collection-grid">${entries.map(({ card, count }) => safeHtml('uma carta de efeito', () => effectCardHtml(card, {
+      count,
+      action: `<button class="btn alt" data-fuse="${esc(card.id)}" ${count >= 3 && card.rarity !== 'Ouro' ? '' : 'disabled'}>${card.rarity === 'Ouro' ? 'Raridade máxima' : 'Fundir 3 iguais'}</button>`
+    }), '')).join('') || '<p class="panel">Nenhuma carta corresponde aos filtros. Abra baús para conseguir cartas.</p>'}</div>`;
 }
 
 // Os baús ficam no topo da Loja (id da seção: cartas).
@@ -1052,11 +1074,9 @@ function equipmentOptions(monster) {
     seen.add(id);
     return true;
   });
-  const choice = (card, attributes, label) => `<article class="card ${esc(card.rarity)} equipment-card-choice">
-    <div class="card-head"><span>${esc(card.category)}</span><small>${esc(card.rarity)}</small></div>
-    <div class="card-art"><img src="./Assets/${esc(card.image)}" alt=""></div>
-    <h3>${esc(card.name)}</h3><div class="card-bonus">${esc(bonusText(card))}</div><p>${esc(card.description)}</p>
-    <button class="btn alt" type="button" ${attributes}>${label}</button></article>`;
+  const choice = (card, attributes, label) => safeHtml('uma carta de efeito', () => effectCardHtml(card, {
+    action: `<button class="btn alt" type="button" ${attributes}>${label}</button>`
+  }), '');
   return `<section class="monster-equipment-options" aria-label="Cartas de efeito"><h2>Cartas de efeito</h2>
     <p>Cartas equipadas: ${equipped.length}/${slots}</p>${!slots ? `<p class="muted">O primeiro espaço é liberado no nível ${ECON.slotLevels[0]}.</p>` : ''}
     <div class="equipment-card-grid">${available.map(id => choice(cardDef(id), `data-equip="${esc(id)}" data-monster="${esc(monster.instanceId)}" ${equipped.length < slots ? '' : 'disabled'}`, 'Equipar')).join('') || '<p class="panel">Não há cartas compatíveis disponíveis.</p>'}</div>

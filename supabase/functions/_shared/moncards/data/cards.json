@@ -24,7 +24,7 @@
         "attack": 3
       },
       "description": "Bônus de 3 em ataque.",
-      "image": "Cards/Icons/attack.svg",
+      "image": "Cards/Effects/attack.webp",
       "effect": "Bônus de 3 em ataque.",
       "version": "1.0.0"
     },
@@ -38,7 +38,7 @@
         "attack": 6
       },
       "description": "Bônus de 6 em ataque.",
-      "image": "Cards/Icons/attack.svg",
+      "image": "Cards/Effects/attack.webp",
       "effect": "Bônus de 6 em ataque.",
       "version": "1.0.0"
     },
@@ -52,7 +52,7 @@
         "attack": 10
       },
       "description": "Bônus de 10 em ataque.",
-      "image": "Cards/Icons/attack.svg",
+      "image": "Cards/Effects/attack.webp",
       "effect": "Bônus de 10 em ataque.",
       "version": "1.0.0"
     },
@@ -66,7 +66,7 @@
         "defense": 3
       },
       "description": "Bônus de 3 em defesa.",
-      "image": "Cards/Icons/defense.svg",
+      "image": "Cards/Effects/defense.webp",
       "effect": "Bônus de 3 em defesa.",
       "version": "1.0.0"
     },
@@ -80,7 +80,7 @@
         "defense": 6
       },
       "description": "Bônus de 6 em defesa.",
-      "image": "Cards/Icons/defense.svg",
+      "image": "Cards/Effects/defense.webp",
       "effect": "Bônus de 6 em defesa.",
       "version": "1.0.0"
     },
@@ -94,7 +94,7 @@
         "defense": 10
       },
       "description": "Bônus de 10 em defesa.",
-      "image": "Cards/Icons/defense.svg",
+      "image": "Cards/Effects/defense.webp",
       "effect": "Bônus de 10 em defesa.",
       "version": "1.0.0"
     },
@@ -108,7 +108,7 @@
         "hp": 3
       },
       "description": "Bônus de 3 em hp.",
-      "image": "Cards/Icons/hp.svg",
+      "image": "Cards/Effects/hp.webp",
       "effect": "Bônus de 3 em hp.",
       "version": "1.0.0"
     },
@@ -122,7 +122,7 @@
         "hp": 6
       },
       "description": "Bônus de 6 em hp.",
-      "image": "Cards/Icons/hp.svg",
+      "image": "Cards/Effects/hp.webp",
       "effect": "Bônus de 6 em hp.",
       "version": "1.0.0"
     },
@@ -136,7 +136,7 @@
         "hp": 10
       },
       "description": "Bônus de 10 em hp.",
-      "image": "Cards/Icons/hp.svg",
+      "image": "Cards/Effects/hp.webp",
       "effect": "Bônus de 10 em hp.",
       "version": "1.0.0"
     },
@@ -150,7 +150,7 @@
         "speed": 3
       },
       "description": "Bônus de 3 em velocidade.",
-      "image": "Cards/Icons/speed.svg",
+      "image": "Cards/Effects/speed.webp",
       "effect": "Bônus de 3 em velocidade.",
       "version": "1.0.0"
     },
@@ -164,7 +164,7 @@
         "speed": 6
       },
       "description": "Bônus de 6 em velocidade.",
-      "image": "Cards/Icons/speed.svg",
+      "image": "Cards/Effects/speed.webp",
       "effect": "Bônus de 6 em velocidade.",
       "version": "1.0.0"
     },
@@ -178,7 +178,7 @@
         "speed": 10
       },
       "description": "Bônus de 10 em velocidade.",
-      "image": "Cards/Icons/speed.svg",
+      "image": "Cards/Effects/speed.webp",
       "effect": "Bônus de 10 em velocidade.",
       "version": "1.0.0"
     },
@@ -192,7 +192,7 @@
         "elementDamage": 3
       },
       "description": "Bônus de 3 em dano elemental.",
-      "image": "Cards/Icons/elemental.svg",
+      "image": "Cards/Effects/elemental.webp",
       "effect": "Bônus de 3 em dano elemental.",
       "version": "1.0.0"
     },
@@ -206,7 +206,7 @@
         "elementDamage": 6
       },
       "description": "Bônus de 6 em dano elemental.",
-      "image": "Cards/Icons/elemental.svg",
+      "image": "Cards/Effects/elemental.webp",
       "effect": "Bônus de 6 em dano elemental.",
       "version": "1.0.0"
     },
@@ -220,7 +220,7 @@
         "elementDamage": 10
       },
       "description": "Bônus de 10 em dano elemental.",
-      "image": "Cards/Icons/elemental.svg",
+      "image": "Cards/Effects/elemental.webp",
       "effect": "Bônus de 10 em dano elemental.",
       "version": "1.0.0"
     },
@@ -234,7 +234,7 @@
         "resistance": 3
       },
       "description": "Bônus de 3 em resistência.",
-      "image": "Cards/Icons/resistance.svg",
+      "image": "Cards/Effects/resistance.webp",
       "effect": "Bônus de 3 em resistência.",
       "version": "1.0.0"
     },
@@ -248,7 +248,7 @@
         "resistance": 6
       },
       "description": "Bônus de 6 em resistência.",
-      "image": "Cards/Icons/resistance.svg",
+      "image": "Cards/Effects/resistance.webp",
       "effect": "Bônus de 6 em resistência.",
       "version": "1.0.0"
     },
@@ -262,7 +262,7 @@
         "resistance": 10
       },
       "description": "Bônus de 10 em resistência.",
-      "image": "Cards/Icons/resistance.svg",
+      "image": "Cards/Effects/resistance.webp",
       "effect": "Bônus de 10 em resistência.",
       "version": "1.0.0"
     },
