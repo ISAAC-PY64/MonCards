@@ -130,7 +130,8 @@ main > h1,
 main > h2,
 .home-main > h2,
 .chests-section > h2,
-main > p:not(.panel) {
+main > p:not(.panel),
+.challenge-list > p:not(.panel) {
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
@@ -154,7 +155,8 @@ main > h1 {
   border-left: 5px solid var(--gold);
 }
 
-main > p:not(.panel) {
+main > p:not(.panel),
+.challenge-list > p:not(.panel) {
   margin: 0 0 14px;
   padding-right: 24px;
   background: #fdf6e6eb;
