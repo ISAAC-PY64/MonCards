@@ -3,8 +3,8 @@
   "short_name": "MonCards",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f2f8",
-  "theme_color": "#211b36",
+  "background_color": "#06284d",
+  "theme_color": "#06284d",
   "icons": [
     {
       "src": "./icon-192.png",
