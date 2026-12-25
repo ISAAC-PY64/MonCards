@@ -116,6 +116,7 @@ function inBackground(task: Promise<unknown>) {
 
 const store = {
   async getPlayer(userId: string) {
+    if (!UUID.test(userId)) return null;
     const row = check(await admin.from('game_state')
       .select('state, version, profile:profiles(user_id, username, display_name)')
       .eq('user_id', userId).maybeSingle());
@@ -154,6 +155,26 @@ const store = {
   },
   async rankedOpponents(userId: string, { trophies, limit }: { trophies: number; limit: number }) {
     return check(await admin.rpc('ranked_opponents', { p_user_id: userId, p_trophies: trophies, p_limit: limit })) || [];
+  },
+  async listFriendships(userId: string) {
+    if (!UUID.test(userId)) return [];
+    return check(await admin.from('friendships').select('requester_id, addressee_id, status').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)) || [];
+  },
+  async addFriendship(requesterId: string, addresseeId: string) {
+    const result = await admin.from('friendships').insert({ requester_id: requesterId, addressee_id: addresseeId });
+    // Os dois se convidaram ao mesmo tempo (índice único do par): lê de novo e vira amizade.
+    if (result.error?.code === '23505') throw codeError('conflict', 'conflict');
+    check(result);
+  },
+  async answerFriendship(requesterId: string, addresseeId: string, { from, status }: { from: string; status: string }) {
+    const rows = check(await admin.from('friendships').update({ status, answered_at: new Date().toISOString() })
+      .eq('requester_id', requesterId).eq('addressee_id', addresseeId).eq('status', from).select('status'));
+    if (!rows?.length) throw codeError('conflict', 'conflict');
+  },
+  async deleteFriendship(userId: string, otherId: string) {
+    for (const [requester, addressee] of [[userId, otherId], [otherId, userId]]) {
+      check(await admin.from('friendships').delete().eq('requester_id', requester).eq('addressee_id', addressee));
+    }
   },
   async pushPublicKey() {
     return (await push.config(true))!.publicKey;

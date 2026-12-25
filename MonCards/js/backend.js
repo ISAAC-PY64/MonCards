@@ -169,6 +169,9 @@ const MonCardsBackend = (() => {
           return answer.count || 0;
         }
       },
+      async friends() {
+        return check(await client.rpc('my_friends')) || [];
+      },
       async findPlayers(prefix) {
         const clean = String(prefix || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
         if (clean.length < 2) return [];
@@ -446,6 +449,18 @@ const MonCardsBackend = (() => {
         persist();
         return '6 adversários prontos na aba Ranking';
       },
+      // Os adversários do ranking convidam o jogador ou respondem ao convite dele.
+      async friendRequests() {
+        const me = requireUser();
+        const username = store.db.profiles[me].username;
+        await devTools.createRankedRivals(20);
+        for (const profile of Object.values(store.db.profiles)) {
+          if (!profile.username.startsWith('rival_ranking')) continue;
+          try { await MonCardsServer.handleAction(store, profile.user_id, 'friend.request', { username }, base()); } catch { /* já convidou ou já é amigo */ }
+        }
+        persist();
+        return 'Convites de amizade recebidos: veja a aba Amigos';
+      },
       resetRankedQuota() {
         return editState(requireUser(), 'batalhas ranqueadas', state => {
           state.daily.rankedUsed = 0;
@@ -525,6 +540,9 @@ const MonCardsBackend = (() => {
           return Object.values(store.db.ranking)
             .filter(row => (board === 'season' ? row.season === season && row.trophies > score : row.total_wins > score)).length;
         }
+      },
+      async friends() {
+        return store.myFriends(requireUser());
       },
       async findPlayers(prefix) {
         const userId = requireUser();

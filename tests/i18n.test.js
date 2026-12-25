@@ -38,7 +38,7 @@ function untranslated(text) {
 }
 
 const CODE = [
-  ...['app', 'avisos', 'backend', 'battle', 'battle-effects', 'ligas', 'sanctuary'].map(name => `MonCards/js/${name}.js`), 'MonCards/monster-card.js',
+  ...['app', 'avisos', 'backend', 'battle', 'battle-effects', 'ligas', 'amigos', 'sanctuary'].map(name => `MonCards/js/${name}.js`), 'MonCards/monster-card.js',
   ...['discovery', 'economy', 'engine', 'game-actions', 'game-server', 'missions', 'notifications', 'ranking'].map(name => `shared/${name}.js`)
 ];
 const codeTexts = () => CODE.flatMap(file => [...fromCode(file)].map(text => ({ file, text })));

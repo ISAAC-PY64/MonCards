@@ -34,11 +34,11 @@ function ornamentShopHtml() {
   const owned = new Set(App.state.profile.cosmetics || []);
   const shown = new Set(ornamentsShown());
   return `<div class="panel"><h2>Enfeites do santuário</h2>
-    <p>Você tem <b>${brilhosNow()} ✨ Brilhos</b>. Ganhe ${ECON.brilhos.perStudyBlock} a cada ${ECON.study.blockMinutes} minutos de estudo geral e mais nas missões. Eles compram enfeites e deixam cartas brilhantes: não mudam as batalhas.</p>
+    <p class="muted">Você tem <b>${brilhosNow()} Brilhos</b>. Ganhe ${ECON.brilhos.perStudyBlock} a cada ${ECON.study.blockMinutes} minutos de estudo geral e mais nas missões. Eles compram enfeites e deixam cartas brilhantes: não mudam as batalhas.</p>
     <div class="ornament-grid">${ECON.brilhos.ornaments.map(item => `<div class="ornament-item">${ornamentSvg(item.id)}<b>${esc(item.name)}</b>
       ${owned.has(item.id)
     ? `<button class="btn alt" type="button" data-show-ornament="${esc(item.id)}" data-shown="${shown.has(item.id)}" aria-label="${shown.has(item.id) ? 'Guardar' : 'Mostrar'} ${esc(item.name)}">${shown.has(item.id) ? 'Guardar' : 'Mostrar'}</button>`
-    : `<button class="btn" type="button" data-buy-ornament="${esc(item.id)}" aria-label="Comprar ${esc(item.name)} por ${item.price} Brilhos" ${brilhosNow() < item.price ? 'disabled' : ''}>${item.price} ✨</button>`}</div>`).join('')}</div></div>`;
+    : `<button class="btn" type="button" data-buy-ornament="${esc(item.id)}" aria-label="Comprar ${esc(item.name)} por ${item.price} Brilhos" ${brilhosNow() < item.price ? 'disabled' : ''}>${item.price} ${gameIcon('sparkle')}</button>`}</div>`).join('')}</div></div>`;
 }
 
 function sanctuaryHtml() {

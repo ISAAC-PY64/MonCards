@@ -9,6 +9,7 @@
   const STREAK_HOUR = 20;
   const REMINDER_WINDOW = 2; // horas em que o lembrete ainda faz sentido depois do horário escolhido
   const BATTLE_PER_DAY = 5;
+  const FRIENDS_PER_DAY = 3;
   const STUDY_HOURS = Object.freeze(Array.from({ length: 14 }, (_, index) => QUIET_END + index));
   const DEFAULTS = Object.freeze({ study: true, hour: 18, streak: true, battle: true });
 
@@ -22,6 +23,8 @@
       study: ['Hora de estudar', 'Seus monstros estão esperando para treinar com você.'],
       incoming: (name, bet) => ['Novo desafio de batalha', `${name} desafiou você${bet ? ` (aposta de ${bet} moedas)` : ''}.`],
       result: name => ['Resultado de batalha', `${name} aceitou seu desafio. Veja o resultado na aba Batalha.`],
+      'friend-request': name => ['Convite de amizade', `${name} quer ser seu amigo no MonCards.`],
+      'friend-accepted': name => ['Nova amizade', `${name} e você agora são amigos.`],
       declined: (name, bet) => ['Desafio recusado', `${name} recusou seu desafio.${bet ? ' A aposta voltou para você.' : ''}`]
     },
     en: {
@@ -32,6 +35,8 @@
       study: ['Time to study', 'Your monsters are waiting to train with you.'],
       incoming: (name, bet) => ['New battle challenge', `${name} challenged you${bet ? ` (${bet}-coin bet)` : ''}.`],
       result: name => ['Battle result', `${name} accepted your challenge. See the result in the Battle tab.`],
+      'friend-request': name => ['Friend request', `${name} wants to be your friend on MonCards.`],
+      'friend-accepted': name => ['New friend', `You and ${name} are now friends.`],
       declined: (name, bet) => ['Challenge declined', `${name} declined your challenge.${bet ? ' Your bet was returned.' : ''}`]
     }
   };
@@ -100,11 +105,15 @@
     return null;
   }
 
-  // Aviso imediato de um desafio. Devolve null se o jogador não quer ou se é noite para ele.
+  // Aviso imediato de um desafio ou de um convite de amizade. Devolve null se o jogador não quer ou se é noite para ele.
   function battleNotice(event, player, now) {
     if (!settingsOf(player.settings).battle || isQuiet(localHour(now, player.timeZone))) return null;
-    const { kind, challenge } = event;
+    const { kind, challenge, friend } = event;
     const texts = textsOf(player.settings);
+    if (friend) {
+      const [title, body] = texts[kind](friend.name);
+      return { kind: 'friend', day: root.MonCardsServer.localDate(now, player.timeZone), limit: FRIENDS_PER_DAY, tag: `friend-${friend.id}`, section: 'amigos', title, body };
+    }
     const other = kind === 'incoming' ? challenge.challenger_name : challenge.opponent_name;
     const text = ['incoming', 'result', 'declined'].includes(kind) ? texts[kind](other, challenge.bet) : null;
     if (!text) return null;

@@ -17,6 +17,7 @@
       flashcards: initial.flashcards || {},   // id -> flashcard
       ranking: initial.ranking || {},         // userId -> linha de public.ranking
       pushSubscriptions: initial.pushSubscriptions || {}, // endpoint -> { user_id, endpoint, p256dh, auth }
+      friendships: initial.friendships || {}, // 'quem convidou|convidado' -> linha de public.friendships
       activity: initial.activity || [],       // { user_id, title, detail, created_at }
       users: initial.users || {}              // somente modo local: userId -> { email, password }
     };
@@ -91,6 +92,45 @@
           .sort((a, b) => distance(a) - distance(b))
           .slice(0, limit);
       },
+      async listFriendships(userId) {
+        return clone(Object.values(db.friendships).filter(link => link.requester_id === userId || link.addressee_id === userId));
+      },
+      async addFriendship(requesterId, addresseeId) {
+        if (db.friendships[`${requesterId}|${addresseeId}`] || db.friendships[`${addresseeId}|${requesterId}`]) throw codeError('friendship exists', 'conflict');
+        db.friendships[`${requesterId}|${addresseeId}`] = { requester_id: requesterId, addressee_id: addresseeId, status: 'pending', created_at: new Date().toISOString(), answered_at: null };
+      },
+      async answerFriendship(requesterId, addresseeId, { from, status }) {
+        const link = db.friendships[`${requesterId}|${addresseeId}`];
+        if (link?.status !== from) throw codeError('friendship conflict', 'conflict');
+        Object.assign(link, { status, answered_at: new Date().toISOString() });
+      },
+      async deleteFriendship(userId, otherId) {
+        delete db.friendships[`${userId}|${otherId}`];
+        delete db.friendships[`${otherId}|${userId}`];
+      },
+      // Mesmo resultado de public.my_friends().
+      async myFriends(userId) {
+        const wins = (winner, other) => Object.values(db.challenges).filter(row => row.status === 'completed' && row.winner_id === winner &&
+          [row.challenger_id, row.opponent_id].includes(userId) && [row.challenger_id, row.opponent_id].includes(other)).length;
+        return clone(Object.values(db.friendships)
+          .filter(link => link.status !== 'declined' && (link.requester_id === userId || link.addressee_id === userId))
+          .map(link => {
+            const incoming = link.addressee_id === userId;
+            const id = incoming ? link.requester_id : link.addressee_id;
+            const { username, display_name } = db.profiles[id];
+            const friend = link.status === 'accepted';
+            const rank = db.ranking[id];
+            const state = db.states[id].state;
+            return {
+              user_id: id, username, display_name, status: link.status, incoming, since: link.answered_at || link.created_at,
+              ranking: friend && rank ? { season: rank.season, trophies: rank.trophies, best: rank.best_trophies, wins: rank.wins } : null,
+              streak: friend ? { count: state.streak?.count, lastDate: state.streak?.lastDate } : null,
+              wins: friend ? wins(userId, id) : null,
+              losses: friend ? wins(id, id) : null
+            };
+          })
+          .sort((a, b) => a.display_name.localeCompare(b.display_name)));
+      },
       async pushPublicKey() {
         return null;
       },
@@ -105,6 +145,7 @@
         delete db.states[userId];
         delete db.users[userId];
         delete db.ranking[userId];
+        for (const [key, link] of Object.entries(db.friendships)) if (link.requester_id === userId || link.addressee_id === userId) delete db.friendships[key];
         for (const [endpoint, row] of Object.entries(db.pushSubscriptions)) if (row.user_id === userId) delete db.pushSubscriptions[endpoint];
         for (const [id, deck] of Object.entries(db.decks)) if (deck.user_id === userId) delete db.decks[id];
         for (const [id, card] of Object.entries(db.flashcards)) if (card.user_id === userId) delete db.flashcards[id];

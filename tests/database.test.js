@@ -87,6 +87,26 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   assert.deepEqual([await claim('2026-12-22'), await claim('2026-12-22'), await claim('2026-12-22'), await claim('2026-12-23')], [true, true, false, true], 'limite de avisos por dia');
   await db.query(`insert into public.server_config values ('push', '{"cronSecret":"x"}')`);
 
+  // ---- amigos ----
+  await db.query(`insert into public.friendships (requester_id, addressee_id) values ($1, $2)`, [A, B]);
+  await expectError(`insert into public.friendships (requester_id, addressee_id) values ($1, $2)`, [B, A], /friendships_pair_idx/, 'só uma linha por par');
+  await as('authenticated', B);
+  r = await db.query(`select * from public.my_friends()`);
+  ok(r.rows.length === 1 && r.rows[0].username === 'ana' && r.rows[0].incoming && r.rows[0].streak === null && r.rows[0].ranking === null, 'do convite, só o nome');
+  for (const sql of ['select * from public.friendships', "update public.friendships set status = 'accepted'"]) await expectError(sql, [], /permission denied/, 'jogador não mexe na tabela de amizades');
+  await as('service_role');
+  await db.query(`update public.friendships set status = 'accepted', answered_at = now()`);
+  await as('authenticated', A);
+  r = await db.query(`select * from public.my_friends()`);
+  ok(r.rows.length === 1 && r.rows[0].username === 'bia' && !r.rows[0].incoming && !('team' in r.rows[0]) && r.rows[0].streak.count === 2 && r.rows[0].losses === 1 && r.rows[0].wins === 0, 'do amigo: sequência e placar, sem os monstros');
+  await as('service_role');
+  await db.query(`update public.friendships set status = 'declined'`);
+  await as('authenticated', A);
+  r = await db.query(`select * from public.my_friends()`);
+  ok(r.rows.length === 0, 'convite recusado some da lista');
+  await as('anon');
+  await expectError(`select * from public.my_friends()`, [], /permission denied/, 'visitante anônimo não vê amigos');
+
   // ---- como jogador logado (A) ----
   await as('authenticated', A);
   r = await db.query(`select user_id from public.game_state`);

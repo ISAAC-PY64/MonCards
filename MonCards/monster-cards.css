@@ -47,7 +47,7 @@
   pointer-events: none;
 }
 
-/* Cartas raras e lendárias: a própria arte, ampliada e esmaecida, forma o fundo da carta.
+/* A própria arte, ampliada e esmaecida, forma o fundo de todas as cartas de monstro.
    Fica abaixo de tudo (z-index -1 dentro do isolamento da carta) e um véu escuro mantém o texto legível. */
 .monster-card-design--backdrop {
   isolation: isolate;
@@ -458,10 +458,6 @@
   gap: 9px;
 }
 
-.monster-collection-entry > .monster-entry-actions {
-  width: 100%;
-}
-
 .monster-collection-entry.cosmetic-frame .monster-card-design {
   border: 2px solid #d6b65f;
   box-shadow: 0 0 20px #d6b65f35;
@@ -478,10 +474,6 @@
 .monster-progression {
   display: grid;
   gap: 4px;
-}
-
-.monster-progression small {
-  text-align: right;
 }
 
 .monster-reveal-root:empty {
@@ -643,46 +635,8 @@
   width: 100%;
 }
 
-.equipped-card-count {
-  display: block;
-  width: fit-content;
-  margin: 8px auto 0;
-  padding: 6px 11px;
-  border: 1px solid #bda56f;
-  border-radius: 999px;
-  background: #f0e5cd;
-  color: #435844;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.monster-entry-actions {
-  align-self: stretch;
-  margin: 10px 0 0;
-  padding: 12px;
-}
-
-.monster-entry-actions label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.monster-entry-actions label input {
-  flex: 0 0 auto;
-  margin: 0;
-}
-
 .monster-progression {
   margin: 10px 0 6px;
-}
-
-.collection-effect-cards {
-  margin-top: 28px;
-}
-
-.collection-effect-cards > h2 {
-  margin-bottom: 5px;
 }
 
 .equipment-modal-dialog {
@@ -851,54 +805,12 @@
   .chest-card:hover .chest-art img { transform: none; }
 }
 
-.chest-ribbon {
-  padding: 4px 11px;
-  border: 1px solid #f1d59a88;
-  border-radius: 999px;
-  background: #111a1ccc;
-  color: #f3d994;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .06em;
-}
-
-.chest-card h2,
-.chest-card h3 {
-  margin: 10px 0 2px;
-  color: #fff3d4;
-  font-family: var(--heading);
-}
-
-.chest-card p {
-  min-height: 2.8em;
-  margin: 4px 0 10px;
-  color: #e5dfd1;
-}
-
-.chest-price {
-  margin: auto 0 12px;
-  color: #f3d994;
-  font-size: 1.3rem;
-  font-weight: 850;
-}
-
-.chest-card .btn {
-  width: 100%;
-}
-
 @media (max-width: 520px) {
   .equipment-modal-dialog {
     padding: 10px;
     border-radius: 16px;
   }
 
-  .monster-collection-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .collection-monster-card {
-    width: min(100%, 270px);
-  }
 }
 
 /* ---- evolução de estágio (inicial → jovem → adulto) ----
@@ -989,9 +901,10 @@
   background: linear-gradient(115deg, transparent 22%, #ff9ecb66 36%, #fff3a688 44%, #9dfbd966 52%, #9bc4ff77 60%, transparent 74%) 0 0 / 280% 100%;
   mix-blend-mode: screen;
   pointer-events: none;
-  animation: card-shine 6s ease-in-out infinite;
+  animation: card-shine 4.5s ease-in-out infinite alternate;
 }
-@keyframes card-shine { 0%, 12% { background-position: 110% 0; } 78%, 100% { background-position: -10% 0; } }
+/* Vai e volta: a faixa nunca sai toda da carta, então recomeçar do início daria um salto. */
+@keyframes card-shine { 0%, 6% { background-position: 110% 0; } 94%, 100% { background-position: -10% 0; } }
 .monster-shine-option { margin-top: 18px; text-align: center; }
 
 /* ---------- ovo chocando ---------- */
@@ -1089,6 +1002,12 @@
 .effect-card--ouro .effect-card-face {
   box-shadow: 0 10px 24px #100d1c47, 0 0 20px #e5b94a59;
 }
+
+/* A própria arte, desfocada e escurecida, no fundo da carta inteira (como nas cartas raras de monstro). */
+.effect-card-face { isolation: isolate; }
+.effect-card-backdrop { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.effect-card-backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); filter: blur(1.5px) saturate(1.1); }
+.effect-card-backdrop::after { position: absolute; inset: 0; background: linear-gradient(180deg, #0b0d14b3 0%, #0b0d1480 30%, #0b0d14a6 58%, #0b0d14e0 100%); content: ""; }
 
 .effect-card-head {
   display: flex;
@@ -1206,4 +1125,116 @@
 .effect-card-collection-grid > .panel,
 .equipment-card-grid > .panel {
   grid-column: 1 / -1;
+}
+
+/* ---------- baús ---------- */
+.chest-ribbon { display: inline-block; padding: 3px 11px; border: 1px solid #f1d59a88; border-radius: 999px; background: #111a1ccc; color: #f3d994; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; }
+.chest-card h3 { margin: 8px 0 2px; color: #fff3d4; font-family: var(--heading); font-size: 1.15rem; }
+.chest-card p { margin: 2px 0 6px; color: #e5dfd1; line-height: 1.4; }
+.chest-card .missing-coins { color: #ffc58f; }
+.chest-info { flex: 1; margin-bottom: 14px; }
+.chest-card > .btn { position: relative; width: 100%; }
+
+/* ---------- coleção de monstros ---------- */
+.monster-collection-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.monster-collection-entry { align-content: space-between; gap: 10px; padding: 11px; }
+.monster-collection-entry.is-in-team { border-color: #4d8f5b; background: linear-gradient(145deg, #f7fbec, #e4f1d6); box-shadow: 0 0 0 1px #4d8f5b, 0 7px 18px #3a32240c; }
+.monster-collection-entry .monster-progression { width: 100%; margin: 0; }
+.monster-collection-entry .monster-progression small { white-space: nowrap; }
+
+/* Cartas pequenas: nível, estágio e números com pelo menos 11px. */
+.monster-card-design--small .monster-card-level, .monster-card-design--small .monster-card-stage, .monster-card-design--small .monster-card-rarity,
+.monster-card-design--small .monster-card-stat span { font-size: 11px; }
+.monster-card-design--small .monster-card-stat strong { font-size: max(12px, .88em); }
+
+/* Cartas pequenas demais para os números: ficam o nome, o nível e a arte. */
+@container (max-width: 138px) {
+  .monster-card-design--small .monster-card-stats, .monster-card-design--mini .monster-card-stats,
+  .monster-card-design--small .monster-card-stage, .monster-card-design--mini .monster-card-stage,
+  .monster-card-design--small .monster-card-rarity, .monster-card-design--mini .monster-card-rarity,
+  .monster-card-design--small .monster-card-element-icon, .monster-card-design--mini .monster-card-element-icon { display: none; }
+}
+
+/* ---------- carta ampliada: carta de um lado, opções do outro em telas largas ---------- */
+.monster-modal-layout { display: grid; gap: 18px; }
+.monster-modal-card { width: min(100%, 360px); margin: 0 auto; }
+.monster-modal-card .monster-progression { margin: 12px 0 4px; }
+.monster-modal-card small, .monster-modal-card .evolution-hint { color: #d8dfec; }
+.monster-modal-card .evolution-hint { margin: 0; font-size: 13px; }
+.monster-modal-options > section { margin: 0; }
+.monster-modal-options > section + section { margin-top: 20px; padding-top: 18px; border-top: 1px solid #ffffff24; }
+.monster-modal-options h2 { margin: 0 0 6px; color: #f1d59a; font-family: var(--heading); font-size: 1.2rem; }
+.monster-modal-options h3 { margin: 16px 0 10px; color: #f1d59a; font-family: var(--heading); }
+.monster-modal-options p { margin: 0 0 12px; color: #e3dfeb; }
+.monster-modal-options .equipment-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); }
+.monster-modal-options .panel { margin: 0; color: var(--ink); }
+.equipment-modal-heading { position: sticky; z-index: 6; top: -16px; margin: -16px -16px 12px; padding: 12px 16px; border-radius: 20px 20px 0 0; background: #0b3560; }
+.monster-shine-option { text-align: left; }
+@media (min-width: 760px) {
+  .monster-modal-layout { grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 24px; }
+  .monster-modal-card { position: sticky; top: 56px; }
+}
+
+/* ---------- cartas que saíram do baú ou da fusão ---------- */
+.card-reveal-dialog { width: min(100%, 720px); padding: 18px; }
+.card-reveal-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0 18px; }
+.card-reveal-item { width: min(200px, 31%); animation: card-reveal .45s cubic-bezier(.2, .8, .2, 1) calc(var(--order) * 130ms) both; }
+.card-reveal-grid[data-count="1"] .card-reveal-item { width: min(230px, 70%); }
+.card-reveal-dialog > .btn { min-width: min(100%, 220px); }
+@keyframes card-reveal { from { opacity: 0; transform: translateY(18px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .card-reveal-item { animation: none; } }
+
+.effect-card-collection-grid { margin-bottom: 14px; }
+.effect-card-collection-grid, .equipment-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 14px; }
+
+/* ---------- celular ---------- */
+@media (max-width: 650px) {
+  /* Um baú por linha, com a arte à esquerda e o preço no botão: os três cabem numa tela. */
+  .chest-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .chest-card { flex-direction: row; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 16px; text-align: left; }
+  .chest-card::before { display: none; }
+  .chest-art { flex: none; width: 82px; margin: 0; }
+  .chest-ribbon { display: none; }
+  .chest-info { min-width: 0; margin: 0; }
+  .chest-card h3 { margin-top: 0; }
+  .chest-card p { margin-bottom: 0; font-size: 14px; }
+  .chest-card .missing-coins { display: block; margin-top: 3px; }
+  .chest-card > .btn { flex: none; flex-direction: column; gap: 2px; width: 84px; padding: 8px 4px; }
+
+  .monster-active-team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+  .monster-active-team-grid > .panel { grid-column: 1 / -1; margin: 0; }
+  .monster-collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .monster-collection-entry { gap: 8px; padding: 8px; border-radius: 15px; }
+
+  .effect-card-collection-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+  .effect-card-collection-grid .effect-card-face, .card-reveal-grid .effect-card-face { padding: 6px; border-width: 2px; border-radius: 13px; }
+  .effect-card-collection-grid .effect-card-head, .card-reveal-grid .effect-card-head { min-height: 32px; justify-content: center; }
+  .effect-card-collection-grid h3, .card-reveal-grid h3 { font-size: 13px; text-align: center; }
+  .effect-card-collection-grid .effect-card-gems, .card-reveal-grid .effect-card-gems { display: none; }
+  .effect-card-collection-grid .effect-card-art, .card-reveal-grid .effect-card-art { margin-top: 4px; }
+  .effect-card-collection-grid .effect-card-bonus, .card-reveal-grid .effect-card-bonus { font-size: 14px; }
+  .effect-card-collection-grid .effect-card-face > p, .card-reveal-grid .effect-card-face > p { font-size: 11px; line-height: 1.25; }
+  .effect-card-collection-grid .effect-card > .btn { padding: 6px 4px; font-size: 13px; }
+  .monster-modal-options .equipment-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-reveal-grid { gap: 8px; }
+  .card-reveal-grid[data-count="1"] h3 { font-size: 17px; }
+}
+@media (max-width: 520px) { .equipment-modal-heading { top: -10px; margin: -10px -10px 10px; padding: 8px 12px; border-radius: 15px 15px 0 0; } }
+@media (max-width: 380px) { .chest-card { gap: 8px; } .chest-art { width: 68px; } .chest-card h3 { font-size: 1.05rem; } }
+
+/* Uma linha com folga: o "g" e o "y" do nome não são cortados. */
+.monster-card-design[data-text-fit] .monster-card-title h2 { line-height: 1.35; }
+@media (max-width: 340px) {
+  .chest-card { padding-right: 10px; }
+  .chest-art { width: 56px; }
+  .chest-card h3 { font-size: .98rem; }
+  .chest-card > .btn { width: 74px; }
+}
+/* Celular deitado: baús baixos, para caberem na tela com o botão. */
+@media (min-width: 651px) and (max-width: 950px) and (max-height: 480px) {
+  .chest-card { padding: 10px 12px 12px; }
+  .chest-art { width: 76px; margin: 0 auto; }
+  .chest-ribbon { display: none; }
+  .chest-card h3 { margin-top: 2px; }
+  .chest-info { margin-bottom: 8px; }
 }

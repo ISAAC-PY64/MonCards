@@ -463,3 +463,55 @@ test('Brilhos: estudo e missões pagam uma vez só, e a loja cobra o preço', as
   assert.equal(shiny.state.monsters[0].shine, true);
   await assert.rejects(w.act('u1', 'monster.shine', { instanceId }), /já é brilhante/);
 });
+
+test('amigos: convite, aceite, recusa, remoção e quem vê o quê', async () => {
+  const w = world();
+  for (const [id, name] of [['a', 'ana'], ['b', 'bia'], ['c', 'caio']]) await player(w, id, name);
+  const friends = id => w.store.myFriends(id);
+  assert.equal((await w.act('a', 'friend.request', { username: ' @Bia ' })).result.status, 'pending');
+  await assert.rejects(w.act('a', 'friend.request', { username: 'bia' }), /já enviou/);
+  await assert.rejects(w.act('a', 'friend.request', { username: 'ana' }), /próprio/);
+  await assert.rejects(w.act('a', 'friend.request', { username: 'ninguem' }), /não encontrado/);
+  // Quem convidou não aceita o próprio convite, nem outra pessoa.
+  await assert.rejects(w.act('a', 'friend.accept', { userId: 'b' }), /não existe mais/);
+  await assert.rejects(w.act('c', 'friend.accept', { userId: 'a' }), /não existe mais/);
+  assert.deepEqual((await friends('b')).map(item => [item.username, item.incoming, item.streak]), [['ana', true, null]]);
+  await w.act('b', 'friend.accept', { userId: 'a' });
+  const [bia] = await friends('a');
+  assert.equal(bia.status, 'accepted');
+  assert.doesNotMatch(JSON.stringify(bia), /monster|team/i, 'os monstros do amigo só aparecem na batalha');
+  await assert.rejects(w.act('b', 'friend.request', { username: 'ana' }), /já são amigos/);
+  await w.act('a', 'friend.remove', { userId: 'b' });
+  assert.deepEqual(await friends('b'), []);
+  // Recusado: não convida de novo, mas o outro pode mudar de ideia.
+  await w.act('a', 'friend.request', { username: 'caio' });
+  await w.act('c', 'friend.decline', { userId: 'a' });
+  assert.deepEqual(await friends('a'), []);
+  await assert.rejects(w.act('a', 'friend.request', { username: 'caio' }), /recusou/);
+  assert.equal((await w.act('c', 'friend.request', { username: 'ana' })).result.status, 'accepted');
+  // Pelo id (adversário de um desafio).
+  await w.act('b', 'friend.request', { userId: 'c' });
+  await assert.rejects(w.act('b', 'friend.request', { userId: 'nao-existe' }), /não encontrado/);
+  await w.act('b', 'friend.cancel', { userId: 'c' });
+  // Convite cancelado some dos dois lados; excluir a conta apaga as amizades.
+  await w.act('a', 'friend.request', { username: 'bia' });
+  await w.act('a', 'friend.cancel', { userId: 'b' });
+  assert.deepEqual(await friends('b'), []);
+  await w.act('a', 'account.delete', { confirm: 'EXCLUIR' });
+  assert.deepEqual(await friends('c'), []);
+});
+
+test('amigos: dois convites cruzados ao mesmo tempo viram amizade, e os limites valem', async () => {
+  const w = world();
+  for (const [id, name] of [['a', 'ana'], ['b', 'bia']]) await player(w, id, name);
+  const results = await Promise.all([w.act('a', 'friend.request', { username: 'bia' }), w.act('b', 'friend.request', { username: 'ana' })]);
+  assert.deepEqual(results.map(item => item.result.status).sort(), ['accepted', 'pending']);
+  assert.equal(Object.keys(w.store.db.friendships).length, 1);
+  const { max, maxPending } = globalThis.MonCardsEconomy.economy.friends;
+  for (let i = 0; i < maxPending; i++) w.store.db.friendships[`a|x${i}`] = { requester_id: 'a', addressee_id: `x${i}`, status: 'pending' };
+  await player(w, 'c', 'caio');
+  await assert.rejects(w.act('a', 'friend.request', { username: 'caio' }), /aguardando resposta/);
+  for (let i = 0; i < max; i++) w.store.db.friendships[`b|y${i}`] = { requester_id: 'b', addressee_id: `y${i}`, status: 'accepted' };
+  await w.act('c', 'friend.request', { username: 'bia' });
+  await assert.rejects(w.act('b', 'friend.accept', { userId: 'c' }), /máximo permitido/);
+});

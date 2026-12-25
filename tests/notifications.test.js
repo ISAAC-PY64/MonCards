@@ -112,3 +112,13 @@ test('idioma: a ação guarda a escolha e as notificações saem nesse idioma', 
   const event = { kind: 'incoming', challenge: { id: 'x', challenger_name: 'Ana', opponent_name: 'Bia', bet: 10 } };
   assert.equal(Rules.battleNotice(event, player({ settings }), at(15)).body, 'Ana challenged you (10-coin bet).');
 });
+
+test('convite de amizade: aviso próprio, respeitando a noite e a preferência', () => {
+  const event = { kind: 'friend-request', friend: { id: 'x', name: 'Ana' } };
+  const notice = Rules.battleNotice(event, player(), at(15));
+  assert.deepEqual([notice.kind, notice.section, notice.limit, notice.tag], ['friend', 'amigos', 3, 'friend-x']);
+  assert.match(notice.body, /Ana quer ser seu amigo/);
+  assert.equal(Rules.battleNotice({ ...event, kind: 'friend-accepted' }, player({ settings: { language: 'en' } }), at(15)).body, 'You and Ana are now friends.');
+  assert.equal(Rules.battleNotice(event, player(), at(23)), null);
+  assert.equal(Rules.battleNotice(event, player({ settings: { notifications: { battle: false } } }), at(15)), null);
+});

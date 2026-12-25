@@ -105,7 +105,7 @@ const PushNotices = {
         <label for="push-hour">Horário do lembrete</label>
         <select id="push-hour" data-push-setting="hour" ${settings.study ? '' : 'disabled'}>${MonCardsNotifications.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${MonCardsI18n.lang === 'en' ? `${hour}:00` : `${hour} h`}</option>`).join('')}</select>
         ${check('streak', 'Avisar à noite quando a sequência for acabar')}
-        ${check('battle', 'Avisar sobre desafios e resultados de batalha')}
+        ${check('battle', 'Avisar sobre batalhas e convites de amizade')}
         <p class="muted">Nada é enviado das 22 h às 8 h. Estas escolhas valem para todos os seus aparelhos.</p>
         <button class="btn alt" id="disablePush" type="button">Desativar neste aparelho</button>`
       : permission === 'default' || permission === 'granted' ? '<button class="btn" id="enablePush" type="button">Ativar notificações</button>' : ''}</div>`;

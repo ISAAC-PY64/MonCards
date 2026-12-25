@@ -1,10 +1,6 @@
 /* Batalha: listas de desafios e o palco do replay (arena com os seis monstros).
    O visual escuro fica restrito ao palco (.bf-stage) para não afetar o resto do site. */
 
-.challenge-list { display: grid; gap: 10px; }
-.challenge-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
-.challenge-item > div:first-child { flex: 1 1 220px; }
-.challenge-item .row { flex: 0 1 auto; }
 .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background: #c0392b; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
 #battleHeading:focus { outline: none; }
 
@@ -52,7 +48,7 @@
 .bf-vs { color: var(--gold); font-weight: 900; }
 .bf-meta { order: 3; flex: 1 1 100%; font-size: 12px; }
 .bf-controls { display: flex; gap: 6px; }
-.bf-controls .btn { min-height: 40px; padding: 8px 12px; background: #0f3c6c; color: #fff4d6; }
+.bf-controls .btn { min-height: 44px; padding: 8px 12px; background: #0f3c6c; color: #fff4d6; }
 .bf-controls .btn:focus-visible, .bf-result .btn:focus-visible, .bf-unit:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* ---------- arena ---------- */
@@ -422,3 +418,6 @@
 }
 
 :lang(en) .bf-unit.is-defeated .bf-hp-text::after { content: " · out"; }
+
+/* "Adicionar adversário como amigo" numa linha própria */
+.bf-result .row > [data-friend-add] { flex: 1 1 100%; }

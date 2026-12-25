@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.16.0';
+const CACHE = 'moncards-suite-v2.22.0';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
@@ -10,6 +10,7 @@ const FILES = [
   './style.css',
   './monster-cards.css',
   './battle.css',
+  './visual.css',
   './config.js',
   './vendor/supabase.js',
   './monster-card.js',
@@ -19,6 +20,7 @@ const FILES = [
   './js/avisos.js',
   './js/sanctuary.js',
   './js/ligas.js',
+  './js/amigos.js',
   './js/app.js',
   './js/battle-particles.js',
   './js/battle-effects.js',
@@ -41,6 +43,16 @@ const FILES = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
+  './Assets/Fonts/barlow-500-latin.woff2',
+  './Assets/Fonts/barlow-500-latin-ext.woff2',
+  './Assets/Fonts/barlow-700-latin.woff2',
+  './Assets/Fonts/barlow-700-latin-ext.woff2',
+  './Assets/Fonts/barlow-condensed-800-italic-latin.woff2',
+  './Assets/Fonts/barlow-condensed-800-italic-latin-ext.woff2',
+  './Assets/UI/moeda.webp',
+  './Assets/UI/brilhos.webp',
+  './Assets/UI/medalha.webp',
+  './Assets/UI/boneco-treino.webp',
   './Assets/Monsters/Ignis.webp',
   './Assets/Monsters/Magmor.webp',
   './Assets/Monsters/Aquilo.webp',

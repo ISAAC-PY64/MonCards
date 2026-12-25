@@ -34,20 +34,29 @@ function battleOpened() {
 // Um desafio com dados inesperados vira um aviso na lista, sem travar a seção Batalha.
 function challengeRow(challenge, actions) {
   return safeHtml('um desafio', () => challengeRowHtml(challenge, actions),
-    '<article class="panel challenge-item"><small>Este desafio não pôde ser exibido.</small></article>');
+    '<article class="list-row challenge-item"><small>Este desafio não pôde ser exibido.</small></article>');
 }
 
 function challengeRowHtml(challenge, actions) {
   const mine = challenge.challenger_id === myId();
   const other = mine ? challenge.opponent_name : challenge.challenger_name;
-  const expired = challenge.status === 'pending' && Date.parse(challenge.expires_at) <= Date.now();
-  return `<article class="panel challenge-item">
-    <div><b>${mine ? 'Você desafiou' : 'Desafio de'} ${esc(other)}</b><br>
-      <small>Aposta: ${challenge.bet} moedas · Arena ${esc(modeLabel(challenge.mode))} · ${esc(new Date(challenge.created_at).toLocaleString(MonCardsI18n.locale))}
-      ${challenge.status === 'pending' ? ` · ${expired ? 'expirado' : `expira em ${esc(new Date(challenge.expires_at).toLocaleDateString(MonCardsI18n.locale))}`}` : ` · ${statusLabel[challenge.status]}`}</small></div>
-    <div class="row">${actions(expired)}</div>
+  const pending = challenge.status === 'pending';
+  const expired = pending && Date.parse(challenge.expires_at) <= Date.now();
+  const when = pending ? (expired ? 'expirado' : `expira em ${esc(new Date(challenge.expires_at).toLocaleDateString(MonCardsI18n.locale, { day: '2-digit', month: '2-digit' }))}`) : esc(shortDateTime(challenge.created_at));
+  return `<article class="list-row challenge-item">
+    <div class="challenge-text"><b>${mine ? 'Você desafiou' : 'Desafio de'} ${esc(other)}</b>
+      <small>${challenge.bet ? `Aposta: ${challenge.bet} moedas` : 'Sem aposta'} · Arena ${esc(modeLabel(challenge.mode))} · ${when}</small></div>
+    <div class="item-actions">${actions(expired)}</div>
   </article>`;
 }
+
+// Selo do resultado (a cor vem do resultado, nunca do texto, que pode estar traduzido).
+function outcomePill(challenge) {
+  const kind = challenge.winner_id === null || challenge.winner_id === undefined ? 'draw' : challenge.winner_id === myId() ? 'win' : 'loss';
+  return `<b class="outcome outcome--${kind}">${outcomeFor(challenge)}</b>`;
+}
+
+const playerOptions = players => players.map(player => `<option value="${esc(player.username)}" translate="no">${esc(player.display_name)}</option>`).join('');
 
 function battleView() {
   const state = App.state;
@@ -58,29 +67,34 @@ function battleView() {
   const finished = App.challenges.filter(c => c.status !== 'pending');
   const problem = teamProblem(state);
   const ready = !problem;
+  const received = incoming.map(c => challengeRow(c, expired => expired
+    ? '<small>Expirado</small>'
+    : `<button class="btn alt" data-decline="${esc(c.id)}">Recusar</button><button class="btn gold" data-accept="${esc(c.id)}" ${ready ? '' : 'disabled'}>Aceitar e lutar</button>`)).join('');
+  const sent = outgoing.map(c => challengeRow(c, expired =>
+    `<button class="btn alt" data-cancel-challenge="${esc(c.id)}">${expired ? 'Recuperar aposta' : 'Cancelar'}</button>`)).join('');
+  const results = finished.slice(0, 30).map(c => challengeRow(c, () => c.status === 'completed'
+    ? `${outcomePill(c)}<button class="btn alt" data-watch="${esc(c.id)}">Assistir</button>`
+    : `<small>${statusLabel[c.status]}</small>`)).join('');
 
   return `<h1 tabindex="-1" id="battleHeading">Batalha</h1>
-    ${ready ? '' : `<div class="panel notice">${esc(problem)} <button class="link" data-view="monstros">Ir para Monstros</button></div>`}
+    ${ready ? '' : `<div class="panel notice notice-action"><span>${esc(problem)}</span> <button class="btn alt" data-view="monstros">Ir para Monstros</button></div>`}
+    ${received ? `<section class="panel notice"><h2>Desafios recebidos</h2>${received}</section>` : ''}
+    <div class="two">
     <form class="panel" id="challengeForm"><h2>Desafiar um jogador</h2>
-      <p class="muted">Sua equipe ativa luta contra a equipe do adversário quando ele aceitar. As equipes só são reveladas na batalha. A aposta fica retida até o resultado e volta para você se o desafio for recusado, cancelado ou expirar (${ECON.battle.challengeExpiresDays} dias).</p>
       <label for="opponentInput">Nome de usuário do adversário</label>
       <input id="opponentInput" name="opponent" list="opponentList" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ex.: ana_estuda">
-      <datalist id="opponentList"></datalist>
-      <div class="row">
-        <div><label for="betInput">Aposta (até ${ECON.battle.maxBet} moedas)</label><input id="betInput" name="bet" type="number" min="0" max="${Math.min(state.profile.coins, ECON.battle.maxBet)}" step="1" value="0" inputmode="numeric"></div>
-        <div><label for="modeInput">Arena</label><select id="modeInput" name="mode"><option value="normal">Normal — níveis reais</option><option value="balanced">Equilibrada — todos no nível ${C.rules.arenaBalancedLevel}</option></select></div>
+      <datalist id="opponentList">${playerOptions(friendsBy('accepted'))}</datalist>
+      <div class="bet-row">
+        <div><label for="betInput">Aposta (até ${ECON.battle.maxBet})</label><input id="betInput" name="bet" type="number" min="0" max="${Math.min(state.profile.coins, ECON.battle.maxBet)}" step="1" value="0" inputmode="numeric"></div>
+        <div><label for="modeInput">Arena</label><select id="modeInput" name="mode"><option value="normal">Níveis reais</option><option value="balanced">Todos no nível ${C.rules.arenaBalancedLevel}</option></select></div>
       </div>
-      <button class="btn gold" ${ready ? '' : 'disabled'}>Enviar desafio</button>
-      <small>Vencedor: +${ECON.battle.medalsForWinner} medalhas e as duas apostas. Derrota ou empate: +${ECON.battle.medalsForOthers} medalhas.</small>
+      <button class="btn gold btn-block" ${ready ? '' : 'disabled'}>Enviar desafio</button>
+      ${foldHtml('battle-help', 'Como funciona', `<p class="muted">Sua equipe ativa luta contra a equipe do adversário quando ele aceitar. As equipes só são reveladas na batalha. A aposta fica retida até o resultado e volta para você se o desafio for recusado, cancelado ou expirar (${ECON.battle.challengeExpiresDays} dias).</p>
+      <p class="muted">Vencedor: +${ECON.battle.medalsForWinner} medalhas e as duas apostas. Derrota ou empate: +${ECON.battle.medalsForOthers} medalhas.</p>`)}
     </form>
-    <h2>Desafios recebidos</h2><div class="challenge-list">${incoming.map(c => challengeRow(c, expired => expired
-      ? '<small>Expirado</small>'
-      : `<button class="btn gold" data-accept="${esc(c.id)}" ${ready ? '' : 'disabled'}>Aceitar e lutar</button><button class="btn alt" data-decline="${esc(c.id)}">Recusar</button>`)).join('') || '<p class="muted">Nenhum desafio aguardando você.</p>'}</div>
-    <h2>Desafios enviados</h2><div class="challenge-list">${outgoing.map(c => challengeRow(c, expired =>
-      `<button class="btn alt" data-cancel-challenge="${esc(c.id)}">${expired ? 'Recuperar aposta' : 'Cancelar'}</button>`)).join('') || '<p class="muted">Nenhum desafio enviado.</p>'}</div>
-    <h2>Resultados</h2><div class="challenge-list">${finished.slice(0, 30).map(c => challengeRow(c, () => c.status === 'completed'
-      ? `<b>${outcomeFor(c)}</b><button class="btn alt" data-watch="${esc(c.id)}">Assistir</button>`
-      : `<small>${statusLabel[c.status]}</small>`)).join('') || '<p class="muted">Nenhuma batalha concluída ainda.</p>'}</div>`;
+    <div class="battle-lists">
+    ${sent ? `<section class="panel"><h2>Desafios enviados</h2>${sent}</section>` : ''}
+    <section class="panel"><h2>Resultados</h2>${results || '<p class="muted">Nenhuma batalha concluída ainda.</p>'}</section></div></div>`;
 }
 
 // =====================================================================
@@ -711,20 +725,21 @@ function showResult() {
   const bet = Number(challenge.bet) || 0;
   const medals = outcome === 'win' ? ECON.battle.medalsForWinner : ECON.battle.medalsForOthers;
   const coins = !bet ? '' : outcome === 'win'
-    ? `<li>🪙 +${bet * 2} moedas (as duas apostas)</li>`
-    : outcome === 'loss' ? `<li>🪙 Aposta de ${bet} moedas perdida</li>` : `<li>🪙 Apostas devolvidas (${bet} moedas)</li>`;
+    ? `<li>${gameIcon('coin')} <span>+${bet * 2} moedas (as duas apostas)</span></li>`
+    : outcome === 'loss' ? `<li>${gameIcon('coin')} <span>Aposta de ${bet} moedas perdida</span></li>` : `<li>${gameIcon('coin')} <span>Apostas devolvidas (${bet} moedas)</span></li>`;
   // A ranqueada não dá moedas nem medalhas: mostra só os troféus.
   const rewards = challenge.ranked
     ? `<li>🏆 ${challenge.ranked.change > 0 ? '+' : ''}${Number(challenge.ranked.change)} troféus (total: ${Number(challenge.ranked.trophies)})</li>`
-    : `<li>🏅 +${medals} medalhas</li>${coins}`;
+    : `<li>${gameIcon('medal')} <span>+${medals} medalhas</span></li>${coins}`;
   const team = side => [...stage.units.values()].filter(unit => unit.side === side)
     .map(unit => `<span class="${unit.remaining > 0 ? '' : 'is-out'}">${esc(unit.monster.name)} <small>${Math.round(unit.remaining)}/${Math.round(unit.max)}</small></span>`).join('');
+  const opponent = challenge.ranked ? { username: challenge.opponent_username } : { userId: challenge.challenger_id === myId() ? challenge.opponent_id : challenge.challenger_id };
   box.innerHTML = `<div class="bf-result-card" data-outcome="${outcome}" role="status">
       <h3>${title}</h3>
       <p>${result.turns} ações${challenge.mode === 'balanced' ? ' · Arena Equilibrada' : ''}</p>
       <ul class="bf-rewards">${rewards}</ul>
       <div class="bf-survivors"><div><small>Sua equipe</small>${team(near)}</div><div><small>Adversário</small>${team(1 - near)}</div></div>
-      <div class="row"><button class="btn gold" type="button" id="bfReplay">Assistir de novo</button><button class="btn alt" type="button" id="bfCloseResult">Fechar</button></div>
+      <div class="row"><button class="btn gold" type="button" id="bfReplay">Assistir de novo</button><button class="btn alt" type="button" id="bfCloseResult">Fechar</button>${canInvite(opponent) ? `<button class="btn alt" type="button" ${inviteData(opponent)}>Adicionar adversário como amigo</button>` : ''}</div>
     </div>`;
   box.hidden = false;
   requestAnimationFrame(() => $('#bfReplay')?.focus({ preventScroll: true }));
@@ -787,7 +802,7 @@ async function battleClick(target, data) {
     return;
   }
   if (data.decline) {
-    if (!confirm('Recusar este desafio? A aposta volta para quem desafiou.')) return;
+    if (!await askConfirm('Recusar este desafio? A aposta volta para quem desafiou.', { ok: 'Recusar', danger: true })) return;
     await run('challenge.decline', { challengeId: data.decline });
     return loadChallenges();
   }
@@ -846,15 +861,17 @@ document.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }, true);
 
+// Sugestões de jogadores enquanto a pessoa digita (Batalha e Amigos).
 document.addEventListener('input', event => {
-  if (event.target.id !== 'opponentInput') return;
+  const listId = { opponentInput: 'opponentList', friendInput: 'friendPlayers' }[event.target.id];
+  if (!listId) return;
   clearTimeout(Battle.searchTimer);
   const value = event.target.value.trim().replace(/^@/, '');
   Battle.searchTimer = setTimeout(async () => {
     try {
       const players = await Backend.findPlayers(value);
-      const list = $('#opponentList');
-      if (list) list.innerHTML = players.map(player => `<option value="${esc(player.username)}" translate="no">${esc(player.display_name)}</option>`).join('');
+      const list = document.getElementById(listId);
+      if (list && players.length) list.innerHTML = playerOptions(players);
     } catch {
       // A busca é só uma sugestão; o envio valida o nome de usuário.
     }

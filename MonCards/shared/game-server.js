@@ -14,6 +14,10 @@
   //   createPlayer({ userId, username, displayName, state }) -> void (erro code 'username_taken')
   //   commit({ states, activity, challenge, flashcard, profile, ranking }) -> void (erro code 'conflict')
   //   rankedOpponents(userId, { season, trophies, limit }) -> userId[]  (três monstros ativos, troféus mais próximos primeiro)
+  //   listFriendships(userId) -> { requester_id, addressee_id, status }[]
+  //   addFriendship(requesterId, addresseeId) -> void (pendente; erro code 'conflict' se o par já existir)
+  //   answerFriendship(requesterId, addresseeId, { from, status }) -> void (erro code 'conflict' se não estiver em `from`)
+  //   deleteFriendship(userId, otherId) -> void
   //   pushPublicKey() -> string | null   (null: este servidor não envia notificações)
   //   savePushSubscription({ userId, endpoint, p256dh, auth }) -> void
   //   deletePushSubscription(userId, endpoint) -> void
@@ -335,6 +339,68 @@
     return response(player.state, player.version, { subscribed: true });
   }
 
+  // ---------- amigos ----------
+
+  const linkWith = (links, userId, otherId) => links.find(link =>
+    (link.requester_id === userId && link.addressee_id === otherId) || (link.requester_id === otherId && link.addressee_id === userId));
+
+  async function acceptFriend(store, player, userId, other, link, base) {
+    const { max } = economy().friends;
+    const total = async id => (await store.listFriendships(id)).filter(item => item.status === 'accepted').length;
+    if (await total(userId) >= max) fail(`Você já tem ${max} amigos, o máximo permitido.`);
+    if (await total(other.user_id) >= max) fail('Este jogador já tem o máximo de amigos.');
+    await store.answerFriendship(other.user_id, userId, { from: link.status, status: 'accepted' });
+    await store.commit({
+      states: [],
+      activity: [
+        { userId, title: 'Nova amizade', detail: `${other.display_name} (@${other.username})` },
+        { userId: other.user_id, title: 'Nova amizade', detail: `${player.profile.display_name} (@${player.profile.username})` }
+      ]
+    });
+    base.notify?.({ userId: other.user_id, kind: 'friend-accepted', friend: { id: userId, name: player.profile.display_name } });
+    return response(player.state, player.version, { status: 'accepted', name: other.display_name });
+  }
+
+  async function requestFriend(store, userId, payload, base) {
+    const player = await requirePlayer(store, userId);
+    // Pelo nome de usuário (formulário, link e ranking) ou pelo id (adversário de um desafio).
+    const other = payload.userId ? (await store.getPlayer(String(payload.userId)))?.profile
+      : await store.getProfileByUsername(cleanUsername(String(payload.username ?? '').trim().replace(/^@/, '')));
+    if (!other) fail('Jogador não encontrado.');
+    if (other.user_id === userId) fail('Este é o seu próprio nome de usuário.');
+    const links = await store.listFriendships(userId);
+    const link = linkWith(links, userId, other.user_id);
+    if (link?.status === 'accepted') fail('Vocês já são amigos.');
+    // A outra pessoa já tinha convidado (mesmo que o convite tenha sido recusado): vira amizade.
+    if (link && link.requester_id === other.user_id) return acceptFriend(store, player, userId, other, link, base);
+    if (link?.status === 'pending') fail('Você já enviou um convite para este jogador.');
+    if (link) fail('Este jogador recusou seu convite. Se mudar de ideia, ele pode convidar você.');
+    const { max, maxPending } = economy().friends;
+    if (links.filter(item => item.status === 'accepted').length >= max) fail(`Você já tem ${max} amigos, o máximo permitido.`);
+    if (links.filter(item => item.status === 'pending' && item.requester_id === userId).length >= maxPending) fail(`Você já tem ${maxPending} convites aguardando resposta.`);
+    await store.addFriendship(userId, other.user_id);
+    base.notify?.({ userId: other.user_id, kind: 'friend-request', friend: { id: userId, name: player.profile.display_name } });
+    return response(player.state, player.version, { status: 'pending', name: other.display_name });
+  }
+
+  // answer: 'accept' | 'decline' (convite recebido), 'cancel' (convite enviado) | 'remove' (amizade)
+  async function answerFriend(store, userId, payload, base, answer) {
+    const player = await requirePlayer(store, userId);
+    const otherId = String(payload.userId || '');
+    const link = linkWith(await store.listFriendships(userId), userId, otherId);
+    if (answer === 'remove') {
+      if (link?.status !== 'accepted') fail('Vocês não são mais amigos.');
+    } else if (link?.status !== 'pending' || (link.requester_id === userId) !== (answer === 'cancel')) fail('Este convite não existe mais.');
+    if (answer === 'accept') {
+      const other = await store.getPlayer(otherId);
+      if (!other) fail('Jogador não encontrado.');
+      return acceptFriend(store, player, userId, other.profile, link, base);
+    }
+    if (answer === 'decline') await store.answerFriendship(otherId, userId, { from: 'pending', status: 'declined' });
+    else await store.deleteFriendship(userId, otherId);
+    return response(player.state, player.version, { status: answer });
+  }
+
   // ---------- ações do servidor ----------
 
   const serverActions = {
@@ -414,6 +480,12 @@
       return response(player.state, player.version, { subscribed: false });
     },
 
+    'friend.request': requestFriend,
+    'friend.accept': (store, userId, payload, base) => answerFriend(store, userId, payload, base, 'accept'),
+    'friend.decline': (store, userId, payload, base) => answerFriend(store, userId, payload, base, 'decline'),
+    'friend.cancel': (store, userId, payload, base) => answerFriend(store, userId, payload, base, 'cancel'),
+    'friend.remove': (store, userId, payload, base) => answerFriend(store, userId, payload, base, 'remove'),
+
     'challenge.create': createChallenge,
     'challenge.accept': (store, userId, payload, base) => answerChallenge(store, userId, payload, base, 'accept'),
     'challenge.decline': (store, userId, payload, base) => answerChallenge(store, userId, payload, base, 'decline'),
@@ -453,7 +525,8 @@
   }
 
   // base: { now, catalogs, random(), randomInt(n), uuid(), notify?(event) }
-  // notify recebe { userId, kind: 'incoming' | 'result' | 'declined', challenge } depois de gravar.
+  // notify recebe { userId, kind: 'incoming' | 'result' | 'declined', challenge } ou
+  // { userId, kind: 'friend-request' | 'friend-accepted', friend: { id, name } }, depois de gravar.
   async function handleAction(rawStore, userId, action, payload, base, { attempts = 3 } = {}) {
     const store = withStateUpgrade(rawStore, base && base.catalogs);
     if (typeof userId !== 'string' || !userId) fail('Sessão inválida.', 'unauthorized', 401);

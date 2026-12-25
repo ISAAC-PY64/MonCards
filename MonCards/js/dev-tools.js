@@ -41,6 +41,7 @@ function devToolsView() {
         <div class="dev-actions">
           <button class="btn alt" type="button" data-dev="rankedRivals">Criar 6 adversários (usa o nível ao lado)</button>
           <button class="btn alt" type="button" data-dev="rankedQuota">Liberar as batalhas ranqueadas de hoje</button>
+          <button class="btn alt" type="button" data-dev="friendRequests">Receber convites de amizade</button>
         </div>
         <h2>Notificações</h2>
         <div class="dev-actions">
@@ -116,6 +117,7 @@ async function devToolsClick(action) {
     egg: () => tools.addEgg(),
     cards: () => tools.addAllCards(),
     rankedRivals: () => tools.createRankedRivals(level),
+    friendRequests: () => tools.friendRequests(),
     rankedQuota: () => tools.resetRankedQuota()
   };
   if (!tasks[action]) return;

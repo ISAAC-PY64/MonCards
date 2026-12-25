@@ -43,12 +43,21 @@ test('a página de privacidade existe e é citada no cadastro', () => {
 });
 
 test('dados vindos de outros jogadores passam por esc() antes de virar HTML', () => {
-  const battle = read('js/battle.js') + read('js/ligas.js');
+  const battle = read('js/battle.js') + read('js/ligas.js') +
+    // toast() mostra texto puro, e askConfirm() (app.js) escapa a mensagem inteira.
+    read('js/amigos.js').split('\n').filter(line => !/toast\(|askConfirm\(/.test(line)).join('\n');
   for (const field of ['challenger_name', 'opponent_name', 'display_name', 'username']) {
     for (const match of battle.matchAll(new RegExp(`\\$\\{[^}]*\\b${field}\\b[^}]*\\}`, 'g'))) {
-      assert.match(match[0], /esc\(/, `${field} usado sem esc(): ${match[0]}`);
+      assert.match(match[0], /esc\(|encodeURIComponent\(/, `${field} usado sem esc(): ${match[0]}`);
     }
   }
+});
+
+test('a janela de confirmação escapa o texto que recebe', () => {
+  const source = read('js/app.js');
+  const dialog = source.slice(source.indexOf('function askConfirm'), source.indexOf('\n}\n', source.indexOf('function askConfirm')));
+  assert.match(dialog, /esc\(text\.slice\(0, cut\)\)/);
+  assert.match(dialog, /esc\(line\)/);
 });
 
 test('o login é só por e-mail e senha (sem login social nesta versão)', () => {

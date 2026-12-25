@@ -52,6 +52,8 @@
     }),
     // Depois de 100 dias, a cada 30 dias de sequência.
     streakRepeat: Object.freeze({ after: 100, every: 30, reward: Object.freeze({ coins: 200, chest: 'intermediario' }) }),
+    // Amizades: limite de amigos e de convites enviados aguardando resposta.
+    friends: Object.freeze({ max: 100, maxPending: 30 }),
     battle: Object.freeze({
       medalsForWinner: 10,
       medalsForOthers: 3,
