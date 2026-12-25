@@ -1140,25 +1140,6 @@
   object-fit: cover;
 }
 
-.effect-card-art--emblem {
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--tone) 85%, #fff) 0, color-mix(in srgb, var(--tone) 55%, transparent) 38%, transparent 70%),
-    repeating-conic-gradient(color-mix(in srgb, var(--tone) 34%, #171b27) 0 10deg, color-mix(in srgb, var(--tone) 16%, #171b27) 10deg 20deg);
-}
-
-.effect-card-art--emblem img {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: 66%;
-  margin: auto;
-  aspect-ratio: 1;
-  object-fit: contain;
-  filter: drop-shadow(0 5px 10px #0008);
-}
-
 .effect-card-count {
   position: absolute;
   right: 7px;

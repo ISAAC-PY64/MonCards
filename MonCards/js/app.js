@@ -424,13 +424,12 @@ const EFFECT_GEMS = { Bronze: 1, Prata: 2, Ouro: 3 };
 function effectCardHtml(card, { count = 0, action = '' } = {}) {
   const universal = card.compatibility === 'universal';
   const theme = EFFECT_THEMES[universal ? card.category : card.compatibility] || 'elemental';
-  const illustrated = /\.webp$/.test(card.image || '');
   // O nome do catálogo termina com a raridade, que já aparece na faixa.
   const title = card.name.replace(new RegExp(`\\s+${card.rarity}$`), '');
   return `<article class="effect-card effect-card--${theme} effect-card--${esc(card.rarity.toLowerCase())}">
     <div class="effect-card-face">
       <div class="effect-card-head"><h3>${esc(title)}</h3><span class="effect-card-gems" aria-hidden="true">${'<i></i>'.repeat(EFFECT_GEMS[card.rarity] || 1)}</span></div>
-      <div class="effect-card-art${illustrated ? '' : ' effect-card-art--emblem'}"><img src="./Assets/${esc(card.image)}" alt="" width="800" height="640" loading="lazy" decoding="async">${count > 1 ? `<b class="effect-card-count" aria-label="${count} cópias">×${count}</b>` : ''}</div>
+      <div class="effect-card-art"><img src="./Assets/${esc(card.image)}" alt="" width="800" height="640" loading="lazy" decoding="async">${count > 1 ? `<b class="effect-card-count" aria-label="${count} cópias">×${count}</b>` : ''}</div>
       <span class="effect-card-rarity">${esc(card.rarity)}</span>
       <div class="effect-card-bonus">${esc(bonusText(card))}</div>
       <p>${universal ? 'Serve em qualquer monstro' : `Só para monstros de ${esc(card.compatibility)}`}</p>

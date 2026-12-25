@@ -276,7 +276,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Fogo.",
-      "image": "Cards/Elements/fire.svg",
+      "image": "Cards/Effects/fire.webp",
       "effect": "Carta compatível com monstros de Fogo.",
       "version": "1.0.0"
     },
@@ -290,7 +290,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Fogo.",
-      "image": "Cards/Elements/fire.svg",
+      "image": "Cards/Effects/fire.webp",
       "effect": "Carta compatível com monstros de Fogo.",
       "version": "1.0.0"
     },
@@ -304,7 +304,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Fogo.",
-      "image": "Cards/Elements/fire.svg",
+      "image": "Cards/Effects/fire.webp",
       "effect": "Carta compatível com monstros de Fogo.",
       "version": "1.0.0"
     },
@@ -318,7 +318,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Água.",
-      "image": "Cards/Elements/water.svg",
+      "image": "Cards/Effects/water.webp",
       "effect": "Carta compatível com monstros de Água.",
       "version": "1.0.0"
     },
@@ -332,7 +332,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Água.",
-      "image": "Cards/Elements/water.svg",
+      "image": "Cards/Effects/water.webp",
       "effect": "Carta compatível com monstros de Água.",
       "version": "1.0.0"
     },
@@ -346,7 +346,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Água.",
-      "image": "Cards/Elements/water.svg",
+      "image": "Cards/Effects/water.webp",
       "effect": "Carta compatível com monstros de Água.",
       "version": "1.0.0"
     },
@@ -360,7 +360,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Natureza.",
-      "image": "Cards/Elements/nature.svg",
+      "image": "Cards/Effects/nature.webp",
       "effect": "Carta compatível com monstros de Natureza.",
       "version": "1.0.0"
     },
@@ -374,7 +374,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Natureza.",
-      "image": "Cards/Elements/nature.svg",
+      "image": "Cards/Effects/nature.webp",
       "effect": "Carta compatível com monstros de Natureza.",
       "version": "1.0.0"
     },
@@ -388,7 +388,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Natureza.",
-      "image": "Cards/Elements/nature.svg",
+      "image": "Cards/Effects/nature.webp",
       "effect": "Carta compatível com monstros de Natureza.",
       "version": "1.0.0"
     },
@@ -402,7 +402,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Elétrico.",
-      "image": "Cards/Elements/electric.svg",
+      "image": "Cards/Effects/electric.webp",
       "effect": "Carta compatível com monstros de Elétrico.",
       "version": "1.0.0"
     },
@@ -416,7 +416,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Elétrico.",
-      "image": "Cards/Elements/electric.svg",
+      "image": "Cards/Effects/electric.webp",
       "effect": "Carta compatível com monstros de Elétrico.",
       "version": "1.0.0"
     },
@@ -430,7 +430,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Elétrico.",
-      "image": "Cards/Elements/electric.svg",
+      "image": "Cards/Effects/electric.webp",
       "effect": "Carta compatível com monstros de Elétrico.",
       "version": "1.0.0"
     },
@@ -444,7 +444,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Terra.",
-      "image": "Cards/Elements/earth.svg",
+      "image": "Cards/Effects/earth.webp",
       "effect": "Carta compatível com monstros de Terra.",
       "version": "1.0.0"
     },
@@ -458,7 +458,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Terra.",
-      "image": "Cards/Elements/earth.svg",
+      "image": "Cards/Effects/earth.webp",
       "effect": "Carta compatível com monstros de Terra.",
       "version": "1.0.0"
     },
@@ -472,7 +472,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Terra.",
-      "image": "Cards/Elements/earth.svg",
+      "image": "Cards/Effects/earth.webp",
       "effect": "Carta compatível com monstros de Terra.",
       "version": "1.0.0"
     },
@@ -486,7 +486,7 @@
         "elementDamage": 3
       },
       "description": "Carta compatível com monstros de Gelo.",
-      "image": "Cards/Elements/ice.svg",
+      "image": "Cards/Effects/ice.webp",
       "effect": "Carta compatível com monstros de Gelo.",
       "version": "1.0.0"
     },
@@ -500,7 +500,7 @@
         "elementDamage": 6
       },
       "description": "Carta compatível com monstros de Gelo.",
-      "image": "Cards/Elements/ice.svg",
+      "image": "Cards/Effects/ice.webp",
       "effect": "Carta compatível com monstros de Gelo.",
       "version": "1.0.0"
     },
@@ -514,7 +514,7 @@
         "elementDamage": 10
       },
       "description": "Carta compatível com monstros de Gelo.",
-      "image": "Cards/Elements/ice.svg",
+      "image": "Cards/Effects/ice.webp",
       "effect": "Carta compatível com monstros de Gelo.",
       "version": "1.0.0"
     }
