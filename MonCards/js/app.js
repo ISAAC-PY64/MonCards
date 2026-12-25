@@ -950,13 +950,19 @@ function firstStepsHtml() {
     <ol>${steps.map(([name, title, text]) => `<li>${icon(name)}<div><b>${title}</b><p>${text}</p></div></li>`).join('')}</ol></section>`;
 }
 
+// Presente temporário (economy.gift): some depois de recebido ou quando for encerrado.
+function giftHtml() {
+  const gift = MonCardsGame.pendingGift(App.state);
+  return gift ? `<div class="panel notice notice-action"><b>Resgate suas ${gift.coins} moedas</b> <button class="btn gold" type="button" id="claimGift">Resgatar</button></div>` : '';
+}
+
 function homeView() {
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
   const isNew = !App.state.totalMinutes && !App.state.totalXp && App.state.monsters.length === 1;
   const side = safeHtml('as missões', missionsHtml, '') + (isNew ? '' : safeHtml('a sequência', streakHtml, ''));
   const notice = incoming ? `<div class="panel notice notice-action"><b>${incoming === 1 ? 'Você tem 1 desafio de batalha aguardando.' : `Você tem ${incoming} desafios de batalha aguardando.`}</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : '';
   return `<div class="hm"><div class="hm-left">${safeHtml('a equipe', teamSceneHtml, '<div class="hm-stage is-empty"></div>')}</div>
-    <div class="hm-right"><div class="hm-day">${notice}${safeHtml('os botões do Início', () => homeActionsHtml(isNew), '<button class="btn btn-block" type="button" data-view="estudar">Começar a estudar</button>')}
+    <div class="hm-right"><div class="hm-day">${safeHtml('o presente', giftHtml, '')}${notice}${safeHtml('os botões do Início', () => homeActionsHtml(isNew), '<button class="btn btn-block" type="button" data-view="estudar">Começar a estudar</button>')}
       ${isNew ? safeHtml('os primeiros passos', firstStepsHtml, '') : ''}</div>
     ${side ? `<aside class="home-side" aria-label="${isNew ? 'Missões' : 'Missões e sequência'}">${side}</aside>` : ''}</div></div>`;
 }
@@ -1884,6 +1890,11 @@ document.addEventListener('click', async event => {
   if (target.id === 'claimMissions') {
     const result = await run('missions.claim');
     if (result?.brilhos) toast(`+${result.brilhos} Brilhos!`);
+    return;
+  }
+  if (target.id === 'claimGift') {
+    const result = await run('gift.claim');
+    if (result?.coins) toast(`+${result.coins} moedas!`);
     return;
   }
   if (data.buyOrnament) { if (await run('ornament.buy', { id: data.buyOrnament })) toast('Enfeite colocado no santuário!'); return; }

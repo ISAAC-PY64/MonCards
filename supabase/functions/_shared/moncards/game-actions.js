@@ -236,6 +236,12 @@
     return won;
   }
 
+  // O presente ligado agora que a conta ainda não recebeu, ou null (o site usa para mostrar o botão).
+  function pendingGift(state) {
+    const gift = rules().gift;
+    return gift && !(state?.rewardsGranted || []).includes(`gift:${gift.id}`) ? gift : null;
+  }
+
   // ---------- sequência ----------
 
   // Dá um ovo de recompensa. Com `once`, a conta recebe esse ovo uma única vez
@@ -479,6 +485,16 @@
       return { eggs: catchUpStreakEggs(state, ctx, events) };
     },
 
+    // Presente temporário (economy.gift): uma vez por conta, enquanto estiver ligado.
+    'gift.claim'(state, payload, ctx, events) {
+      const gift = rules().gift;
+      if (!gift) fail('Este presente já foi encerrado.');
+      if (!pendingGift(state)) fail('Você já recebeu este presente.');
+      state.rewardsGranted = [...(state.rewardsGranted || []), `gift:${gift.id}`];
+      addCoins(state, gift.coins, 'Presente', events);
+      return { coins: gift.coins };
+    },
+
     'discovery.dismiss'(state) {
       state.pendingDiscovery = null;
       return {};
@@ -691,6 +707,7 @@
     openChest,
     markStudy,
     pendingStreakEggs,
+    pendingGift,
     streakAlive,
     upgradeState,
     clone

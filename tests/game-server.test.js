@@ -437,6 +437,17 @@ test('fuso horário: troca no máximo a cada 3 dias e viajar para o oeste não z
   assert.equal(later.result.changed, true);
 });
 
+test('presente temporário: 70 moedas, uma única vez por conta, também em conta antiga', async () => {
+  const w = world();
+  await player(w, 'u1', 'ana', state => { delete state.rewardsGranted; });
+  const before = w.store.db.states.u1.state.profile.coins;
+  const claimed = await w.act('u1', 'gift.claim', { coins: 9999 });
+  assert.equal(claimed.result.coins, 70);
+  assert.equal(claimed.state.profile.coins, before + 70);
+  await assert.rejects(w.act('u1', 'gift.claim', {}), /já recebeu/);
+  assert.equal(w.store.db.states.u1.state.profile.coins, before + 70);
+});
+
 test('Brilhos: estudo e missões pagam uma vez só, e a loja cobra o preço', async () => {
   const w = world();
   w.clock.now = Date.parse('2026-12-25T09:00:00Z');

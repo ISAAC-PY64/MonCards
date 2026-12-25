@@ -33,6 +33,9 @@
       })
     }),
     fusionCost: 10,
+    // Presente temporário no Início, uma vez por conta. Para encerrar, troque por `gift: null`.
+    // Um presente novo precisa de outro `id`: é ele que registra quem já recebeu.
+    gift: Object.freeze({ id: 'moedas-2026-12', coins: 70 }),
     // Usar uma carta repetida de um monstro para dar XP a outra da mesma espécie (opcional).
     // A carta usada some; o alvo recebe baseXp + refundShare do XP que a carta usada já tinha.
     feed: Object.freeze({ baseXp: 400, refundShare: 0.5 }),

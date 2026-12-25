@@ -208,6 +208,7 @@ const MonCardsEnglish = (() => {
     '{n} de {n} palavras': '{1} of {2} words', '{n} de {n} palavra': '{1} of {2} word', '{n} de {n} batalhas': '{1} of {2} battles', '{n} de {n} batalha': '{1} of {2} battle',
     '{n} de {n} dias de sequência': '{1} of {2} streak days', '{n} de {n} dia de sequência': '{1} of {2} streak day', 'até {}': 'until {1}',
     'Concluída': 'Completed', 'Concluída!': 'Completed!', 'Missões': 'Missions', 'Receber {n} Brilhos': 'Claim {1} Sparkles',
+    'Resgate suas {n} moedas': 'Claim your {1} coins', 'Resgatar': 'Claim', '+{n} moedas!': '+{1} coins!', 'Presente': 'Gift', 'Este presente já foi encerrado.': 'This gift has ended.', 'Você já recebeu este presente.': 'You have already claimed this gift.',
     'só hoje': 'today only', 'Missão concluída:': 'Mission completed:', 'Missões concluídas:': 'Missions completed:', 'Mais 1 missão': '1 more mission', 'Mais {n} missões': '{1} more missions', 'Prêmios da sequência': 'Streak rewards',
     '{}: ver a carta': '{1}: view card', '{}: pôr na frente': '{1}: bring to the front', 'Nível {n}': 'Level {1}',
     'Sua equipe está vazia': 'Your team is empty', 'Conheça {}, seu primeiro monstro': 'Meet {1}, your first monster', 
