@@ -4,7 +4,8 @@
   // Regras do jogo como funções puras sobre o estado de UM jogador.
   // Usadas pelo servidor (Edge Function) e pelo modo local de desenvolvimento.
   // Dependências (carregadas antes deste arquivo): MonCardsEconomy, MonCardsEngine,
-  // MonCardsProgression, MonCardsStudyRewards, MonCardsIdentity, MonCardsDiscovery.
+  // MonCardsProgression, MonCardsStudyRewards, MonCardsIdentity, MonCardsDiscovery,
+  // MonCardsNotifications (só para settings.notifications).
 
   const SCHEMA = 'moncards-online-1';
   const dep = name => {
@@ -28,7 +29,7 @@
   const STUDY_TARGET_MAX_MINUTES = 240;
 
   function emptyDaily(date) {
-    return { date, generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0 };
+    return { date, generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0, rankedUsed: 0 };
   }
 
   function createInitialState(ctx, { timeZone }) {
@@ -42,7 +43,7 @@
       timeZone,
       // Última troca de fuso (settings.timeZone). Estados antigos sem o campo: nunca trocaram.
       timeZoneChangedAt: null,
-      profile: { coins: rules().startingCoins, medals: 0, cosmetics: [], equippedCosmetic: null },
+      profile: { coins: rules().startingCoins, brilhos: 0, medals: 0, cosmetics: [], equippedCosmetic: null },
       monsters: [{
         id: starter,
         monsterId: starter,
@@ -71,6 +72,12 @@
       // O que foi feito em cada dia (missões semanais e mensais): { 'AAAA-MM-DD': { minutes, reviews, words } }.
       // Estados antigos sem o campo começam vazios. Guarda só os últimos DAY_LOG_DAYS dias.
       dayLog: {},
+      // Troféus e temporada (shared/ranking.js). null = nunca disputou o ranking.
+      ranked: null,
+      // Missões cujos Brilhos já foram recebidos e enfeites à mostra no santuário (os comprados
+      // ficam em profile.cosmetics). Estados antigos sem os campos: nenhum.
+      missionsClaimed: [],
+      sanctuary: { shown: [] },
       streak: { count: 0, lastDate: null, claimed: [] },
       pity: { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 },
       settings: { duplicatePolicy: ctx.catalogs.discovery.eggs.basic.duplicatePolicy }
@@ -124,6 +131,37 @@
     state.profile.coins += amount;
     state.daily.coins += amount;
     events.push({ title: 'Moedas', detail: `+${amount} — ${why}` });
+  }
+
+  const brilhosOf = state => Math.max(0, Number(state.profile.brilhos) || 0);
+
+  function addBrilhos(state, amount, why, events) {
+    if (!amount) return;
+    state.profile.brilhos = brilhosOf(state) + amount;
+    events.push({ title: 'Brilhos', detail: `+${amount} — ${why}` });
+  }
+
+  function spendBrilhos(state, amount) {
+    if (brilhosOf(state) < amount) fail('Brilhos insuficientes.');
+    state.profile.brilhos = brilhosOf(state) - amount;
+  }
+
+  function ornamentOf(id) {
+    const ornament = rules().brilhos.ornaments.find(item => item.id === id);
+    if (!ornament) fail('Enfeite desconhecido.');
+    return ornament;
+  }
+
+  // Recebe os Brilhos das missões concluídas (ctx.challenges conta as batalhas entre jogadores).
+  function claimMissions(state, ctx, events) {
+    const missions = dep('MonCardsMissions').claimable(ctx.catalogs.missions, state, ctx, rules().brilhos);
+    let total = 0;
+    for (const { mission, brilhos } of missions) {
+      addBrilhos(state, brilhos, `Missão: ${mission.title}`, events);
+      total += brilhos;
+    }
+    state.missionsClaimed = [...(state.missionsClaimed || []), ...missions.map(item => item.mission.id)].slice(-300);
+    return { brilhos: total, missions: missions.length };
   }
 
   function distributeXp(state, amount, ctx, events) {
@@ -300,6 +338,8 @@
       logDay(state, ctx, 'minutes', reward.creditedMinutes);
       if (reward.xp) events.push({ title: 'XP recebido', detail: `${reward.xp} XP — estudo geral` });
       if (reward.coins) events.push({ title: 'Moedas', detail: `+${reward.coins} — bloco(s) de estudo geral` });
+      reward.brilhos = reward.blocks * rules().brilhos.perStudyBlock;
+      addBrilhos(state, reward.brilhos, 'estudo geral', events);
       const milestone = state.daily.generalMinutes >= rules().study.streakMinutes ? markStudy(state, ctx, events) : null;
       state.completedStudySessions = [...(state.completedStudySessions || []), session.id].slice(-100);
       state.activeStudySession = null;
@@ -368,11 +408,42 @@
       if (state.pendingDiscovery?.instanceId === sourceId) fail('Veja a descoberta do ovo antes de usar esta carta.');
       const xp = feedXpOf(source);
       state.collection.push(...(source.equipment || []));
+      if (source.shine) target.shine = true; // o brilho comprado não se perde
       state.monsters.splice(state.monsters.indexOf(source), 1);
       const levelUps = dep('MonCardsProgression').addXP(target, xp, dep('MonCardsEngine').xpForNext);
       events.push({ title: 'Carta usada como XP', detail: `${monsterName(ctx, target)} recebeu ${xp} XP de uma carta repetida` });
       levelUpEvents(state, ctx, levelUps, events, 'XP de uma carta repetida');
       return { xp, level: target.level };
+    },
+
+    // Brilho holográfico: só aparência, para sempre nesta carta.
+    'monster.shine'(state, { instanceId }, ctx, events) {
+      const monster = findMonster(state, instanceId);
+      if (monster.shine) fail('Esta carta já é brilhante.');
+      spendBrilhos(state, rules().brilhos.shineCost);
+      monster.shine = true;
+      events.push({ title: 'Carta brilhante', detail: monsterName(ctx, monster) });
+      return {};
+    },
+
+    'ornament.buy'(state, { id }, ctx, events) {
+      const ornament = ornamentOf(id);
+      state.profile.cosmetics = state.profile.cosmetics || [];
+      if (state.profile.cosmetics.includes(id)) fail('Você já tem este enfeite.');
+      spendBrilhos(state, ornament.price);
+      state.profile.cosmetics.push(id);
+      state.sanctuary = { shown: [...(state.sanctuary?.shown || []), id] };
+      events.push({ title: 'Enfeite comprado', detail: `${ornament.name} · ${ornament.price} Brilhos` });
+      return {};
+    },
+
+    'ornament.show'(state, { id, shown }) {
+      ornamentOf(id);
+      if (typeof shown !== 'boolean') fail('Valor inválido.');
+      if (!(state.profile.cosmetics || []).includes(id)) fail('Você ainda não tem este enfeite.');
+      const others = (state.sanctuary?.shown || []).filter(item => item !== id);
+      state.sanctuary = { shown: shown ? [...others, id] : others };
+      return {};
     },
 
     'monster.setActive'(state, { instanceId, active }, ctx) {
@@ -425,6 +496,23 @@
       state.timeZone = timeZone;
       state.timeZoneChangedAt = new Date(ctx.now).toISOString();
       return { changed: true, timeZone };
+    },
+
+    // Quais notificações o jogador quer e em que hora prefere ser lembrado (shared/notifications.js).
+    'settings.notifications'(state, payload) {
+      const notifications = dep('MonCardsNotifications');
+      const next = notifications.settingsOf(state.settings);
+      for (const key of ['study', 'streak', 'battle']) {
+        if (payload[key] === undefined) continue;
+        if (typeof payload[key] !== 'boolean') fail('Preferência inválida.');
+        next[key] = payload[key];
+      }
+      if (payload.hour !== undefined) {
+        if (!notifications.STUDY_HOURS.includes(payload.hour)) fail('Horário inválido.');
+        next.hour = payload.hour;
+      }
+      state.settings = { ...(state.settings || {}), notifications: next };
+      return { notifications: next };
     },
 
     'settings.duplicatePolicy'(state, { policy }) {
@@ -588,6 +676,7 @@
     applyAction,
     resetDaily,
     logDay,
+    claimMissions,
     rewardLanguageWord,
     scheduleReview,
     teamFromState,

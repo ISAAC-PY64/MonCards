@@ -59,6 +59,34 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query(`select count(*)::int as n from public.activity where user_id=$1`, [A]);
   ok(r.rows[0].n === 1000, 'atividade limitada às 1000 mais recentes');
 
+  // ---- ranking e notificações (service_role) ----
+  const row = (userId, trophies) => JSON.stringify({ ranking: { userId, fields: { season: '2026-12', trophies, best_trophies: trophies, wins: 1, losses: 0, draws: 0, total_wins: 1, total_losses: 0, total_draws: 0 } } });
+  await db.query(`select public.commit_game($1)`, [row(A, 30)]);
+  await db.query(`select public.commit_game($1)`, [row(A, 60)]);
+  r = await db.query(`select trophies from public.ranking`);
+  ok(r.rows.length === 1 && r.rows[0].trophies === 60, 'commit grava e atualiza a linha do ranking');
+  const team = n => JSON.stringify({ timeZone: 'UTC', settings: {}, streak: { count: 2, lastDate: '2026-12-21' }, daily: { date: '2026-12-21', generalMinutes: 5 }, activeStudySession: null, monsters: Array.from({ length: 4 }, (_, i) => ({ active: i < n })) });
+  await db.query(`update public.game_state set state = $2 where user_id = $1`, [B, team(2)]);
+  r = await db.query(`select * from public.ranked_opponents($1, 0, 12)`, [A]);
+  ok(r.rows.length === 0, 'equipe incompleta não é adversária');
+  await db.query(`update public.game_state set state = $2 where user_id = $1`, [B, team(3)]);
+  r = await db.query(`select ranked_opponents as id from public.ranked_opponents($1, 0, 12)`, [A]);
+  ok(r.rows.length === 1 && r.rows[0].id === B, 'encontra quem tem três monstros ativos, nunca o próprio jogador');
+  for (let i = 0; i < 12; i++) await db.query(`select public.save_push_subscription($1, $2, 'p', 'a')`, [B, `https://exemplo/${i}`]);
+  r = await db.query(`select endpoint from public.push_subscriptions`);
+  ok(r.rows.length === 10 && r.rows.some(item => item.endpoint === 'https://exemplo/11'), 'guarda só os 10 aparelhos mais recentes');
+  await db.query(`select public.save_push_subscription($1, 'https://exemplo/11', 'p', 'a')`, [A]);
+  r = await db.query(`select user_id from public.push_subscriptions where endpoint = 'https://exemplo/11'`);
+  ok(r.rows[0].user_id === A, 'o aparelho passa para a conta que entrou por último');
+  r = await db.query(`select * from public.push_players(p_user_id => $1)`, [B]);
+  ok(r.rows.length === 1 && r.rows[0].subscriptions.length === 9 && r.rows[0].player.studying === false && r.rows[0].player.streak.count === 2 && r.rows[0].player.daily.generalMinutes === 5, 'dados para decidir os lembretes');
+  ok(Array.isArray(r.rows[0].player.pending), 'desafios pendentes recentes');
+  r = await db.query(`select user_id from public.push_players(p_after => $1)`, [A]);
+  ok(r.rows.length === 1 && r.rows[0].user_id === B, 'paginação dos jogadores inscritos');
+  const claim = async day => (await db.query(`select public.claim_push($1, $2, 'battle', 2) as ok`, [B, day])).rows[0].ok;
+  assert.deepEqual([await claim('2026-12-22'), await claim('2026-12-22'), await claim('2026-12-22'), await claim('2026-12-23')], [true, true, false, true], 'limite de avisos por dia');
+  await db.query(`insert into public.server_config values ('push', '{"cronSecret":"x"}')`);
+
   // ---- como jogador logado (A) ----
   await as('authenticated', A);
   r = await db.query(`select user_id from public.game_state`);
@@ -67,6 +95,13 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   await expectError(`insert into public.activity (user_id, title) values ($1, 'x')`, [A], /permission denied/, 'jogador não grava atividade');
   await expectError(`select public.commit_game('{}')`, [], /permission denied/, 'jogador não chama commit_game');
   await expectError(`select public.create_player($1,'zzz','Z','{}')`, [A], /permission denied/, 'jogador não chama create_player');
+  for (const table of ['push_subscriptions', 'push_sent', 'server_config']) await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
+  for (const call of ['push_players()', `claim_push('${A}', '2026-12-22', 'x', 9)`, `ranked_opponents('${A}', 0, 5)`, `save_push_subscription('${A}', 'e', 'p', 'a')`]) {
+    await expectError(`select public.${call}`, [], /permission denied/, `jogador não chama ${call}`);
+  }
+  await expectError(`update public.ranking set trophies = 9999`, [], /permission denied/, 'jogador não altera o ranking');
+  r = await db.query(`select trophies from public.ranking`);
+  ok(r.rows.length === 1, 'jogador logado vê o ranking');
   r = await db.query(`select username from public.profiles order by username`);
   ok(r.rows.length === 2, 'jogador logado encontra outros perfis');
   r = await db.query(`select id from public.challenges`);
@@ -89,6 +124,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   // ---- visitante anônimo ----
   await as('anon');
   await expectError(`select * from public.profiles`, [], /permission denied/, 'visitante anônimo não lê perfis');
+  await expectError(`select * from public.ranking`, [], /permission denied/, 'visitante anônimo não lê o ranking');
 
   // ---- exclusão de conta ----
   await as('service_role');
@@ -97,5 +133,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].challenger_id === null && r.rows[0].challenger_name === 'Ana', 'excluir a conta preserva o histórico do adversário');
   r = await db.query(`select count(*)::int as n from public.decks`);
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
+  r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
+  ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
   await db.close();
 });

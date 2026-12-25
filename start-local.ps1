@@ -40,6 +40,7 @@ try {
       $relative = [Uri]::UnescapeDataString($context.Request.Url.AbsolutePath.TrimStart('/'))
       if ([string]::IsNullOrWhiteSpace($relative)) { $relative = 'index.html' }
       $candidate = [IO.Path]::GetFullPath((Join-Path $root $relative))
+      if (Test-Path -LiteralPath $candidate -PathType Container) { $candidate = Join-Path $candidate 'index.html' }
       if (-not $candidate.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
         $context.Response.StatusCode = 404
         $bytes = [Text.Encoding]::UTF8.GetBytes('Not found')

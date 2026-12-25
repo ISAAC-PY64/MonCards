@@ -3,6 +3,7 @@
 // com public.commit_game (transação única, com verificação de versão).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { DEFAULT_ALLOWED_ORIGINS } from './origins.ts';
+import { createPush } from './push.ts';
 
 // Módulos compartilhados (cópias geradas por `npm run sync`). A ordem importa.
 import '../_shared/moncards/economy.js';
@@ -11,6 +12,10 @@ import '../_shared/moncards/progression.js';
 import '../_shared/moncards/study-rewards.js';
 import '../_shared/moncards/identity.js';
 import '../_shared/moncards/discovery.js';
+import '../_shared/moncards/missions.js';
+import '../_shared/moncards/ranking.js';
+import '../_shared/moncards/notifications.js';
+import '../_shared/moncards/web-push.js';
 import '../_shared/moncards/game-actions.js';
 import '../_shared/moncards/game-server.js';
 import monsters from '../_shared/moncards/data/monsters.json' with { type: 'json' };
@@ -20,6 +25,7 @@ import elements from '../_shared/moncards/data/elements.json' with { type: 'json
 import combatRules from '../_shared/moncards/data/combat_rules.json' with { type: 'json' };
 import battleEffects from '../_shared/moncards/data/battle_effects.json' with { type: 'json' };
 import discovery from '../_shared/moncards/data/discovery.json' with { type: 'json' };
+import missions from '../_shared/moncards/data/missions.json' with { type: 'json' };
 
 // deno-lint-ignore no-explicit-any
 const Server = (globalThis as any).MonCardsServer;
@@ -31,7 +37,8 @@ const catalogs = {
   elements,
   rules: combatRules,
   battleEffects,
-  discovery
+  discovery,
+  missions
 };
 
 // Chave de servidor: a antiga (service_role) ou, nos projetos só com chaves novas, a primeira
@@ -92,6 +99,21 @@ function check<T>(result: { data: T; error: any }): T {
   return result.data;
 }
 
+const push = createPush({
+  admin,
+  check,
+  functionUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/game`,
+  // Identifica o remetente para os serviços de notificação (VAPID): o endereço do próprio site.
+  subject: ALLOWED_ORIGINS.find(origin => origin.startsWith('https://')) || Deno.env.get('SUPABASE_URL')!
+});
+
+// Continua depois da resposta, sem atrasar o jogador.
+function inBackground(task: Promise<unknown>) {
+  const safe = task.catch(error => console.error('game: notificação não enviada', error));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(safe);
+}
+
 const store = {
   async getPlayer(userId: string) {
     const row = check(await admin.from('game_state')
@@ -110,7 +132,8 @@ const store = {
   },
   async listChallenges(userId: string, { status, role }: { status: string; role: string }) {
     const column = role === 'challenger' ? 'challenger_id' : 'opponent_id';
-    return check(await admin.from('challenges').select('*').eq(column, userId).eq('status', status)) || [];
+    return check(await admin.from('challenges').select('id, challenger_id, opponent_id, challenger_name, opponent_name, status, bet, mode, created_at, expires_at, resolved_at, winner_id')
+      .eq(column, userId).eq('status', status).order('created_at', { ascending: false }).limit(500)) || [];
   },
   async getFlashcard(userId: string, cardId: string) {
     if (!UUID.test(cardId)) return null;
@@ -128,6 +151,18 @@ const store = {
   },
   async commit(changes: unknown) {
     check(await admin.rpc('commit_game', { p_changes: changes }));
+  },
+  async rankedOpponents(userId: string, { trophies, limit }: { trophies: number; limit: number }) {
+    return check(await admin.rpc('ranked_opponents', { p_user_id: userId, p_trophies: trophies, p_limit: limit })) || [];
+  },
+  async pushPublicKey() {
+    return (await push.config(true))!.publicKey;
+  },
+  async savePushSubscription({ userId, endpoint, p256dh, auth }: { userId: string; endpoint: string; p256dh: string; auth: string }) {
+    check(await admin.rpc('save_push_subscription', { p_user_id: userId, p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }));
+  },
+  async deletePushSubscription(userId: string, endpoint: string) {
+    check(await admin.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint));
   },
   async deleteUser(userId: string) {
     const { error } = await admin.auth.admin.deleteUser(userId);
@@ -176,6 +211,20 @@ Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'Método não permitido.' }), { status: 405, headers });
 
+  // Chamada do agendador do banco (pg_cron), sem jogador: só envia os lembretes.
+  const cronSecret = request.headers.get('x-moncards-cron');
+  if (cronSecret !== null) {
+    try {
+      const config = await push.config(false);
+      if (!config || cronSecret !== config.cronSecret) return new Response(JSON.stringify({ ok: false }), { status: 401, headers });
+      inBackground(push.sendReminders(Date.now()));
+      return new Response(JSON.stringify({ ok: true }), { headers });
+    } catch (error) {
+      console.error('game: lembretes', error);
+      return new Response(JSON.stringify({ ok: false }), { status: 500, headers });
+    }
+  }
+
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const userId = await authenticatedUserId(token);
   if (!userId) {
@@ -195,7 +244,9 @@ Deno.serve(async request => {
       catalogs,
       random,
       randomInt,
-      uuid: () => crypto.randomUUID()
+      uuid: () => crypto.randomUUID(),
+      // deno-lint-ignore no-explicit-any
+      notify: (event: any) => inBackground(push.sendBattleNotice(event, Date.now()))
     });
     return new Response(JSON.stringify({ ok: true, ...result }), { headers });
   } catch (error) {

@@ -1,8 +1,9 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.9.2';
+const CACHE = 'moncards-suite-v2.11.1';
+// Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
+// Offline, esse endereço cai no index.html.
 const FILES = [
-  './',
   './index.html',
   './privacidade.html',
   './style.css',
@@ -12,6 +13,9 @@ const FILES = [
   './vendor/supabase.js',
   './monster-card.js',
   './js/backend.js',
+  './js/avisos.js',
+  './js/sanctuary.js',
+  './js/ligas.js',
   './js/app.js',
   './js/battle-particles.js',
   './js/battle-effects.js',
@@ -24,6 +28,8 @@ const FILES = [
   './shared/study-rewards.js',
   './shared/identity.js',
   './shared/discovery.js',
+  './shared/ranking.js',
+  './shared/notifications.js',
   './shared/game-actions.js',
   './shared/game-server.js',
   './shared/missions.js',
@@ -86,6 +92,9 @@ const FILES = [
   './Assets/Cards/Monsters/Bronti-3.webp',
   './Assets/Cards/Monsters/Cryon-3.webp',
   './Assets/Backgrounds/campo-treino.webp',
+  './Assets/Backgrounds/santuario.svg',
+  './Assets/Eggs/basico.svg',
+  './Assets/Eggs/basico-quebrado.svg',
   './Assets/Chests/basico.webp',
   './Assets/Chests/intermediario.webp',
   './Assets/Chests/avancado.webp',
@@ -159,12 +168,28 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  event.respondWith(fetch(event.request).then(store).catch(() =>
+  // no-cache: sempre pergunta ao servidor se o arquivo mudou. Sem isso, o navegador podia juntar uma
+  // página antiga, guardada por ele, com arquivos novos (o GitHub Pages manda guardar por 10 minutos).
+  event.respondWith(fetch(new Request(event.request, event.request.cache === 'default' || event.request.mode === 'navigate' ? { cache: 'no-cache' } : {})).then(store).catch(() =>
     caches.match(event.request).then(cached => cached ||
       (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
 });
 
-// Toque numa notificação de desafio: volta para o MonCards aberto ou abre na seção Batalha.
+// Notificação enviada pelo servidor (supabase/functions/game/push.ts). O iOS cancela a inscrição de
+// quem recebe e não mostra nada, então sempre aparece alguma coisa.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { /* conteúdo inesperado: mostra o aviso genérico */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'MonCards', {
+    body: data.body || 'Você tem uma novidade no MonCards.',
+    tag: data.tag,
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    data: { url: `./index.html?secao=${encodeURIComponent(data.section || 'inicio')}` }
+  }));
+});
+
+// Toque numa notificação: volta para o MonCards aberto ou abre na seção indicada.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || './index.html', self.registration.scope).href;

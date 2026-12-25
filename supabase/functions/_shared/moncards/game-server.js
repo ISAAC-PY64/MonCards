@@ -12,7 +12,11 @@
   //   listChallenges(userId, { status, role }) -> challenge[]   (role: 'challenger' | 'opponent')
   //   getFlashcard(userId, cardId) -> { card, deck } | null
   //   createPlayer({ userId, username, displayName, state }) -> void (erro code 'username_taken')
-  //   commit({ states, activity, challenge, flashcard, profile }) -> void (erro code 'conflict')
+  //   commit({ states, activity, challenge, flashcard, profile, ranking }) -> void (erro code 'conflict')
+  //   rankedOpponents(userId, { season, trophies, limit }) -> userId[]  (três monstros ativos, troféus mais próximos primeiro)
+  //   pushPublicKey() -> string | null   (null: este servidor não envia notificações)
+  //   savePushSubscription({ userId, endpoint, p256dh, auth }) -> void
+  //   deletePushSubscription(userId, endpoint) -> void
   //   deleteUser(userId) -> void
 
   const game = () => root.MonCardsGame;
@@ -160,6 +164,7 @@
       activity: [{ userId, title: 'Desafio enviado', detail: `${opponent.display_name} (@${opponent.username}) · aposta ${bet} moedas` }],
       challenge: { insert: challenge }
     });
+    base.notify?.({ userId: opponent.user_id, kind: 'incoming', challenge });
     return response(state, player.version + 1, { challengeId: challenge.id });
   }
 
@@ -180,6 +185,7 @@
         detail: `${challenge.challenger_name} × ${challenge.opponent_name}`
       }]);
       if (status === 'expired' && answer === 'accept') fail('Este desafio expirou. A aposta foi devolvida a quem desafiou.', 'expired', 409);
+      if (status === 'declined' && challenge.challenger_id) base.notify?.({ userId: challenge.challenger_id, kind: 'declined', challenge });
       const player = await store.getPlayer(userId);
       return response(player?.state ?? null, player?.version ?? null, { status });
     }
@@ -249,7 +255,84 @@
         }
       }
     });
+    base.notify?.({ userId: challenge.challenger_id, kind: 'result', challenge });
     return response(opponentState, opponent.version + 1, { challengeId: challenge.id, winnerId });
+  }
+
+  // ---------- batalha ranqueada ----------
+
+  // O servidor escolhe o adversário (troféus parecidos) e luta contra a equipe ativa dele, sem
+  // aceite e sem aposta. Só o estado de quem jogou muda: ser atacado não tira troféus.
+  async function rankedBattle(store, userId, payload, base) {
+    const ranking = root.MonCardsRanking;
+    const player = await requirePlayer(store, userId);
+    const state = game().clone(player.state);
+    game().resetDaily(state, makeContext(base, state.timeZone));
+    if (state.activeStudySession) fail('Termine a sessão de estudo antes de batalhar.');
+    const team = game().teamFromState(state);
+    const { studyMinutesPerExtra } = economy().ranked;
+    if (!ranking.quota(state.daily).left) {
+      fail(`Você já usou as batalhas ranqueadas de hoje. Cada ${studyMinutesPerExtra} minutos de estudo geral dão mais uma, até o limite diário de estudo.`);
+    }
+
+    const season = ranking.seasonOf(base.now);
+    const mine = ranking.current(state.ranked, season);
+    const found = await store.rankedOpponents(userId, { season, trophies: mine.trophies, limit: 12 });
+    // Sorteia entre os três mais próximos e evita repetir o último adversário.
+    const others = found.filter(id => id !== mine.lastOpponent);
+    const nearest = others.slice(0, 3);
+    const order = [];
+    while (nearest.length) order.push(nearest.splice(base.randomInt(nearest.length), 1)[0]);
+    order.push(...others.slice(3), ...found.filter(id => id === mine.lastOpponent));
+
+    let opponent = null;
+    let opponentTeam = null;
+    for (const id of order) {
+      const candidate = await store.getPlayer(id);
+      if (!candidate) continue;
+      try { opponentTeam = game().teamFromState(candidate.state); } catch { continue; } // equipe incompleta ou repetida
+      opponent = { ...candidate, id };
+      break;
+    }
+    if (!opponent) fail('Ainda não há outro jogador com a equipe completa para enfrentar. Tente mais tarde.');
+
+    const battle = root.MonCardsEngine.simulateBattle({ mode: 'normal', teams: [team, opponentTeam] }, base.catalogs, base.randomInt(0xffffffff));
+    const outcome = battle.winner === 0 ? 'win' : battle.winner === 1 ? 'loss' : 'draw';
+    const theirs = ranking.current(opponent.state.ranked, season).trophies;
+    const { ranked, change } = ranking.applyResult(mine, outcome, theirs, opponent.id);
+    state.ranked = ranked;
+    state.daily.rankedUsed = ranking.quota(state.daily).used + 1;
+    game().logDay(state, makeContext(base, state.timeZone), 'battles', 1);
+
+    const names = [player.profile.display_name, opponent.profile.display_name];
+    const signed = change > 0 ? `+${change}` : String(change);
+    await store.commit({
+      states: [stateChange(userId, player, state)],
+      activity: [{
+        userId,
+        title: `Batalha ranqueada: ${{ win: 'vitória', loss: 'derrota', draw: 'empate' }[outcome]}`,
+        detail: `${names[0]} × ${names[1]} · ${signed} troféus (total ${ranked.trophies})`
+      }],
+      ranking: { userId, fields: ranking.rowFor(ranked) }
+    });
+    // O replay volta na resposta e não fica guardado no banco.
+    return response(state, player.version + 1, {
+      outcome,
+      change,
+      trophies: ranked.trophies,
+      opponent: { name: names[1], username: opponent.profile.username, trophies: theirs },
+      battle: { ...battle, players: names.map((name, side) => ({ side, name })) }
+    });
+  }
+
+  // ---------- notificações ----------
+
+  async function subscribePush(store, userId, payload) {
+    const player = await requirePlayer(store, userId);
+    if (!root.MonCardsNotifications.validSubscription(payload)) fail('Este navegador usa um serviço de notificações que o MonCards não reconhece.');
+    const { endpoint, p256dh, auth } = payload;
+    await store.savePushSubscription({ userId, endpoint, p256dh, auth });
+    return response(player.state, player.version, { subscribed: true });
   }
 
   // ---------- ações do servidor ----------
@@ -299,6 +382,38 @@
       return response(state, player.version + 1, { schedule, reward });
     },
 
+    // Brilhos das missões concluídas. As batalhas entre jogadores só são lidas se alguma missão precisar.
+    async 'missions.claim'(store, userId, payload, base) {
+      const player = await requirePlayer(store, userId);
+      const state = game().clone(player.state);
+      const ctx = makeContext(base, state.timeZone);
+      game().resetDaily(state, ctx);
+      const open = root.MonCardsMissions.openMissions(base.catalogs.missions, state, ctx.today, economy().brilhos.missionClaimDays);
+      const challenges = open.some(mission => mission.metric === 'battles')
+        ? (await Promise.all(['challenger', 'opponent'].map(role => store.listChallenges(userId, { status: 'completed', role })))).flat()
+        : [];
+      const events = [];
+      const result = game().claimMissions(state, {
+        ...ctx, userId, challenges, dateOf: iso => localDate(Date.parse(iso), state.timeZone)
+      }, events);
+      if (!result.missions) return response(player.state, player.version, result);
+      await store.commit({ states: [stateChange(userId, player, state)], activity: activityFor(userId, events) });
+      return response(state, player.version + 1, result);
+    },
+
+    'ranked.battle': rankedBattle,
+
+    async 'push.key'(store, userId) {
+      const player = await requirePlayer(store, userId);
+      return response(player.state, player.version, { publicKey: await store.pushPublicKey() });
+    },
+    'push.subscribe': subscribePush,
+    async 'push.unsubscribe'(store, userId, payload) {
+      const player = await requirePlayer(store, userId);
+      await store.deletePushSubscription(userId, String(payload.endpoint || ''));
+      return response(player.state, player.version, { subscribed: false });
+    },
+
     'challenge.create': createChallenge,
     'challenge.accept': (store, userId, payload, base) => answerChallenge(store, userId, payload, base, 'accept'),
     'challenge.decline': (store, userId, payload, base) => answerChallenge(store, userId, payload, base, 'decline'),
@@ -337,7 +452,8 @@
     });
   }
 
-  // base: { now, catalogs, random(), randomInt(n), uuid() }
+  // base: { now, catalogs, random(), randomInt(n), uuid(), notify?(event) }
+  // notify recebe { userId, kind: 'incoming' | 'result' | 'declined', challenge } depois de gravar.
   async function handleAction(rawStore, userId, action, payload, base, { attempts = 3 } = {}) {
     const store = withStateUpgrade(rawStore, base && base.catalogs);
     if (typeof userId !== 'string' || !userId) fail('Sessão inválida.', 'unauthorized', 401);

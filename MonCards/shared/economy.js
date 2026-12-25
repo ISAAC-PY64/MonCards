@@ -19,7 +19,7 @@
     }),
     language: Object.freeze({ xpPerWord: 1, coinsPerWord: 2, dailyWords: 30 }),
     chests: Object.freeze({
-      prices: Object.freeze({ basico: 100, intermediario: 250, avancado: 500 }),
+      prices: Object.freeze({ basico: 30, intermediario: 75, avancado: 160 }),
       cardCount: Object.freeze({ basico: 1, intermediario: 3, avancado: 5 }),
       silverChanceIntermediario: 0.25,
       goldChanceAvancado: 0.12,
@@ -32,7 +32,7 @@
         goldCap: 0.35
       })
     }),
-    fusionCost: 25,
+    fusionCost: 10,
     // Usar uma carta repetida de um monstro para dar XP a outra da mesma espécie (opcional).
     // A carta usada some; o alvo recebe baseXp + refundShare do XP que a carta usada já tinha.
     feed: Object.freeze({ baseXp: 400, refundShare: 0.5 }),
@@ -57,7 +57,40 @@
       medalsForOthers: 3,
       challengeExpiresDays: 7,
       maxOutgoingPending: 5,
-      maxBet: 100000
+      maxBet: 50
+    }),
+    // Brilhos: segunda moeda, só para enfeites. Nunca muda batalhas nem vira moeda comum.
+    brilhos: Object.freeze({
+      perStudyBlock: 1,
+      missions: Object.freeze({ daily: 3, weekly: 10, monthly: 25 }),
+      missionClaimDays: 7, // dias para receber depois que a missão termina
+      shineCost: 60, // brilho holográfico numa carta de monstro
+      ornaments: Object.freeze([
+        Object.freeze({ id: 'santuario-flores', name: 'Canteiro de flores', price: 20 }),
+        Object.freeze({ id: 'santuario-cogumelos', name: 'Cogumelos', price: 30 }),
+        Object.freeze({ id: 'santuario-cristais', name: 'Cristais', price: 60 }),
+        Object.freeze({ id: 'santuario-fogueira', name: 'Fogueira', price: 80 }),
+        Object.freeze({ id: 'santuario-cerejeira', name: 'Cerejeira', price: 100 }),
+        Object.freeze({ id: 'santuario-fonte', name: 'Fonte', price: 150 })
+      ])
+    }),
+    // Batalha ranqueada (shared/ranking.js): sem aposta, moedas nem medalhas; só troféus.
+    ranked: Object.freeze({
+      freeBattlesPerDay: 5,
+      studyMinutesPerExtra: 20, // +1 batalha a cada 20 min de estudo geral no dia
+      winTrophies: 30,
+      lossTrophies: 20,
+      winRange: Object.freeze([15, 45]),
+      lossRange: Object.freeze([10, 30]),
+      softResetAbove: 1000,
+      leagues: Object.freeze([
+        Object.freeze({ id: 'madeira', name: 'Madeira', min: 0 }),
+        Object.freeze({ id: 'bronze', name: 'Bronze', min: 300 }),
+        Object.freeze({ id: 'prata', name: 'Prata', min: 600 }),
+        Object.freeze({ id: 'ouro', name: 'Ouro', min: 1000 }),
+        Object.freeze({ id: 'diamante', name: 'Diamante', min: 1400 }),
+        Object.freeze({ id: 'mestre', name: 'Mestre', min: 1800 })
+      ])
     })
   });
 

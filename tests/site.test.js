@@ -43,7 +43,7 @@ test('a página de privacidade existe e é citada no cadastro', () => {
 });
 
 test('dados vindos de outros jogadores passam por esc() antes de virar HTML', () => {
-  const battle = read('js/battle.js');
+  const battle = read('js/battle.js') + read('js/ligas.js');
   for (const field of ['challenger_name', 'opponent_name', 'display_name', 'username']) {
     for (const match of battle.matchAll(new RegExp(`\\$\\{[^}]*\\b${field}\\b[^}]*\\}`, 'g'))) {
       assert.match(match[0], /esc\(/, `${field} usado sem esc(): ${match[0]}`);

@@ -1,5 +1,5 @@
 {
-  "discoveryVersion": "1.1.0",
+  "discoveryVersion": "1.2.0",
   "starterPool": [
     "Ignis",
     "Aquilo",
@@ -7,6 +7,8 @@
   ],
   "eggs": {
     "basic": {
+      "image": "Eggs/basico.svg",
+      "imageOpen": "Eggs/basico-quebrado.svg",
       "price": 100,
       "duplicatePolicy": "keep",
       "duplicateCoins": 50,

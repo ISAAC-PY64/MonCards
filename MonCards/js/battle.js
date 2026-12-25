@@ -67,7 +67,7 @@ function battleView() {
       <input id="opponentInput" name="opponent" list="opponentList" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ex.: ana_estuda">
       <datalist id="opponentList"></datalist>
       <div class="row">
-        <div><label for="betInput">Aposta (moedas)</label><input id="betInput" name="bet" type="number" min="0" max="${state.profile.coins}" step="1" value="0" inputmode="numeric"></div>
+        <div><label for="betInput">Aposta (até ${ECON.battle.maxBet} moedas)</label><input id="betInput" name="bet" type="number" min="0" max="${Math.min(state.profile.coins, ECON.battle.maxBet)}" step="1" value="0" inputmode="numeric"></div>
         <div><label for="modeInput">Arena</label><select id="modeInput" name="mode"><option value="normal">Normal — níveis reais</option><option value="balanced">Equilibrada — todos no nível ${C.rules.arenaBalancedLevel}</option></select></div>
       </div>
       <button class="btn gold" ${ready ? '' : 'disabled'}>Enviar desafio</button>
@@ -250,7 +250,7 @@ function stageHtml() {
   return `<div class="bf-stage" role="dialog" aria-modal="true" aria-labelledby="bfTitle" aria-describedby="bfMeta">
     <div class="bf-top">
       <h2 class="bf-title" id="bfTitle"><span class="bf-team bf-team--near">${esc(names[near])}</span><span class="bf-vs">×</span><span class="bf-team bf-team--far">${esc(names[1 - near])}</span></h2>
-      <small class="bf-meta" id="bfMeta">Arena ${esc(modeLabel(challenge.mode))}${challenge.bet ? ` · aposta ${Number(challenge.bet)} moedas` : ''} · <span id="bfTurn">Ação 0 de ${Number(result.turns)}</span></small>
+      <small class="bf-meta" id="bfMeta">${challenge.ranked ? 'Batalha ranqueada' : `Arena ${esc(modeLabel(challenge.mode))}`}${challenge.bet ? ` · aposta ${Number(challenge.bet)} moedas` : ''} · <span id="bfTurn">Ação 0 de ${Number(result.turns)}</span></small>
       <div class="bf-controls">
         <button class="btn alt" type="button" id="bfSpeed" aria-label="Velocidade do replay">${Battle.speed}×</button>
         <button class="btn alt" type="button" id="bfSkip">Pular</button>
@@ -713,12 +713,16 @@ function showResult() {
   const coins = !bet ? '' : outcome === 'win'
     ? `<li>🪙 +${bet * 2} moedas (as duas apostas)</li>`
     : outcome === 'loss' ? `<li>🪙 Aposta de ${bet} moedas perdida</li>` : `<li>🪙 Apostas devolvidas (${bet} moedas)</li>`;
+  // A ranqueada não dá moedas nem medalhas: mostra só os troféus.
+  const rewards = challenge.ranked
+    ? `<li>🏆 ${challenge.ranked.change > 0 ? '+' : ''}${Number(challenge.ranked.change)} troféus (total: ${Number(challenge.ranked.trophies)})</li>`
+    : `<li>🏅 +${medals} medalhas</li>${coins}`;
   const team = side => [...stage.units.values()].filter(unit => unit.side === side)
     .map(unit => `<span class="${unit.remaining > 0 ? '' : 'is-out'}">${esc(unit.monster.name)} <small>${Math.round(unit.remaining)}/${Math.round(unit.max)}</small></span>`).join('');
   box.innerHTML = `<div class="bf-result-card" data-outcome="${outcome}" role="status">
       <h3>${title}</h3>
       <p>${result.turns} ações${challenge.mode === 'balanced' ? ' · Arena Equilibrada' : ''}</p>
-      <ul class="bf-rewards"><li>🏅 +${medals} medalhas</li>${coins}</ul>
+      <ul class="bf-rewards">${rewards}</ul>
       <div class="bf-survivors"><div><small>Sua equipe</small>${team(near)}</div><div><small>Adversário</small>${team(1 - near)}</div></div>
       <div class="row"><button class="btn gold" type="button" id="bfReplay">Assistir de novo</button><button class="btn alt" type="button" id="bfCloseResult">Fechar</button></div>
     </div>`;
@@ -747,7 +751,7 @@ function closeReplay() {
   if (!App.session) return;
   render();
   const opener = challengeId && document.querySelector(`[data-watch="${CSS.escape(challengeId)}"]`);
-  (opener || $('#battleHeading'))?.focus({ preventScroll: false });
+  (opener || $('#battleHeading') || $('#rankingHeading'))?.focus({ preventScroll: false });
 }
 
 async function openReplay(challengeId) {

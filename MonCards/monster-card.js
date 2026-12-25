@@ -164,7 +164,8 @@
       ['VEL', stats.speed]
     ];
 
-    return `<article class="monster-card-design monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}${backdrop ? ' monster-card-design--backdrop' : ''}" ${selectionAttributes} data-monster-card data-card-size="${size}"${stage ? ` data-stage="${escapeHtml(stage.id)}"` : ''}>
+    const shine = monster.shine === true;
+    return `<article class="monster-card-design${shine ? ' is-shiny' : ''} monster-card-design--${size} monster-element--${elementClass} monster-rarity--${rarityClass}${backdrop ? ' monster-card-design--backdrop' : ''}" ${selectionAttributes} data-monster-card data-card-size="${size}"${stage ? ` data-stage="${escapeHtml(stage.id)}"` : ''}>
       ${backdrop ? `<span class="monster-card-art-backdrop" aria-hidden="true"><img src="${image}" alt="" decoding="async"></span>` : ''}
       <header class="monster-card-header" data-card-section="header">
         <div class="monster-card-title">
@@ -187,6 +188,7 @@
         ${statEntries.map(([label, value]) => `<div class="monster-card-stat" title="${label}: ${exactStat(value)}"><span>${label}</span><strong>${formatStat(value)}</strong></div>`).join('')}
       </section>
       ${detailSections}
+      ${shine ? '<span class="monster-card-shine" aria-hidden="true"></span>' : ''}
     </article>`;
   }
 

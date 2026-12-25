@@ -3,8 +3,8 @@
 
   // Missões do Início e linha do tempo das recompensas da sequência.
   // Funções puras sobre o estado do jogador: rodam no site, nos testes e (no futuro) no servidor.
-  // O catálogo fica em data/missions.json. Por enquanto as missões não dão recompensa, só
-  // mostram o progresso; o registro por dia (state.dayLog) é gravado pelo servidor.
+  // O catálogo fica em data/missions.json. As missões concluídas dão Brilhos (economy.brilhos.missions),
+  // recebidos pela ação missions.claim; o registro por dia (state.dayLog) é gravado pelo servidor.
 
   const PERIODS = ['daily', 'weekly', 'monthly'];
   const METRICS = ['studyMinutes', 'studyDays', 'reviews', 'languageWords', 'battles', 'streak'];
@@ -27,14 +27,6 @@
     return groups;
   }
 
-  // As missões diárias do mesmo grupo da missão de hoje (a faixa de dias da semana).
-  function dailyStrip(catalog, today) {
-    const list = (catalog?.missions || []).filter(validMission).filter(mission => mission.period === 'daily');
-    const current = list.find(mission => mission.start <= today && today <= mission.end);
-    if (!current || !current.group) return current ? [current] : [];
-    return list.filter(mission => mission.group === current.group).sort((a, b) => a.start.localeCompare(b.start));
-  }
-
   // Datas de start a end (inclusive), no máximo 62 dias.
   function datesBetween(start, end) {
     const dates = [];
@@ -55,6 +47,7 @@
     return {
       minutes: Math.max(Number(log.minutes) || 0, Number(daily?.generalMinutes) || 0),
       reviews: Number(log.reviews) || 0,
+      battles: Number(log.battles) || 0, // só as ranqueadas; os desafios vêm da lista de desafios
       words: Math.max(Number(log.words) || 0, Array.isArray(daily?.languageWords) ? daily.languageWords.length : 0)
     };
   }
@@ -78,7 +71,7 @@
         const dateOf = typeof ctx.dateOf === 'function' ? ctx.dateOf : iso => String(iso || '').slice(0, 10);
         value = (ctx.challenges || []).filter(challenge => challenge?.status === 'completed' && challenge.resolved_at &&
           (!ctx.userId || challenge.challenger_id === ctx.userId || challenge.opponent_id === ctx.userId) &&
-          dates.includes(dateOf(challenge.resolved_at))).length;
+          dates.includes(dateOf(challenge.resolved_at))).length + sum('battles');
         break;
       }
       case 'streak': {
@@ -89,6 +82,23 @@
       default: value = 0;
     }
     return { value: Math.min(value, target), target, done: value >= target, unit: mission.metric };
+  }
+
+  // Missões que já começaram e ainda podem ser recebidas (até alguns dias depois do fim).
+  function openMissions(catalog, state, today, claimDays) {
+    const claimed = new Set(state?.missionsClaimed || []);
+    const limit = new Date(`${today}T12:00:00Z`);
+    limit.setUTCDate(limit.getUTCDate() - claimDays);
+    const oldest = limit.toISOString().slice(0, 10);
+    return (catalog?.missions || []).filter(validMission)
+      .filter(mission => mission.start <= today && mission.end >= oldest && !claimed.has(mission.id));
+  }
+
+  // Missões concluídas com Brilhos a receber: [{ mission, brilhos }].
+  function claimable(catalog, state, ctx, rules) {
+    return openMissions(catalog, state, ctx.today, rules.missionClaimDays)
+      .filter(mission => progress(mission, state, ctx).done)
+      .map(mission => ({ mission, brilhos: rules.missions[mission.period] }));
   }
 
   // ---------- sequência ----------
@@ -126,7 +136,7 @@
     return { current, studiedToday, upcoming };
   }
 
-  const api = { activeMissions, dailyStrip, progress, dayTotals, streakTimeline, validMission, datesBetween };
+  const api = { openMissions, claimable, activeMissions, progress, dayTotals, streakTimeline, validMission, datesBetween };
   root.MonCardsMissions = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

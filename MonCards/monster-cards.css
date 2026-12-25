@@ -996,3 +996,51 @@
   .evolution-to { opacity: 1; animation: none; }
   .evolution-rays { opacity: .35; animation: none; }
 }
+
+/* ---------- carta brilhante (comprada com Brilhos) ---------- */
+/* Um reflexo passa por cima da carta; a arte em si não muda. */
+.monster-card-design.is-shiny { overflow: hidden; }
+.monster-card-shine {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 22%, #ff9ecb66 36%, #fff3a688 44%, #9dfbd966 52%, #9bc4ff77 60%, transparent 74%) 0 0 / 280% 100%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: card-shine 6s ease-in-out infinite;
+}
+@keyframes card-shine { 0%, 12% { background-position: 110% 0; } 78%, 100% { background-position: -10% 0; } }
+.monster-shine-option { margin-top: 18px; text-align: center; }
+
+/* ---------- ovo chocando ---------- */
+/* Balança e racha até ~2,4 s; clarão; o ovo quebrado aparece com a carta saindo. Só deslocamento,
+   rotação, escala uniforme e opacidade. HATCH_MS (app.js) = duração total. */
+.hatch-dialog { text-align: center; }
+.hatch-scene { position: relative; display: grid; place-items: center; width: min(72vw, 330px); aspect-ratio: 400 / 460; margin: 8px auto 18px; }
+.hatch-scene > * { grid-area: 1 / 1; }
+.hatch-scene img { position: relative; width: 82%; height: auto; }
+.hatch-egg { transform-origin: 50% 90%; animation: hatch-shake 2.4s ease-in-out both; }
+.hatch-open { opacity: 0; animation: hatch-open 1.8s cubic-bezier(.2, 1.3, .4, 1) 2.35s both; }
+.hatch-rays {
+  width: 130%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(#ffe28c77 0 9deg, transparent 9deg 24deg);
+  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent);
+  animation: hatch-rays 2s linear 2.3s both;
+}
+.hatch-flash { width: 90%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff, #fff2b8 45%, transparent); opacity: 0; animation: hatch-flash .9s ease-out 2.15s both; }
+.hatch-spark { width: 10px; height: 10px; border-radius: 50%; background: #ffe28c; box-shadow: 0 0 10px #ffd35a; opacity: 0; animation: hatch-spark 1.2s ease-out 2.35s both; }
+@keyframes hatch-shake {
+  0%, 14%, 30%, 46% { transform: rotate(0); }
+  5% { transform: rotate(-5deg); } 10% { transform: rotate(5deg); }
+  20% { transform: rotate(-8deg); } 26% { transform: rotate(8deg); }
+  36% { transform: rotate(-10deg); } 42% { transform: rotate(10deg); }
+  54% { transform: rotate(-11deg); } 61% { transform: rotate(11deg); } 68% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); } 82% { transform: rotate(-12deg) scale(1.03); } 89% { transform: rotate(12deg) scale(1.06); }
+  96% { transform: rotate(0) scale(1.1); opacity: 1; } 100% { transform: scale(1.14); opacity: 0; }
+}
+@keyframes hatch-open { 0% { opacity: 0; transform: translateY(8%) scale(.86); } 30% { opacity: 1; } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes hatch-rays { 0% { opacity: 0; transform: rotate(0) scale(.6); } 25%, 80% { opacity: 1; } 100% { opacity: .7; transform: rotate(40deg) scale(1); } }
+@keyframes hatch-flash { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes hatch-spark { 0% { opacity: 1; transform: rotate(var(--angle)) translateY(-30px); } 100% { opacity: 0; transform: rotate(var(--angle)) translateY(-170px) scale(.4); } }
+@media (prefers-reduced-motion: reduce) { .monster-card-shine { animation: none; background-position: 50% 0; } }

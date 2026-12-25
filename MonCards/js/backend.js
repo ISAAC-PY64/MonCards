@@ -11,6 +11,7 @@
 //   loadPlayer() -> { profile, state, version } | null
 //   decks.{list, create, update, remove}, flashcards.{list, create, update, remove}
 //   activity(limit), challenges.{list, result}, findPlayers(prefix)
+//   ranking.{list(board, season), countAbove(board, season, score)}   (board: 'season' | 'general')
 
 const MonCardsBackend = (() => {
   const siteUrl = () => new URL('./', location.href).href;
@@ -151,6 +152,21 @@ const MonCardsBackend = (() => {
         },
         async result(id) {
           return check(await client.from('challenges').select('*').eq('id', id).single());
+        }
+      },
+      ranking: {
+        async list(board, season) {
+          const query = client.from('ranking')
+            .select('user_id, season, trophies, best_trophies, wins, total_wins, profile:profiles(username, display_name)');
+          return check(await (board === 'season'
+            ? query.eq('season', season).order('trophies', { ascending: false }).order('updated_at', { ascending: true })
+            : query.order('total_wins', { ascending: false }).order('best_trophies', { ascending: false })).limit(100));
+        },
+        async countAbove(board, season, score) {
+          const query = client.from('ranking').select('user_id', { count: 'exact', head: true });
+          const answer = await (board === 'season' ? query.eq('season', season).gt('trophies', score) : query.gt('total_wins', score));
+          check(answer);
+          return answer.count || 0;
         }
       },
       async findPlayers(prefix) {
@@ -382,6 +398,18 @@ const MonCardsBackend = (() => {
           return `+${value} moedas`;
         });
       },
+      addBrilhos(amount) {
+        return editState(requireUser(), 'Brilhos', state => {
+          state.profile.brilhos = (Number(state.profile.brilhos) || 0) + amount;
+          return `+${amount} Brilhos`;
+        });
+      },
+      addEgg() {
+        return editState(requireUser(), 'ovo', state => {
+          state.eggs.basic = (state.eggs.basic || 0) + 1;
+          return '+1 ovo básico: abra na Loja';
+        });
+      },
       addAllCards() {
         return editState(requireUser(), 'cartas', state => {
           state.collection.push(...catalogs.cards.map(card => card.id));
@@ -392,6 +420,37 @@ const MonCardsBackend = (() => {
         await ensureRival(level);
         persist();
         return `@${RIVAL} pronto, com 3 monstros no nível ${clampLevel(level)}`;
+      },
+      // Adversários para o ranking: seis jogadores com equipes e troféus variados na temporada atual.
+      async createRankedRivals(level) {
+        const ranking = MonCardsRanking;
+        const season = ranking.seasonOf(Date.now());
+        for (let index = 1; index <= 6; index++) {
+          const username = `rival_ranking${index}`;
+          let id = Object.values(store.db.profiles).find(profile => profile.username === username)?.user_id;
+          if (!id) {
+            id = crypto.randomUUID();
+            store.db.users[id] = { email: `${username}@teste.local`, password: crypto.randomUUID() };
+            await MonCardsServer.handleAction(store, id, 'player.bootstrap', { username, displayName: `Rival ${index}`, timeZone: 'UTC' }, base());
+          }
+          const wins = index * 7;
+          const trophies = [40, 180, 390, 720, 1150, 1900][index - 1];
+          editState(id, 'equipe do ranking', state => {
+            const species = shuffled(catalogs.monsters.map(monster => monster.id)).slice(0, 3);
+            state.monsters = species.map(monsterId => newMonster(monsterId, clampLevel(clampLevel(level) + (index - 3) * 2), true));
+            state.ranked = { ...ranking.current(null, season), trophies, best: trophies, wins, totalWins: wins };
+            store.db.ranking[id] = { user_id: id, ...ranking.rowFor(state.ranked), updated_at: new Date().toISOString() };
+            return species.join(', ');
+          });
+        }
+        persist();
+        return '6 adversários prontos na aba Ranking';
+      },
+      resetRankedQuota() {
+        return editState(requireUser(), 'batalhas ranqueadas', state => {
+          state.daily.rankedUsed = 0;
+          return 'Batalhas ranqueadas de hoje liberadas de novo';
+        });
       },
       // Desafio de verdade (mesmo fluxo do servidor): você desafia o rival e ele aceita na hora.
       async quickBattle({ level, mode = 'normal', newTeam = false }) {
@@ -449,6 +508,22 @@ const MonCardsBackend = (() => {
           const row = store.db.challenges[id];
           if (!row || (row.challenger_id !== userId && row.opponent_id !== userId)) throw gameError('Desafio não encontrado.');
           return JSON.parse(JSON.stringify(row));
+        }
+      },
+      ranking: {
+        async list(board, season) {
+          requireUser();
+          return Object.values(store.db.ranking)
+            .filter(row => board !== 'season' || row.season === season)
+            .sort((a, b) => board === 'season'
+              ? b.trophies - a.trophies || a.updated_at.localeCompare(b.updated_at)
+              : b.total_wins - a.total_wins || b.best_trophies - a.best_trophies)
+            .slice(0, 100)
+            .map(row => ({ ...row, profile: store.db.profiles[row.user_id] }));
+        },
+        async countAbove(board, season, score) {
+          return Object.values(store.db.ranking)
+            .filter(row => (board === 'season' ? row.season === season && row.trophies > score : row.total_wins > score)).length;
         }
       },
       async findPlayers(prefix) {

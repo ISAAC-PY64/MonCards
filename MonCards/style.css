@@ -430,14 +430,6 @@ form.card-row.edit-form { display: block; padding: 12px; margin: 8px 0; border: 
 .mission.is-done .mission-body b { color: #4f7a58; }
 .mission-body .bar { margin: 6px 0 3px; }
 .mission-body small { font-size: 12px; }
-.mission-days { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 12px 0 6px; padding: 0; }
-.mission-day { display: grid; justify-items: center; gap: 2px; padding: 5px 0 6px; border-radius: 9px; background: #f2ecdf; font-weight: 800; font-size: 13px; }
-.mission-day small { font-size: 10px; font-weight: 700; text-transform: uppercase; }
-.mission-day.is-done { background: #dcebd8; color: #3c6a45; }
-.mission-day.is-missed { color: #a3998a; }
-.mission-day.is-today { outline: 2px solid var(--gold); background: #fff6df; }
-.mission-day.is-future { color: #8a8170; }
-.mission-next { display: block; color: var(--muted); }
 .streak-count { display: flex; align-items: baseline; gap: 6px; font-size: 15px; }
 .streak-count b { font: 800 34px/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: lining-nums; color: #b4581f; }
 .streak-status { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
@@ -539,3 +531,104 @@ form.card-row.edit-form { display: block; padding: 12px; margin: 8px 0; border: 
   .trainer-art, .trainer-dummy { animation: none; }
   .focus-ring-fill { transition: none; }
 }
+
+/* ---------- santuário (aba Monstros) ---------- */
+/* Os monstros passeiam em três caminhos, do fundo para a frente. Só deslocamento e rotação leve:
+   a arte nunca é deformada nem espelhada. As distâncias são em cqw (1% da largura do cenário). */
+.sanctuary {
+  position: relative;
+  height: clamp(230px, 46vw, 400px);
+  margin: 10px 0 14px;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid #c9cfae;
+  border-radius: 18px;
+  background: #b9cfa2 url("Assets/Backgrounds/santuario.svg") center bottom / cover no-repeat;
+  box-shadow: 0 6px 18px #3b2a1a14;
+}
+.sanctuary-monster {
+  position: absolute;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: clamp(84px, 19cqw, 160px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  transform: translate(var(--rest), 0);
+  animation: var(--path) var(--walk) ease-in-out var(--elapsed) infinite;
+}
+.sanctuary-monster::before { position: absolute; right: 16%; bottom: 20px; left: 16%; height: 12px; border-radius: 50%; background: radial-gradient(closest-side, #2f3b2455, transparent); content: ""; }
+.sanctuary-monster img { position: relative; display: block; width: 100%; aspect-ratio: 1; object-fit: contain; object-position: center bottom; transform-origin: center bottom; animation: sanctuary-step 1.5s ease-in-out infinite; }
+.sanctuary-monster:hover,
+.sanctuary-monster:focus-visible { animation-play-state: paused; }
+.sanctuary-monster:focus-visible { outline: 3px solid var(--gold); }
+.sanctuary-monster--back { --path: sanctuary-back; --rest: 8cqw; z-index: 1; bottom: 30%; width: clamp(68px, 15cqw, 126px); }
+.sanctuary-monster--middle { --path: sanctuary-middle; --rest: 66cqw; z-index: 2; bottom: 16%; width: clamp(76px, 17cqw, 144px); }
+.sanctuary-monster--front { --path: sanctuary-front; --rest: 36cqw; z-index: 3; bottom: 2%; }
+.sanctuary-name { position: relative; max-width: 130%; padding: 2px 8px; border-radius: 999px; background: #fffaf0e0; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.sanctuary-name small { font-weight: 600; }
+.sanctuary-empty { position: absolute; inset: auto 12px 30%; margin: 0 auto; max-width: 34ch; padding: 10px 14px; border-radius: 12px; background: #fffaf0e6; text-align: center; }
+@keyframes sanctuary-back {
+  0%, 7% { transform: translate(8cqw, 0); }
+  30%, 42% { transform: translate(38cqw, 1cqw); }
+  58%, 68% { transform: translate(26cqw, -1cqw); }
+  92%, 100% { transform: translate(8cqw, 0); }
+}
+@keyframes sanctuary-middle {
+  0%, 9% { transform: translate(66cqw, 0); }
+  30%, 40% { transform: translate(74cqw, 1cqw); }
+  66%, 78% { transform: translate(44cqw, 0); }
+  96%, 100% { transform: translate(66cqw, 0); }
+}
+@keyframes sanctuary-front {
+  0%, 8% { transform: translate(36cqw, 0); }
+  32%, 44% { transform: translate(6cqw, 0); }
+  74%, 84% { transform: translate(54cqw, -1cqw); }
+  98%, 100% { transform: translate(36cqw, 0); }
+}
+@keyframes sanctuary-step {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  25% { transform: translateY(-3%) rotate(0); }
+  50% { transform: translateY(0) rotate(1.2deg); }
+  75% { transform: translateY(-3%) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sanctuary-monster, .sanctuary-monster img { animation: none; }
+}
+.collection-monster-card .team-badge { justify-self: center; display: inline-block; margin-bottom: 6px; padding: 3px 11px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+
+/* ---------- ranking ---------- */
+.ranked-league { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ranked-league h2 { margin: 0; }
+.ranked-league-icon { font-size: 42px; line-height: 1; }
+.ranked-trophies { margin-left: auto; text-align: right; }
+.ranked-trophies b { display: block; font-size: 24px; }
+.ranked-card details p { margin: 8px 0; }
+.ranking-tabs { display: flex; gap: 8px; }
+.ranking-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ranking-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ranking-row.is-me { border-color: var(--gold); background: #fbf0d6; }
+.ranking-position { min-width: 2.6em; font-variant-numeric: tabular-nums; }
+.ranking-player { display: grid; flex: 1; min-width: 0; }
+.ranking-player b, .ranking-player small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- Brilhos: enfeites do santuário ---------- */
+.sanctuary-ornament { position: absolute; z-index: 0; width: clamp(48px, 11cqw, 104px); pointer-events: none; }
+.sanctuary-ornament svg, .ornament-item svg { display: block; width: 100%; aspect-ratio: 1; }
+.sanctuary-ornament.santuario-flores { bottom: 5%; left: 3%; }
+.sanctuary-ornament.santuario-cogumelos { right: 4%; bottom: 6%; width: clamp(38px, 8cqw, 76px); }
+.sanctuary-ornament.santuario-cristais { bottom: 39%; left: 24%; width: clamp(42px, 9cqw, 86px); }
+.sanctuary-ornament.santuario-fogueira { bottom: 26%; left: 17%; width: clamp(42px, 9cqw, 86px); }
+.sanctuary-ornament.santuario-cerejeira { bottom: 40%; left: 1%; width: clamp(76px, 19cqw, 180px); }
+.sanctuary-ornament.santuario-fonte { right: 22%; bottom: 40%; }
+.ornament-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.ornament-item { display: grid; justify-items: center; align-content: end; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #eef2df; text-align: center; }
+.ornament-item svg { width: 76px; }
+.ornament-item .btn { width: 100%; min-height: 44px; }
+.mission-claim { width: 100%; min-height: 44px; margin-bottom: 12px; }
+.egg-shop-art { display: block; flex: 0 0 auto; width: 84px; height: auto; margin-bottom: 8px; }

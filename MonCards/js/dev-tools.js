@@ -33,7 +33,20 @@ function devToolsView() {
       <section class="panel"><h2>Recursos</h2>
         <div class="dev-actions">
           <button class="btn alt" type="button" data-dev="coins">+1.000 moedas</button>
+          <button class="btn alt" type="button" data-dev="brilhos">+200 Brilhos</button>
+          <button class="btn alt" type="button" data-dev="egg">+1 ovo básico</button>
           <button class="btn alt" type="button" data-dev="cards">Uma carta de cada tipo</button>
+        </div>
+        <h2>Ranking</h2>
+        <div class="dev-actions">
+          <button class="btn alt" type="button" data-dev="rankedRivals">Criar 6 adversários (usa o nível ao lado)</button>
+          <button class="btn alt" type="button" data-dev="rankedQuota">Liberar as batalhas ranqueadas de hoje</button>
+        </div>
+        <h2>Notificações</h2>
+        <div class="dev-actions">
+          <button class="btn alt" type="button" data-dev="pushStudy">Ver o lembrete de estudo</button>
+          <button class="btn alt" type="button" data-dev="pushStreak">Ver o aviso de sequência</button>
+          <button class="btn alt" type="button" data-dev="pushBattle">Ver o aviso de desafio</button>
         </div>
       </section>
     </div>
@@ -48,6 +61,22 @@ function devToolsView() {
       <button class="btn gold" ${active.length === ECON.maxActiveMonsters ? '' : 'disabled'}>Batalhar agora</button>
       ${active.length === ECON.maxActiveMonsters ? '' : '<small>Ative exatamente três monstros (use os botões acima ou a aba Monstros).</small>'}
     </form>`;
+}
+
+// Mostra agora, neste aparelho, a mesma notificação que o servidor enviaria (mesmo texto e mesmo SW).
+async function devToolsPush(kind) {
+  if (!PushNotices.supported()) return toast('Este navegador não mostra notificações.');
+  if (await Notification.requestPermission() !== 'granted') return toast('Libere as notificações para este endereço no navegador.');
+  const noon = Date.parse('2026-06-10T12:00:00Z');
+  const player = { timeZone: 'UTC', settings: { notifications: { hour: 12 } }, daily: null, streak: { count: 6, lastDate: '2026-06-09' } };
+  const notice = {
+    pushStudy: () => MonCardsNotifications.dueReminder(player, noon),
+    pushStreak: () => MonCardsNotifications.dueReminder(player, noon + 8 * 3600000),
+    pushBattle: () => MonCardsNotifications.battleNotice({ kind: 'incoming', challenge: { id: 'teste', challenger_name: 'Rival de Teste', bet: 10 } }, player, noon)
+  }[kind]();
+  const registration = await navigator.serviceWorker.ready;
+  await registration.showNotification(notice.title, { body: notice.body, tag: notice.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: `./index.html?secao=${notice.section}` } });
+  toast('Notificação enviada. Se ela não aparecer, confira o modo "Não incomodar" do aparelho.');
 }
 
 async function devToolsRun(task) {
@@ -70,6 +99,10 @@ async function devToolsRun(task) {
 
 async function devToolsClick(action) {
   if (!devToolsAvailable()) return;
+  if (action.startsWith('push')) {
+    try { await devToolsPush(action); } catch (error) { toast(`Não foi possível mostrar a notificação: ${error.message}`); }
+    return;
+  }
   const tools = Backend.devTools;
   const level = Number($('#devLevel')?.value);
   const tasks = {
@@ -79,7 +112,11 @@ async function devToolsClick(action) {
     levelActive: () => tools.setLevel(level, { onlyActive: true }),
     activate: () => tools.activateFirstThree(),
     coins: () => tools.addCoins(1000),
-    cards: () => tools.addAllCards()
+    brilhos: () => tools.addBrilhos(200),
+    egg: () => tools.addEgg(),
+    cards: () => tools.addAllCards(),
+    rankedRivals: () => tools.createRankedRivals(level),
+    rankedQuota: () => tools.resetRankedQuota()
   };
   if (!tasks[action]) return;
   const detail = await devToolsRun(async () => tasks[action]());

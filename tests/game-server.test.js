@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const path = require('node:path');
 
-for (const file of ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'game-actions', 'game-server', 'memory-store']) {
+for (const file of ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'missions', 'game-actions', 'game-server', 'memory-store']) {
   require(path.join(__dirname, '..', 'shared', `${file}.js`));
 }
 const data = name => require(path.join(__dirname, '..', 'data', `${name}.json`));
@@ -15,7 +15,8 @@ const catalogs = {
   elements: data('elements'),
   rules: data('combat_rules'),
   battleEffects: data('battle_effects'),
-  discovery: data('discovery')
+  discovery: data('discovery'),
+  missions: data('missions')
 };
 const { handleAction, localDate, previousDate } = globalThis.MonCardsServer;
 const { createMemoryStore } = globalThis.MonCardsMemoryStore;
@@ -138,7 +139,7 @@ test('baús cobram o preço e aplicam a proteção contra azar', async () => {
   const w = world();
   await player(w, 'u1', 'ana', state => { state.profile.coins = 1000; });
   const { state, result } = await w.act('u1', 'chest.open', { type: 'intermediario' });
-  assert.equal(state.profile.coins, 750);
+  assert.equal(state.profile.coins, 925);
   assert.equal(result.cards.length, 3);
   assert.equal(state.collection.length, 3);
   await assert.rejects(w.act('u1', 'chest.open', { type: 'lendario' }), /desconhecido/);
@@ -156,7 +157,7 @@ test('fusão exige três cartas iguais e não perde cartas quando falha', async 
   const { state, result } = await w.act('u1', 'card.fuse', { cardId: bronze.id });
   assert.equal(state.collection.length, 1);
   assert.equal(catalogs.cards.find(card => card.id === result.cardId).rarity, 'Prata');
-  assert.equal(state.profile.coins, 55);
+  assert.equal(state.profile.coins, 70);
 });
 
 test('equipar respeita espaços por nível e compatibilidade de elemento', async () => {
@@ -227,7 +228,9 @@ test('recusar, cancelar ou expirar devolve a aposta a quem desafiou', async () =
   assert.equal(w.store.db.challenges[c3].status, 'expired');
   assert.equal(w.store.db.states.a.state.profile.coins, 100);
   await assert.rejects(w.act('a', 'challenge.create', { opponent: 'ana' }), /si mesmo/);
-  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 500 }), /insuficientes/);
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 51 }), /aposta/i);
+  w.store.db.states.a.state.profile.coins = 20;
+  await assert.rejects(w.act('a', 'challenge.create', { opponent: 'bia', bet: 50 }), /insuficientes/);
 });
 
 test('desafios enviados que expiraram devolvem a aposta e liberam o limite ao desafiar de novo', async () => {
@@ -270,7 +273,7 @@ test('uma gravação concorrente é detectada e a ação é repetida com os dado
     return result;
   };
   const { state } = await w.act('u1', 'chest.open', { type: 'basico' });
-  assert.equal(state.profile.coins, 100, 'a segunda tentativa parte das 200 moedas atuais');
+  assert.equal(state.profile.coins, 170, 'a segunda tentativa parte das 200 moedas atuais');
 });
 
 test('as regras não alteram o estado recebido', () => {
@@ -432,4 +435,31 @@ test('fuso horário: troca no máximo a cada 3 dias e viajar para o oeste não z
   w.clock.now += 3 * DAY;
   const later = await w.act('u1', 'settings.timeZone', { timeZone: 'Europe/Rome' });
   assert.equal(later.result.changed, true);
+});
+
+test('Brilhos: estudo e missões pagam uma vez só, e a loja cobra o preço', async () => {
+  const w = world();
+  w.clock.now = Date.parse('2026-12-25T09:00:00Z');
+  await player(w, 'u1', 'ana', state => { delete state.profile.brilhos; delete state.missionsClaimed; });
+  await w.act('u1', 'study.start', { minutes: 30 });
+  w.clock.now += 30 * MIN;
+  const studied = await w.act('u1', 'study.finish', {});
+  assert.equal(studied.state.profile.brilhos, 3);
+  const claimed = await w.act('u1', 'missions.claim', {});
+  assert.equal(claimed.result.missions, 1);
+  assert.equal(claimed.state.profile.brilhos, 6);
+  const again = await w.act('u1', 'missions.claim', {}).then(r => r.state, () => w.store.db.states.u1.state);
+  assert.equal(again.profile.brilhos, 6, 'a mesma missão não paga duas vezes');
+
+  await assert.rejects(w.act('u1', 'ornament.buy', { id: 'santuario-flores' }), /Brilhos insuficientes/);
+  w.store.db.states.u1.state.profile.brilhos = 90;
+  const bought = await w.act('u1', 'ornament.buy', { id: 'santuario-flores' });
+  assert.equal(bought.state.profile.brilhos, 70);
+  await assert.rejects(w.act('u1', 'ornament.buy', { id: 'santuario-flores' }));
+  await assert.rejects(w.act('u1', 'ornament.buy', { id: 'nao-existe' }));
+  const instanceId = bought.state.monsters[0].instanceId;
+  const shiny = await w.act('u1', 'monster.shine', { instanceId });
+  assert.equal(shiny.state.profile.brilhos, 10);
+  assert.equal(shiny.state.monsters[0].shine, true);
+  await assert.rejects(w.act('u1', 'monster.shine', { instanceId }), /já é brilhante/);
 });

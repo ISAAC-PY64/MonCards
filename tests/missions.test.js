@@ -30,8 +30,6 @@ test('só aparecem os períodos que têm missão valendo', () => {
   const afterWeek = Missions.activeMissions(catalog, '2026-12-30');
   assert.deepEqual(Object.keys(afterWeek), ['monthly'], 'sem "Missões semanais" vazio depois da semana');
   assert.deepEqual(Missions.activeMissions(catalog, '2027-01-05'), {});
-  assert.equal(Missions.dailyStrip(catalog, '2026-12-25').length, 7);
-  assert.deepEqual(Missions.dailyStrip(catalog, '2027-01-05'), []);
 });
 
 test('o progresso usa o registro por dia, o dia de hoje e as batalhas do período', () => {

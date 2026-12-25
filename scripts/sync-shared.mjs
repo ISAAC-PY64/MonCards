@@ -8,9 +8,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const targets = {
   // Módulos usados pelo site (o servidor local de desenvolvimento usa os mesmos arquivos).
-  'MonCards/shared': ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'game-actions', 'game-server', 'missions', 'memory-store'],
+  'MonCards/shared': ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'ranking', 'notifications', 'game-actions', 'game-server', 'missions', 'memory-store'],
   // Módulos usados pela Edge Function "game".
-  'supabase/functions/_shared/moncards': ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'game-actions', 'game-server', 'missions'],
+  'supabase/functions/_shared/moncards': ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'ranking', 'notifications', 'web-push', 'game-actions', 'game-server', 'missions'],
   // Store em memória usado pelo teste de runtime Deno.
   'supabase/functions/tests': ['memory-store']
 };
