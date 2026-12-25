@@ -59,6 +59,9 @@
     // Amizades: limite de amigos e de convites enviados aguardando resposta.
     friends: Object.freeze({ max: 100, maxPending: 30 }),
     battle: Object.freeze({
+      // Mínimo de monstros ativos para batalhar. Temporário: 2; o normal é 3. Com equipes de
+      // tamanhos diferentes, a maior luta sem o último monstro (MonCardsGame.evenTeams).
+      minTeam: 2,
       medalsForWinner: 10,
       medalsForOthers: 3,
       challengeExpiresDays: 7,

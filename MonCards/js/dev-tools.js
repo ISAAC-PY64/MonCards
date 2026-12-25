@@ -59,8 +59,8 @@ function devToolsView() {
         <div><label for="devMode">Arena</label><select id="devMode" name="mode"><option value="normal">Normal — níveis reais</option><option value="balanced">Equilibrada — todos no nível ${C.rules.arenaBalancedLevel}</option></select></div>
       </div>
       <label class="check"><input type="checkbox" name="newTeam" checked> Sortear uma nova equipe para o rival</label>
-      <button class="btn gold" ${active.length === ECON.maxActiveMonsters ? '' : 'disabled'}>Batalhar agora</button>
-      ${active.length === ECON.maxActiveMonsters ? '' : '<small>Ative exatamente três monstros (use os botões acima ou a aba Monstros).</small>'}
+      <button class="btn gold" ${active.length >= ECON.battle.minTeam ? '' : 'disabled'}>Batalhar agora</button>
+      ${active.length >= ECON.battle.minTeam ? '' : '<small>Ative mais monstros (use os botões acima ou a aba Monstros).</small>'}
     </form></div>`;
 }
 

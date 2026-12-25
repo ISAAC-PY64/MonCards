@@ -13,7 +13,7 @@
   //   getFlashcard(userId, cardId) -> { card, deck } | null
   //   createPlayer({ userId, username, displayName, state }) -> void (erro code 'username_taken')
   //   commit({ states, activity, challenge, flashcard, profile, ranking }) -> void (erro code 'conflict')
-  //   rankedOpponents(userId, { season, trophies, limit }) -> userId[]  (três monstros ativos, troféus mais próximos primeiro)
+  //   rankedOpponents(userId, { season, trophies, limit, minTeam }) -> userId[]  (pelo menos minTeam monstros ativos, troféus mais próximos primeiro)
   //   listFriendships(userId) -> { requester_id, addressee_id, status }[]
   //   addFriendship(requesterId, addresseeId) -> void (pendente; erro code 'conflict' se o par já existir)
   //   answerFriendship(requesterId, addresseeId, { from, status }) -> void (erro code 'conflict' se não estiver em `from`)
@@ -206,15 +206,16 @@
       fail('A conta de quem desafiou não existe mais.');
     }
     if (opponent.state.profile.coins < challenge.bet) fail('Moedas insuficientes para aceitar esta aposta.');
-    const opponentTeam = game().teamFromState(opponent.state);
+    let opponentTeam = game().teamFromState(opponent.state);
     let challengerTeam;
     try {
       challengerTeam = game().teamFromState(challenger.state);
     } catch {
       await closeWithRefund(store, challenge, 'cancelled', base);
-      fail('A equipe de quem desafiou não pode mais batalhar (precisa de três monstros ativos de espécies diferentes). O desafio foi cancelado e a aposta devolvida.');
+      fail('A equipe de quem desafiou não pode mais batalhar (faltam monstros ativos ou há espécies repetidas). O desafio foi cancelado e a aposta devolvida.');
     }
 
+    [challengerTeam, opponentTeam] = game().evenTeams(challengerTeam, opponentTeam);
     const seed = base.randomInt(0xffffffff);
     const battle = root.MonCardsEngine.simulateBattle(
       { mode: challenge.mode, teams: [challengerTeam, opponentTeam] }, base.catalogs, seed
@@ -281,7 +282,7 @@
 
     const season = ranking.seasonOf(base.now);
     const mine = ranking.current(state.ranked, season);
-    const found = await store.rankedOpponents(userId, { season, trophies: mine.trophies, limit: 12 });
+    const found = await store.rankedOpponents(userId, { season, trophies: mine.trophies, limit: 12, minTeam: economy().battle.minTeam });
     // Sorteia entre os três mais próximos e evita repetir o último adversário.
     const others = found.filter(id => id !== mine.lastOpponent);
     const nearest = others.slice(0, 3);
@@ -300,7 +301,7 @@
     }
     if (!opponent) fail('Ainda não há outro jogador com a equipe completa para enfrentar. Tente mais tarde.');
 
-    const battle = root.MonCardsEngine.simulateBattle({ mode: 'normal', teams: [team, opponentTeam] }, base.catalogs, base.randomInt(0xffffffff));
+    const battle = root.MonCardsEngine.simulateBattle({ mode: 'normal', teams: game().evenTeams(team, opponentTeam) }, base.catalogs, base.randomInt(0xffffffff));
     const outcome = battle.winner === 0 ? 'win' : battle.winner === 1 ? 'loss' : 'draw';
     const theirs = ranking.current(opponent.state.ranked, season).trophies;
     const { ranked, change } = ranking.applyResult(mine, outcome, theirs, opponent.id);

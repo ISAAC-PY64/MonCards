@@ -153,8 +153,8 @@ const store = {
   async commit(changes: unknown) {
     check(await admin.rpc('commit_game', { p_changes: changes }));
   },
-  async rankedOpponents(userId: string, { trophies, limit }: { trophies: number; limit: number }) {
-    return check(await admin.rpc('ranked_opponents', { p_user_id: userId, p_trophies: trophies, p_limit: limit })) || [];
+  async rankedOpponents(userId: string, { trophies, limit, minTeam }: { trophies: number; limit: number; minTeam: number }) {
+    return check(await admin.rpc('ranked_opponents', { p_user_id: userId, p_trophies: trophies, p_limit: limit, p_min_team: minTeam })) || [];
   },
   async listFriendships(userId: string) {
     if (!UUID.test(userId)) return [];

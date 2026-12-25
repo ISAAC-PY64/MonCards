@@ -602,12 +602,21 @@
       individualModifiers: monster.individualModifiers,
       cardIds: [...(monster.equipment || [])]
     }));
-    if (team.length !== rules().maxActiveMonsters) fail('Ative exatamente três monstros para batalhar.');
+    const { battle, maxActiveMonsters } = rules();
+    if (team.length < battle.minTeam || team.length > maxActiveMonsters) {
+      fail(battle.minTeam < maxActiveMonsters ? 'Ative pelo menos dois monstros para batalhar.' : 'Ative exatamente três monstros para batalhar.');
+    }
     // Contas antigas podem ter dois exemplares da mesma espécie ativos (o ovo repetido entrava na equipe).
     if (new Set(team.map(member => member.monsterId)).size !== team.length) {
       fail('A equipe ativa tem dois monstros da mesma espécie. Troque um deles na aba Monstros para batalhar.');
     }
     return team;
+  }
+
+  // As duas equipes lutam com o mesmo número de monstros: a maior fica sem o último.
+  function evenTeams(first, second) {
+    const size = Math.min(first.length, second.length);
+    return [first.slice(0, size), second.slice(0, size)];
   }
 
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -703,6 +712,7 @@
     rewardLanguageWord,
     scheduleReview,
     teamFromState,
+    evenTeams,
     feedXpOf,
     openChest,
     markStudy,

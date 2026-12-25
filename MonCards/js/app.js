@@ -531,7 +531,11 @@ const StudyWakeLock = {
 // Por que a equipe ativa não pode batalhar agora (null quando pode). O servidor confere de novo.
 function teamProblem(state = App.state) {
   const active = (state?.monsters || []).filter(monster => monster.active);
-  if (active.length !== ECON.maxActiveMonsters) return `Ative exatamente três monstros na aba Monstros para desafiar ou aceitar desafios.`;
+  if (active.length < ECON.battle.minTeam || active.length > ECON.maxActiveMonsters) {
+    return ECON.battle.minTeam < ECON.maxActiveMonsters
+      ? 'Ative pelo menos dois monstros na aba Monstros para desafiar ou aceitar desafios.'
+      : 'Ative exatamente três monstros na aba Monstros para desafiar ou aceitar desafios.';
+  }
   if (new Set(active.map(speciesOf)).size !== active.length) return 'Sua equipe ativa tem dois monstros da mesma espécie. Desative um deles na aba Monstros e ative um de outra espécie.';
   return null;
 }
@@ -929,7 +933,7 @@ function homeActionsHtml(isNew) {
   const { blockMinutes, xpPerBlock } = ECON.study;
   const { active } = homeTeam();
   const due = dueCards().length;
-  const battle = active.length === ECON.maxActiveMonsters
+  const battle = active.length >= ECON.battle.minTeam
     ? '<button class="btn alt" type="button" data-view="batalha">Batalhar</button>'
     : '<button class="btn alt" type="button" data-view="monstros">Montar equipe</button>';
   return `${isNew ? (active.length ? `<p class="hm-hello">Conheça ${esc(monsterName(active[0]))}, seu primeiro monstro</p>` : '') : safeHtml('o progresso de hoje', () => sceneDayHtml(dailyView()), '')}
@@ -944,7 +948,7 @@ function firstStepsHtml() {
   const steps = [
     ['clock', 'Estude', `A cada ${blockMinutes} minutos, você também ganha ${coinsPerBlock} moedas.`],
     ['shop', 'Abra ovos e baús', `Um ovo custa ${C.discovery.eggs.basic.price} moedas e traz um monstro surpresa.`],
-    ['swords', 'Batalhe', 'Com três monstros na equipe, você enfrenta outros jogadores.']
+    ['swords', 'Batalhe', ECON.battle.minTeam < ECON.maxActiveMonsters ? 'Com dois ou três monstros na equipe, você enfrenta outros jogadores.' : 'Com três monstros na equipe, você enfrenta outros jogadores.']
   ];
   return `<section class="panel first-steps" aria-labelledby="firstStepsTitle"><h2 id="firstStepsTitle">Como o jogo funciona</h2>
     <ol>${steps.map(([name, title, text]) => `<li>${icon(name)}<div><b>${title}</b><p>${text}</p></div></li>`).join('')}</ol></section>`;
@@ -1165,7 +1169,7 @@ function monstersView() {
   const state = App.state;
   const active = state.monsters.filter(monster => monster.active);
   const problem = teamProblem(state);
-  const repeated = active.length === ECON.maxActiveMonsters && problem;
+  const repeated = active.length >= ECON.battle.minTeam && problem;
   const found = state.discoveryHistory || [];
   return `<h1>Monstros</h1>
     <div class="panel sanctuary-panel"><h2>Santuário (${active.length}/${ECON.maxActiveMonsters})</h2>

@@ -99,7 +99,7 @@ function rankingView() {
       <button class="btn gold btn-block" type="button" id="rankedBattle" ${problem || !quota.left ? 'disabled' : ''}>Batalhar pelo ranking</button>
       <p class="muted">${quota.left ? `${quota.left === 1 ? 'Resta 1 batalha' : `Restam ${quota.left} batalhas`} hoje.` : 'Você usou todas as batalhas de hoje.'}
         São ${rules.freeBattlesPerDay} por dia, mais uma a cada ${rules.studyMinutesPerExtra} minutos de estudo geral (até ${ECON.study.dailyLimitMinutes} minutos).</p>
-      ${foldHtml('ranked-help', 'Como funciona', `<p>O servidor escolhe um adversário com troféus parecidos, e a sua equipe ativa luta contra a dele na hora, com os níveis reais. Não há aposta, e quem é escolhido como adversário não perde nada.</p>
+      ${foldHtml('ranked-help', 'Como funciona', `<p>O servidor escolhe um adversário com troféus parecidos, e a sua equipe ativa luta contra a dele na hora, com os níveis reais. Não há aposta, e quem é escolhido como adversário não perde nada.</p>${smallTeamHelp()}
         <p>A vitória vale cerca de ${rules.winTrophies} troféus e a derrota tira cerca de ${rules.lossTrophies}: vencer alguém mais forte vale mais. Na virada do mês, o que passar de ${rules.softResetAbove} troféus cai pela metade.</p>
         <p>Ligas: ${rules.leagues.map(item => `${LEAGUE_ICONS[item.id]} ${esc(item.name)} (${item.min})`).join(' · ')}</p>`)}
     </section>

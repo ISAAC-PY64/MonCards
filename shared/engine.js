@@ -109,9 +109,11 @@
     const rules = catalogs.rules;
     const elements = catalogs.elements;
     if (!input || !Array.isArray(input.teams) || input.teams.length !== 2 ||
-        input.teams.some(team => !Array.isArray(team) || team.length !== 3)) {
-      throw Error('Cada equipe deve conter exatamente três monstros.');
+        input.teams.some(team => !Array.isArray(team) || team.length < 2 || team.length > 3) ||
+        input.teams[0].length !== input.teams[1].length) {
+      throw Error('As duas equipes devem ter o mesmo tamanho, com dois ou três monstros.');
     }
+    const size = input.teams[0].length;
     if (!['normal', 'balanced'].includes(input.mode)) throw Error('Modo de Arena inválido.');
 
     const seed = Number.isSafeInteger(requestedSeed) ? requestedSeed : Date.now();
@@ -208,11 +210,11 @@
     }
 
     const teams = input.teams.map(team => team.map(prepare));
-    if (teams.some(team => new Set(team.map(monster => monster.id)).size !== 3)) {
+    if (teams.some(team => new Set(team.map(monster => monster.id)).size !== size)) {
       throw Error('Uma equipe não pode repetir a mesma espécie.');
     }
     if (teams.some(team => team.some(monster => monster.instanceId) &&
-        new Set(team.map(monster => monster.instanceId)).size !== 3)) {
+        new Set(team.map(monster => monster.instanceId)).size !== size)) {
       throw Error('Uma equipe não pode repetir o mesmo exemplar.');
     }
 
@@ -247,7 +249,7 @@
         if (monster.hp <= 0) {
           addLog(turn, side, monster, 'derrotado');
           active[side]++;
-          if (active[side] < 3) addLog(turn, side, teams[side][active[side]], 'entrada');
+          if (active[side] < size) addLog(turn, side, teams[side][active[side]], 'entrada');
         }
       }
       if (monster.guardTurns > 0 && --monster.guardTurns === 0) monster.guard = 0;
@@ -262,7 +264,7 @@
       monster.actedThisRound = true;
     }
 
-    while (active[0] < 3 && active[1] < 3 && turn < rules.turnLimit) {
+    while (active[0] < size && active[1] < size && turn < rules.turnLimit) {
       const firstMonster = teams[0][active[0]];
       const secondMonster = teams[1][active[1]];
       firstMonster.actedThisRound = false;
@@ -278,7 +280,7 @@
 
       for (let order = 0; order < 2; order++) {
         if (turn >= rules.turnLimit) break;
-        if (active[0] >= 3 || active[1] >= 3) break;
+        if (active[0] >= size || active[1] >= size) break;
         const side = order === 0 ? firstSide : 1 - firstSide;
         const enemySide = 1 - side;
         const actor = teams[side][active[side]];
@@ -447,7 +449,7 @@
         if (target.hp <= 0) {
           addLog(turn, enemySide, target, 'derrotado');
           active[enemySide]++;
-          if (active[enemySide] < 3) {
+          if (active[enemySide] < size) {
             const nextMonster = teams[enemySide][active[enemySide]];
             addLog(turn, enemySide, nextMonster, 'entrada');
           }
@@ -456,7 +458,7 @@
       }
     }
 
-    const winner = active[0] >= 3 ? 1 : active[1] >= 3 ? 0 : null;
+    const winner = active[0] >= size ? 1 : active[1] >= size ? 0 : null;
     return {
       id: 'MATCH-' + seed.toString(36) + '-' + Math.floor(roll() * 1e8).toString(36),
       seed,

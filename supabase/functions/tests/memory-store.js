@@ -85,10 +85,10 @@
         if (ranking) db.ranking[ranking.userId] = { user_id: ranking.userId, ...clone(ranking.fields), updated_at: createdAt };
       },
       // Mesma ordem de public.ranked_opponents.
-      async rankedOpponents(userId, { trophies, limit }) {
+      async rankedOpponents(userId, { trophies, limit, minTeam = 3 }) {
         const distance = id => Math.abs((db.ranking[id]?.trophies || 0) - trophies);
         return Object.keys(db.states)
-          .filter(id => id !== userId && db.profiles[id] && (db.states[id].state.monsters || []).filter(monster => monster.active).length === 3)
+          .filter(id => id !== userId && db.profiles[id] && (count => count >= minTeam && count <= 3)((db.states[id].state.monsters || []).filter(monster => monster.active).length))
           .sort((a, b) => distance(a) - distance(b))
           .slice(0, limit);
       },

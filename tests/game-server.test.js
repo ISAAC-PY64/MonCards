@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const path = require('node:path');
 
-for (const file of ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'missions', 'game-actions', 'game-server', 'memory-store']) {
+for (const file of ['economy', 'engine', 'progression', 'study-rewards', 'identity', 'discovery', 'missions', 'game-actions', 'ranking', 'game-server', 'memory-store']) {
   require(path.join(__dirname, '..', 'shared', `${file}.js`));
 }
 const data = name => require(path.join(__dirname, '..', 'data', `${name}.json`));
@@ -435,6 +435,36 @@ test('fuso horário: troca no máximo a cada 3 dias e viajar para o oeste não z
   w.clock.now += 3 * DAY;
   const later = await w.act('u1', 'settings.timeZone', { timeZone: 'Europe/Rome' });
   assert.equal(later.result.changed, true);
+});
+
+test('batalha com dois monstros: tamanhos iguais no desafio e na ranqueada, e um só não basta', async () => {
+  const w = world();
+  const withTeam = n => state => {
+    state.profile.coins = 100;
+    state.monsters = catalogs.monsters.slice(0, 3).map((monster, index) => ({ ...state.monsters[0], instanceId: `${state.monsters[0].instanceId}-${index}`, monsterId: monster.id, speciesId: monster.id, level: 10, active: index < n, equipment: [] }));
+  };
+  await player(w, 'u1', 'ana', withTeam(2));
+  await player(w, 'u2', 'bia', withTeam(3));
+  await player(w, 'u3', 'caio', withTeam(1));
+  await assert.rejects(w.act('u3', 'challenge.create', { opponent: 'ana', bet: 0 }), /pelo menos dois/);
+  const fight = async (from, to, toName) => {
+    const { result } = await w.act(from, 'challenge.create', { opponent: toName, bet: 10 });
+    await w.act(to, 'challenge.accept', { challengeId: result.challengeId });
+    return w.store.db.challenges[result.challengeId].result;
+  };
+  for (const battle of [await fight('u1', 'u2', 'bia'), await fight('u2', 'u1', 'ana')]) {
+    assert.deepEqual(battle.teams.map(team => team.length), [2, 2]);
+    assert.deepEqual(battle.teamsInput.map(team => team.length), [2, 2]);
+    assert.ok([0, 1, null].includes(battle.winner));
+  }
+  assert.equal(w.store.db.states.u2.state.monsters.filter(monster => monster.active).length, 3, 'o terceiro continua ativo');
+  for (const id of ['u1', 'u2']) {
+    const { result } = await w.act(id, 'ranked.battle', {});
+    assert.deepEqual(result.battle.teams.map(team => team.length), [2, 2]);
+  }
+  await assert.rejects(w.act('u3', 'ranked.battle', {}), /pelo menos dois/);
+  w.store.db.states.u1.state.monsters[2].active = true;
+  assert.deepEqual((await fight('u1', 'u2', 'bia')).teams.map(team => team.length), [3, 3], 'dois lados com três: 3×3');
 });
 
 test('presente temporário desligado: ninguém recebe moedas', async () => {

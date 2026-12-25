@@ -69,6 +69,11 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   await db.query(`update public.game_state set state = $2 where user_id = $1`, [B, team(2)]);
   r = await db.query(`select * from public.ranked_opponents($1, 0, 12)`, [A]);
   ok(r.rows.length === 0, 'equipe incompleta não é adversária');
+  r = await db.query(`select * from public.ranked_opponents($1, 0, 12, 2)`, [A]);
+  ok(r.rows.length === 1, 'com mínimo de 2, a equipe de dois é adversária');
+  await db.query(`update public.game_state set state = $2 where user_id = $1`, [B, team(1)]);
+  r = await db.query(`select * from public.ranked_opponents($1, 0, 12, 2)`, [A]);
+  ok(r.rows.length === 0, 'equipe de um nunca é adversária');
   await db.query(`update public.game_state set state = $2 where user_id = $1`, [B, team(3)]);
   r = await db.query(`select ranked_opponents as id from public.ranked_opponents($1, 0, 12)`, [A]);
   ok(r.rows.length === 1 && r.rows[0].id === B, 'encontra quem tem três monstros ativos, nunca o próprio jogador');

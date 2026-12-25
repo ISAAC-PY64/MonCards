@@ -126,6 +126,7 @@ Todos os valores ficam em `shared/economy.js`:
 - **Ovos:** o básico custa 100 moedas e abre na hora (sem espera por tempo de estudo). Duplicatas viram 50 moedas ou um novo exemplar, conforme a escolha do jogador.
 - **Presente temporário** (`economy.gift`, ação `gift.claim`, botão no Início): desligado (`gift: null`). Quando ligado, com `{ id, coins }`, vale uma vez por conta (`state.rewardsGranted`, chave `gift:<id>`). Um presente novo precisa de outro `id`; `moedas-2026-12` (70 moedas) já foi usado.
 - **Baús:** 30, 75 e 160 moedas, com proteção contra azar. A fusão custa 10 moedas.
+- **Equipe mínima** (`economy.battle.minTeam`): **2, temporário** (o normal é 3; para voltar, basta mudar o número e aumentar o `CACHE`). Vale nos desafios e na ranqueada. As duas equipes lutam com o mesmo número de monstros: se uma tiver 2 e a outra 3, a luta é 2×2, sem o último da maior (`MonCardsGame.evenTeams`).
 - **Aposta:** no máximo 50 moedas por desafio (`maxBet`).
 - **Brilhos** (✨, `state.profile.brilhos`, nome provisório): moeda só estética. Ganha-se 1 por bloco de 10 minutos de estudo geral e 3, 10 ou 25 por missão diária, semanal ou mensal. Compra enfeites do santuário (`ornament.buy`, `ornament.show`) e deixa uma carta brilhante (`monster.shine`, 60). Nunca muda batalhas.
 - **Sem trocas entre jogadores e sem criação de cartas** (decisão do dono).

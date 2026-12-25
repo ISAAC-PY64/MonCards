@@ -58,6 +58,10 @@ function outcomePill(challenge) {
 
 const playerOptions = players => players.map(player => `<option value="${esc(player.username)}" translate="no">${esc(player.display_name)}</option>`).join('');
 
+// Só aparece enquanto o mínimo for menor que a equipe cheia (economy.battle.minTeam).
+const smallTeamHelp = () => (ECON.battle.minTeam < ECON.maxActiveMonsters
+  ? '<p class="muted">Dá para lutar com dois ou três monstros. Se uma equipe tiver dois e a outra três, a luta é 2×2, e o último monstro da equipe maior fica de fora.</p>' : '');
+
 function battleView() {
   const state = App.state;
   const me = myId();
@@ -90,7 +94,7 @@ function battleView() {
       </div>
       <button class="btn gold btn-block" ${ready ? '' : 'disabled'}>Enviar desafio</button>
       ${foldHtml('battle-help', 'Como funciona', `<p class="muted">Sua equipe ativa luta contra a equipe do adversário quando ele aceitar. As equipes só são reveladas na batalha. A aposta fica retida até o resultado e volta para você se o desafio for recusado, cancelado ou expirar (${ECON.battle.challengeExpiresDays} dias).</p>
-      <p class="muted">Vencedor: +${ECON.battle.medalsForWinner} medalhas e as duas apostas. Derrota ou empate: +${ECON.battle.medalsForOthers} medalhas.</p>`)}
+      <p class="muted">Vencedor: +${ECON.battle.medalsForWinner} medalhas e as duas apostas. Derrota ou empate: +${ECON.battle.medalsForOthers} medalhas.</p>${smallTeamHelp()}`)}
     </form>
     <div class="battle-lists">
     ${sent ? `<section class="panel"><h2>Desafios enviados</h2>${sent}</section>` : ''}
