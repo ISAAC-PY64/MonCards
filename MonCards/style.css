@@ -579,7 +579,8 @@ form.card-row.edit-form { display: block; padding: 12px; margin: 8px 0; border: 
   container-type: inline-size;
   border: 1.5px solid var(--gold);
   border-radius: 18px;
-  background: #b9cfa2 url("Assets/Backgrounds/santuario.svg") center bottom / cover no-repeat;
+  /* 76%: corta mais céu do que gramado, e o portal continua inteiro nas telas largas. */
+  background: #8fc63a url("Assets/Backgrounds/santuario.webp") center 76% / cover no-repeat;
   box-shadow: 0 6px 18px #3b2a1a14;
 }
 .sanctuary-monster {

@@ -417,7 +417,7 @@ function bonusText(card) {
 // Carta de efeito (coleção e equipamento). Moldura pela raridade, cor pela categoria ou pelo elemento.
 const EFFECT_THEMES = {
   Ataque: 'attack', Defesa: 'defense', HP: 'hp', Velocidade: 'speed', 'Dano elemental': 'elemental', 'Resistência': 'resistance',
-  Fogo: 'fire', 'Água': 'water', Natureza: 'nature', 'Elétrico': 'electric', Terra: 'earth', Gelo: 'ice'
+  Fogo: 'fire', 'Água': 'water', Natureza: 'nature', 'Elétrico': 'electric', Terra: 'earth', Gelo: 'ice', Normal: 'normal'
 };
 const EFFECT_GEMS = { Bronze: 1, Prata: 2, Ouro: 3 };
 

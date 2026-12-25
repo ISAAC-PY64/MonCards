@@ -1065,6 +1065,7 @@
 .effect-card--electric { --tone: #e5c347; }
 .effect-card--earth { --tone: #b48057; }
 .effect-card--ice { --tone: #8bdcf4; }
+.effect-card--normal { --tone: #f3cf6b; }
 
 .effect-card-face {
   position: relative;

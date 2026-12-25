@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.1.0",
+  "catalogVersion": "1.2.0",
   "rarities": [
     "Bronze",
     "Prata",
@@ -516,6 +516,48 @@
       "description": "Carta compatível com monstros de Gelo.",
       "image": "Cards/Effects/ice.webp",
       "effect": "Carta compatível com monstros de Gelo.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NORMAL-BRONZE",
+      "name": "Essência Normal Bronze",
+      "category": "Dano elemental",
+      "rarity": "Bronze",
+      "compatibility": "Normal",
+      "bonus": {
+        "elementDamage": 3
+      },
+      "description": "Carta compatível com monstros de Normal.",
+      "image": "Cards/Effects/normal.webp",
+      "effect": "Carta compatível com monstros de Normal.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NORMAL-PRATA",
+      "name": "Essência Normal Prata",
+      "category": "Dano elemental",
+      "rarity": "Prata",
+      "compatibility": "Normal",
+      "bonus": {
+        "elementDamage": 6
+      },
+      "description": "Carta compatível com monstros de Normal.",
+      "image": "Cards/Effects/normal.webp",
+      "effect": "Carta compatível com monstros de Normal.",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CARD-NORMAL-OURO",
+      "name": "Essência Normal Ouro",
+      "category": "Dano elemental",
+      "rarity": "Ouro",
+      "compatibility": "Normal",
+      "bonus": {
+        "elementDamage": 10
+      },
+      "description": "Carta compatível com monstros de Normal.",
+      "image": "Cards/Effects/normal.webp",
+      "effect": "Carta compatível com monstros de Normal.",
       "version": "1.0.0"
     }
   ]
