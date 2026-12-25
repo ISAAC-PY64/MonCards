@@ -420,3 +420,5 @@
   0%, 100% { opacity: 0; transform: translate(-50%, 0); }
   15%, 75% { opacity: 1; transform: translate(-50%, 0); }
 }
+
+:lang(en) .bf-unit.is-defeated .bf-hp-text::after { content: " · out"; }

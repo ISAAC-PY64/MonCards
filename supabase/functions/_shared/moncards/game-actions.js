@@ -515,6 +515,13 @@
       return { notifications: next };
     },
 
+    // Idioma das notificações. Contas sem o campo: português.
+    'settings.language'(state, { language }) {
+      if (!['pt', 'en'].includes(language)) fail('Idioma inválido.');
+      state.settings = { ...(state.settings || {}), language };
+      return { language };
+    },
+
     'settings.duplicatePolicy'(state, { policy }) {
       if (!['keep', 'coins'].includes(policy)) fail('Preferência inválida.');
       state.settings = { ...(state.settings || {}), duplicatePolicy: policy };

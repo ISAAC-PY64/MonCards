@@ -12,6 +12,31 @@
   const STUDY_HOURS = Object.freeze(Array.from({ length: 14 }, (_, index) => QUIET_END + index));
   const DEFAULTS = Object.freeze({ study: true, hour: 18, streak: true, battle: true });
 
+  // Textos por idioma (settings.language; contas antigas: português).
+  const TEXTS = {
+    pt: {
+      nightTitle: count => (count === 1 ? 'Novo desafio de batalha' : `${count} desafios de batalha`),
+      nightBody: count => (count === 1 ? 'Um jogador desafiou você durante a noite.' : 'Você recebeu desafios durante a noite.'),
+      streakTitle: count => `Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`,
+      streakBody: missing => `Estude ${missing} min para não perder a sequência.`,
+      study: ['Hora de estudar', 'Seus monstros estão esperando para treinar com você.'],
+      incoming: (name, bet) => ['Novo desafio de batalha', `${name} desafiou você${bet ? ` (aposta de ${bet} moedas)` : ''}.`],
+      result: name => ['Resultado de batalha', `${name} aceitou seu desafio. Veja o resultado na aba Batalha.`],
+      declined: (name, bet) => ['Desafio recusado', `${name} recusou seu desafio.${bet ? ' A aposta voltou para você.' : ''}`]
+    },
+    en: {
+      nightTitle: count => (count === 1 ? 'New battle challenge' : `${count} battle challenges`),
+      nightBody: count => (count === 1 ? 'A player challenged you overnight.' : 'You received challenges overnight.'),
+      streakTitle: count => `Your ${count}-day streak ends today`,
+      streakBody: missing => `Study ${missing} min to keep your streak.`,
+      study: ['Time to study', 'Your monsters are waiting to train with you.'],
+      incoming: (name, bet) => ['New battle challenge', `${name} challenged you${bet ? ` (${bet}-coin bet)` : ''}.`],
+      result: name => ['Battle result', `${name} accepted your challenge. See the result in the Battle tab.`],
+      declined: (name, bet) => ['Challenge declined', `${name} declined your challenge.${bet ? ' Your bet was returned.' : ''}`]
+    }
+  };
+  const textsOf = settings => (settings?.language === 'en' ? TEXTS.en : TEXTS.pt);
+
   // Preferências do jogador, com o padrão no lugar do que faltar (contas antigas não têm nada).
   function settingsOf(settings) {
     const saved = settings?.notifications && typeof settings.notifications === 'object' ? settings.notifications : {};
@@ -36,6 +61,7 @@
     if (isQuiet(hour)) return null;
     const day = server.localDate(now, player.timeZone);
     const settings = settingsOf(player.settings);
+    const texts = textsOf(player.settings);
 
     // Desafios que chegaram durante a noite são avisados de uma vez, de manhã.
     if (settings.battle && hour < QUIET_END + REMINDER_WINDOW) {
@@ -46,8 +72,7 @@
       if (night) {
         return {
           kind: 'battle-night', day, limit: 1, tag: 'battle-night', section: 'batalha',
-          title: night === 1 ? 'Novo desafio de batalha' : `${night} desafios de batalha`,
-          body: night === 1 ? 'Um jogador desafiou você durante a noite.' : 'Você recebeu desafios durante a noite.'
+          title: texts.nightTitle(night), body: texts.nightBody(night)
         };
       }
     }
@@ -63,14 +88,13 @@
       const missing = Math.max(1, root.MonCardsEconomy.economy.study.streakMinutes - (Number(daily?.generalMinutes) || 0));
       return {
         kind: 'streak', day, limit: 1, tag: 'streak', section: 'estudar',
-        title: `Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`,
-        body: `Estude ${missing} min para não perder a sequência.`
+        title: texts.streakTitle(count), body: texts.streakBody(missing)
       };
     }
     if (settings.study && !studied && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) {
       return {
         kind: 'study', day, limit: 1, tag: 'study', section: 'estudar',
-        title: 'Hora de estudar', body: 'Seus monstros estão esperando para treinar com você.'
+        title: texts.study[0], body: texts.study[1]
       };
     }
     return null;
@@ -80,11 +104,9 @@
   function battleNotice(event, player, now) {
     if (!settingsOf(player.settings).battle || isQuiet(localHour(now, player.timeZone))) return null;
     const { kind, challenge } = event;
-    const text = {
-      incoming: ['Novo desafio de batalha', `${challenge.challenger_name} desafiou você${challenge.bet ? ` (aposta de ${challenge.bet} moedas)` : ''}.`],
-      result: ['Resultado de batalha', `${challenge.opponent_name} aceitou seu desafio. Veja o resultado na aba Batalha.`],
-      declined: ['Desafio recusado', `${challenge.opponent_name} recusou seu desafio.${challenge.bet ? ' A aposta voltou para você.' : ''}`]
-    }[kind];
+    const texts = textsOf(player.settings);
+    const other = kind === 'incoming' ? challenge.challenger_name : challenge.opponent_name;
+    const text = ['incoming', 'result', 'declined'].includes(kind) ? texts[kind](other, challenge.bet) : null;
     if (!text) return null;
     return {
       kind: 'battle', day: root.MonCardsServer.localDate(now, player.timeZone), limit: BATTLE_PER_DAY,

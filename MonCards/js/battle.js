@@ -43,8 +43,8 @@ function challengeRowHtml(challenge, actions) {
   const expired = challenge.status === 'pending' && Date.parse(challenge.expires_at) <= Date.now();
   return `<article class="panel challenge-item">
     <div><b>${mine ? 'Você desafiou' : 'Desafio de'} ${esc(other)}</b><br>
-      <small>Aposta: ${challenge.bet} moedas · Arena ${esc(modeLabel(challenge.mode))} · ${esc(new Date(challenge.created_at).toLocaleString('pt-BR'))}
-      ${challenge.status === 'pending' ? ` · ${expired ? 'expirado' : `expira em ${esc(new Date(challenge.expires_at).toLocaleDateString('pt-BR'))}`}` : ` · ${statusLabel[challenge.status]}`}</small></div>
+      <small>Aposta: ${challenge.bet} moedas · Arena ${esc(modeLabel(challenge.mode))} · ${esc(new Date(challenge.created_at).toLocaleString(MonCardsI18n.locale))}
+      ${challenge.status === 'pending' ? ` · ${expired ? 'expirado' : `expira em ${esc(new Date(challenge.expires_at).toLocaleDateString(MonCardsI18n.locale))}`}` : ` · ${statusLabel[challenge.status]}`}</small></div>
     <div class="row">${actions(expired)}</div>
   </article>`;
 }
@@ -249,7 +249,7 @@ function stageHtml() {
   const names = [0, 1].map(side => result.players?.[side]?.name || (side === 0 ? challenge.challenger_name : challenge.opponent_name) || `Jogador ${side + 1}`);
   return `<div class="bf-stage" role="dialog" aria-modal="true" aria-labelledby="bfTitle" aria-describedby="bfMeta">
     <div class="bf-top">
-      <h2 class="bf-title" id="bfTitle"><span class="bf-team bf-team--near">${esc(names[near])}</span><span class="bf-vs">×</span><span class="bf-team bf-team--far">${esc(names[1 - near])}</span></h2>
+      <h2 class="bf-title" id="bfTitle"><span class="bf-team bf-team--near" translate="no">${esc(names[near])}</span><span class="bf-vs">×</span><span class="bf-team bf-team--far" translate="no">${esc(names[1 - near])}</span></h2>
       <small class="bf-meta" id="bfMeta">${challenge.ranked ? 'Batalha ranqueada' : `Arena ${esc(modeLabel(challenge.mode))}`}${challenge.bet ? ` · aposta ${Number(challenge.bet)} moedas` : ''} · <span id="bfTurn">Ação 0 de ${Number(result.turns)}</span></small>
       <div class="bf-controls">
         <button class="btn alt" type="button" id="bfSpeed" aria-label="Velocidade do replay">${Battle.speed}×</button>
@@ -854,7 +854,7 @@ document.addEventListener('input', event => {
     try {
       const players = await Backend.findPlayers(value);
       const list = $('#opponentList');
-      if (list) list.innerHTML = players.map(player => `<option value="${esc(player.username)}">${esc(player.display_name)}</option>`).join('');
+      if (list) list.innerHTML = players.map(player => `<option value="${esc(player.username)}" translate="no">${esc(player.display_name)}</option>`).join('');
     } catch {
       // A busca é só uma sugestão; o envio valida o nome de usuário.
     }

@@ -9,7 +9,7 @@ const RANKING_BOARDS = { season: 'Temporada', general: 'Geral' };
 
 const currentSeason = () => MonCardsRanking.seasonOf(Date.now());
 const myRanked = () => MonCardsRanking.current(App.state?.ranked, currentSeason());
-const seasonName = season => new Date(`${season}-15T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const seasonName = season => new Date(`${season}-15T12:00:00Z`).toLocaleDateString(MonCardsI18n.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 async function loadRanking(board = Ranking.board) {
   const request = ++Ranking.request;
@@ -42,7 +42,7 @@ function rankingRowHtml(row, board, rank) {
     : `Melhor marca: ${Number(row.best_trophies)} troféus`;
   return `<li class="ranking-row${mine ? ' is-me' : ''}"${mine ? ' aria-current="true"' : ''}>
     <b class="ranking-position">${rank}º</b>
-    <span class="ranking-player"><b>${esc(row.profile?.display_name || 'Jogador')}${mine ? ' (você)' : ''}</b><small>@${esc(row.profile?.username || '—')} · ${detail}</small></span>
+    <span class="ranking-player"><b><span translate="no">${esc(row.profile?.display_name || MonCardsI18n.tr('Jogador'))}</span>${mine ? ' (você)' : ''}</b><small><span translate="no">@${esc(row.profile?.username || '—')}</span> · ${detail}</small></span>
     <b class="ranking-score">${board === 'season' ? `🏆 ${Number(row.trophies)}` : plural(Number(row.total_wins), 'vitória', 'vitórias')}</b></li>`;
 }
 
@@ -80,7 +80,7 @@ function rankingView() {
         <div class="ranked-trophies"><small>Troféus</small><b>🏆 ${mine.trophies}</b></div></div>
       <div class="bar" role="progressbar" aria-label="Progresso para a próxima liga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><i style="width:${progress}%"></i></div>
       <small>${league.next ? `Faltam ${league.next.min - mine.trophies} troféus para a liga ${esc(league.next.name)}.` : 'Você está na liga mais alta!'}</small>
-      <p>Temporada de ${esc(seasonName(mine.season))}: <b>${plural(mine.wins, 'vitória', 'vitórias')}</b>, ${plural(mine.losses, 'derrota', 'derrotas')}${mine.draws ? `, ${plural(mine.draws, 'empate', 'empates')}` : ''} · termina em ${esc(end.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p>
+      <p>Temporada de ${esc(seasonName(mine.season))}: <b>${plural(mine.wins, 'vitória', 'vitórias')}</b>, ${plural(mine.losses, 'derrota', 'derrotas')}${mine.draws ? `, ${plural(mine.draws, 'empate', 'empates')}` : ''} · termina em ${esc(end.toLocaleString(MonCardsI18n.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p>
       <button class="btn gold" type="button" id="rankedBattle" ${problem || !quota.left ? 'disabled' : ''}>Batalhar pelo ranking</button>
       <p class="muted">${quota.left ? `${quota.left === 1 ? 'Resta 1 batalha' : `Restam ${quota.left} batalhas`} hoje.` : 'Você usou todas as batalhas de hoje.'}
         São ${rules.freeBattlesPerDay} por dia, mais uma a cada ${rules.studyMinutesPerExtra} minutos de estudo geral (até ${ECON.study.dailyLimitMinutes} minutos).</p>

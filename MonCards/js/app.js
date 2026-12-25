@@ -143,6 +143,27 @@ function dailyView() {
     : { generalMinutes: 0, generalXp: 0, languageWords: [], languageXp: 0, coins: 0, rankedUsed: 0 };
 }
 
+// Idioma da conta (usado nas notificações). A escolha feita neste aparelho vale mais; sem escolha
+// aqui, usa a que a pessoa fez em outro aparelho.
+async function syncLanguage() {
+  const account = App.state?.settings?.language;
+  const { lang, explicit } = MonCardsI18n;
+  if (account === lang || (!account && lang === 'pt')) return;
+  if (account && !explicit) {
+    MonCardsI18n.save(account);
+    location.reload();
+    return;
+  }
+  await run('settings.language', { language: lang }, { quiet: true });
+}
+
+function languageSelect(id) {
+  const options = [['pt', 'Português'], ['en', 'English']].map(([value, label]) => `<option value="${value}" ${value === MonCardsI18n.lang ? 'selected' : ''}>${label}</option>`).join('');
+  return `<select id="${id}" data-language aria-label="Idioma do site"><optgroup translate="no" label="🌐">${options}</optgroup></select>`;
+}
+
+const privacyPage = () => (MonCardsI18n.lang === 'en' ? 'privacidade-en.html' : 'privacidade.html');
+
 // A sequência só continua valendo se o último estudo foi hoje ou ontem (mesma regra do servidor).
 function streakView() {
   const today = playerToday();
@@ -171,16 +192,66 @@ function formatDuration(minutes) {
 // Com uma sessão de estudo geral aberta, o site vira uma tela só com a contagem regressiva e os
 // monstros ativos treinando: o menu e as outras seções voltam quando a sessão termina (sozinha, ao
 // zerar, ou pelo botão). O tempo vem do servidor (startedAt), então vale em qualquer aparelho.
-const STUDY_DURATIONS = [10, 20, 30, 40, 60, 90, 120];
-const STUDY_DEFAULT_MINUTES = 30;
-// Rótulo curto dos botões de duração: 40 min, 1 h, 1h30.
-const shortDuration = minutes => minutes < 60 ? `${minutes} min` : minutes % 60 ? `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}` : `${minutes / 60} h`;
+// A duração é escolhida num seletor circular: uma volta completa são 120 minutos, de 5 em 5.
+const STUDY_DIAL = { min: 10, max: 120, step: 5, initial: 30 };
 const studyFocusActive = () => Boolean(App.session && App.state?.activeStudySession && !App.recovery);
 
 function chosenStudyMinutes() {
   let saved = App.studyMinutes;
   if (!saved) try { saved = Number(localStorage.getItem('moncards-study-minutes')); } catch { saved = 0; }
-  return STUDY_DURATIONS.includes(saved) ? saved : STUDY_DEFAULT_MINUTES;
+  return saved ? clampStudyMinutes(saved) : STUDY_DIAL.initial;
+}
+
+function clampStudyMinutes(value) {
+  const { min, max, step, initial } = STUDY_DIAL;
+  const minutes = Math.round(Number(value) / step) * step;
+  return Number.isFinite(minutes) ? Math.min(max, Math.max(min, minutes)) : initial;
+}
+
+// O desenho é só visual: teclado e leitor de tela usam o <input type="range"> escondido nele.
+function studyDialHtml() {
+  const { min, max, step } = STUDY_DIAL;
+  const minutes = chosenStudyMinutes();
+  const ticks = Array.from({ length: 24 }, (_, index) => `<line class="${index % 6 ? '' : 'is-major'}" x1="60" y1="${index % 6 ? 15.5 : 14.5}" x2="60" y2="18" transform="rotate(${index * 15} 60 60)"/>`).join('');
+  return `<div class="study-dial" id="studyDial" style="--dial-angle:${minutes / max * 360}deg">
+      <input type="range" id="studyMinutes" min="${min}" max="${max}" step="${step}" value="${minutes}" aria-label="Tempo de estudo" aria-valuetext="${formatDuration(minutes)}">
+      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <g class="dial-ticks">${ticks}</g>
+        <circle class="dial-track" cx="60" cy="60" r="52"/>
+        <circle class="dial-fill" id="studyDialFill" cx="60" cy="60" r="52" pathLength="100" transform="rotate(-90 60 60)" style="stroke-dashoffset:${100 - minutes / max * 100}"/>
+      </svg>
+      <div class="dial-hit" aria-hidden="true"><span class="dial-arm"><span class="dial-knob"></span></span></div>
+      <div class="dial-center" aria-hidden="true"><b id="studyDialValue">${minutes}</b><small>minutos</small></div>
+    </div>`;
+}
+
+function setStudyMinutes(value) {
+  const minutes = clampStudyMinutes(value);
+  if (minutes === chosenStudyMinutes()) return;
+  App.studyMinutes = minutes;
+  try { localStorage.setItem('moncards-study-minutes', String(minutes)); } catch { /* navegação privada */ }
+  const dial = $('#studyDial');
+  if (!dial) return;
+  const turn = minutes / STUDY_DIAL.max;
+  dial.style.setProperty('--dial-angle', `${turn * 360}deg`);
+  $('#studyDialFill').style.strokeDashoffset = 100 - turn * 100;
+  $('#studyDialValue').textContent = minutes;
+  const input = $('#studyMinutes');
+  input.value = minutes;
+  input.setAttribute('aria-valuetext', formatDuration(minutes));
+}
+
+// Minutos na posição do dedo (0 no alto, sentido horário).
+function dragStudyDial(event, start = false) {
+  const box = $('#studyDial')?.getBoundingClientRect();
+  if (!box) return;
+  const { min, max } = STUDY_DIAL;
+  const angle = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY);
+  const position = (angle / (2 * Math.PI) + 1) % 1 * max;
+  const current = chosenStudyMinutes();
+  // Ao passar do alto arrastando, para no limite em vez de pular de 120 para 10 (ou o contrário).
+  const crossed = Math.abs(position - current) > max / 2 && (!start || position < min / 2);
+  setStudyMinutes(crossed ? (current > max / 2 ? max : min) : position);
 }
 
 // Segundos estudados e duração escolhida (total 0 = sessão antiga, sem contagem regressiva).
@@ -522,6 +593,7 @@ async function enterGame(session) {
       Ranking.data = {};
       if (App.view === 'ranking') rankingOpened();
       await syncTimeZone();
+      await syncLanguage();
       await claimStreakEggs();
       await PushNotices.sync();
     } else {
@@ -569,7 +641,7 @@ function authScreen() {
         <label for="signupEmail">E-mail</label><input id="signupEmail" name="email" type="email" autocomplete="email" required>
         <label for="signupPassword">Senha (mínimo 8 caracteres)</label><input id="signupPassword" name="password" type="password" minlength="8" autocomplete="new-password" required>
         <label for="signupPassword2">Repita a senha</label><input id="signupPassword2" name="password2" type="password" minlength="8" autocomplete="new-password" required>
-        <label class="check"><input type="checkbox" name="privacy" required> Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
+        <label class="check"><input type="checkbox" name="privacy" required> Li e aceito a <a href="${privacyPage()}" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
         <label class="check"><input type="checkbox" name="age" required> Tenho 14 anos ou mais, ou meu responsável autorizou a criação da conta.</label>
         <button class="btn">Criar conta</button>
       </form>
@@ -581,7 +653,7 @@ function authScreen() {
       </form>
       <div class="row auth-links"><button class="link" type="button" data-auth-view="login">Voltar</button></div>`
   };
-  return `<section class="auth-card panel">${notice}${views[App.authView] || views.login}</section>`;
+  return `<section class="auth-card panel">${notice}${views[App.authView] || views.login}<div class="auth-language">${languageSelect('authLanguage')}</div></section>`;
 }
 
 function recoveryScreen() {
@@ -604,7 +676,7 @@ function onboardingScreen() {
       <input id="displayName" name="displayName" required maxlength="30" value="${esc(suggestion)}">
       <button class="btn">Começar a jogar</button>
     </form>
-    <button class="link" type="button" data-sign-out>Sair</button></section>`;
+    <button class="link" type="button" data-sign-out>Sair</button><div class="auth-language">${languageSelect('authLanguage')}</div></section>`;
 }
 
 // ---------- telas do jogo ----------
@@ -719,7 +791,7 @@ function reviewPanel() {
   if (!review.active) content = '<p class="muted">Escolha um baralho e inicie a revisão.</p>';
   else if (!review.current) content = '<p>Sessão concluída. Nenhum cartão pendente.</p>';
   else {
-    content = `<button class="flash" type="button" id="flashCard" aria-live="polite">${esc(review.revealed ? review.current.back : review.current.front)}</button>
+    content = `<button class="flash" type="button" id="flashCard" aria-live="polite" translate="no">${esc(review.revealed ? review.current.back : review.current.front)}</button>
       <p class="muted">${review.revealed ? 'Como foi? "Novamente" mostra o cartão de novo no fim desta revisão.' : 'Toque no cartão para ver a resposta.'} Restam ${review.queue.length} cartão(ões).</p>
       <div class="tabs ${review.revealed ? '' : 'hidden'}">
         <button class="btn warn" data-rate="again">Novamente</button><button class="btn alt" data-rate="hard">Difícil</button>
@@ -728,20 +800,18 @@ function reviewPanel() {
   }
   return `<div class="panel"><h2>Flashcards</h2>
     <label for="reviewDeck">Baralho</label>
-    <select id="reviewDeck"><option value="">Todos os baralhos</option>${App.decks.map(deck => `<option value="${esc(deck.id)}">${esc(deck.name)}</option>`).join('')}</select>
+    <select id="reviewDeck"><option value="">Todos os baralhos</option>${deckOptions()}</select>
     <button class="btn" id="startReview">Iniciar revisão</button>
     <div class="review-area">${content}</div></div>`;
 }
 
 function studyView() {
   const study = ECON.study;
-  const chosen = chosenStudyMinutes();
   return `<h1>Estudar</h1>${safeHtml('o resumo da sessão', studySummaryHtml, '')}<div class="two">${reviewPanel()}
     <div class="panel study-start"><h2>Estudo geral</h2>
       <p class="muted">Ganhe ${study.xpPerBlock} XP e ${study.coinsPerBlock} moedas a cada ${study.blockMinutes} minutos de estudo. Até ${study.dailyLimitMinutes} minutos por dia.</p>
-      <fieldset class="study-durations"><legend>Quanto tempo você vai estudar?</legend>
-        <div class="duration-chips">${STUDY_DURATIONS.map(minutes => `<button type="button" class="duration-chip${minutes === chosen ? ' is-on' : ''}" data-study-minutes="${minutes}" aria-pressed="${minutes === chosen}" aria-label="${formatDuration(minutes)}">${shortDuration(minutes)}</button>`).join('')}</div>
-      </fieldset>
+      <p class="dial-title">Arraste o botão para escolher o tempo</p>
+      ${studyDialHtml()}
       <button class="btn study-go" id="timerStart" type="button">Começar a estudar</button>
       <p class="muted">Durante a sessão, a tela mostra só a contagem regressiva e seus monstros treinando; as outras seções voltam quando ela terminar. O tempo é medido pelo servidor: você pode fechar o site e voltar depois, inclusive em outro aparelho.</p>
     </div></div>`;
@@ -765,7 +835,7 @@ function categoryOptions(current) {
 }
 
 function deckOptions(current) {
-  return App.decks.map(deck => `<option value="${esc(deck.id)}" ${deck.id === current ? 'selected' : ''}>${esc(deck.name)}</option>`).join('');
+  return App.decks.map(deck => `<option value="${esc(deck.id)}" translate="no" ${deck.id === current ? 'selected' : ''}>${esc(deck.name)}</option>`).join('');
 }
 
 const isEditing = (type, id) => App.editing?.type === type && App.editing.id === id;
@@ -778,7 +848,7 @@ function deckHtml(deck, counts) {
       <small>Só a categoria Idioma rende XP e moedas por palavra.</small>
       <div class="row"><button class="btn">Salvar</button><button class="btn alt" type="button" data-cancel-edit>Cancelar</button></div></form>`;
   }
-  return `<article class="panel"><h3>${esc(deck.name)}</h3>
+  return `<article class="panel"><h3 translate="no">${esc(deck.name)}</h3>
     <small>${esc(deck.category)} · ${counts.get(deck.id) || 0} cartões</small>
     <div class="row"><button class="btn alt" data-study-deck="${esc(deck.id)}">Estudar</button><button class="btn alt" data-edit-deck="${esc(deck.id)}">Editar</button><button class="btn danger" data-delete-deck="${esc(deck.id)}">Excluir</button></div>
   </article>`;
@@ -792,7 +862,7 @@ function cardRowHtml(card, deckNames) {
       <label for="editCardBack">Verso / resposta</label><textarea id="editCardBack" name="back" required maxlength="2000">${esc(card.back)}</textarea>
       <div class="row"><button class="btn">Salvar</button><button class="btn alt" type="button" data-cancel-edit>Cancelar</button></div></form>`;
   }
-  return `<div class="row card-row"><div><b>${esc(card.front)}</b><small> — ${esc(card.back)}</small><br><small class="card-row-deck">${esc(deckNames.get(card.deck_id) || '')}</small></div>
+  return `<div class="row card-row"><div translate="no"><b>${esc(card.front)}</b><small> — ${esc(card.back)}</small><br><small class="card-row-deck">${esc(deckNames.get(card.deck_id) || '')}</small></div>
     <button class="btn alt" data-edit-card="${esc(card.id)}">Editar</button><button class="btn danger" data-delete-card="${esc(card.id)}">Excluir</button></div>`;
 }
 
@@ -829,11 +899,11 @@ function decksView() {
   return `<h1>Baralhos e cartões</h1><div class="two">
     <form class="panel" id="deckForm"><h2>Novo baralho</h2>
       <label for="deckName">Nome</label><input id="deckName" name="name" required maxlength="60">
-      <label for="deckCategory">Categoria</label><select id="deckCategory" name="category">${categories.map(c => `<option>${c}</option>`).join('')}</select>
+      <label for="deckCategory">Categoria</label><select id="deckCategory" name="category">${categories.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
       <small>Baralhos de Idioma rendem ${ECON.language.xpPerWord} XP e ${ECON.language.coinsPerWord} moedas por palavra revisada (até ${ECON.language.dailyWords} por dia).</small>
       <button class="btn">Criar baralho</button></form>
     <form class="panel" id="cardForm"><h2>Novo cartão</h2>
-      <label for="cardDeck">Baralho</label><select id="cardDeck" name="deckId" required>${App.decks.map(deck => `<option value="${esc(deck.id)}">${esc(deck.name)}</option>`).join('')}</select>
+      <label for="cardDeck">Baralho</label><select id="cardDeck" name="deckId" required>${deckOptions()}</select>
       <label for="cardFront">Frente / termo</label><textarea id="cardFront" name="front" required maxlength="500"></textarea>
       <label for="cardBack">Verso / resposta</label><textarea id="cardBack" name="back" required maxlength="2000"></textarea>
       <button class="btn" ${App.decks.length ? '' : 'disabled'}>Adicionar cartão</button></form>
@@ -911,7 +981,7 @@ function monstersView() {
     <p class="muted">Toque em um monstro para ver a carta completa e equipar cartas de efeito.</p>
     <div class="monster-collection-grid">${state.monsters.map(monster => safeHtml('um monstro da coleção', () => monsterEntry(monster),
       () => `<div class="monster-collection-entry"><div class="collection-monster-card">${unavailableCardHtml(monster, 'small')}</div></div>`)).join('')}</div>
-    <div class="panel"><h2>Histórico de descobertas</h2>${(state.discoveryHistory || []).slice(0, 50).map(item => `<p><b>${esc(def(item.speciesId)?.name || item.speciesId)}</b> · ${esc(new Date(item.createdAt).toLocaleString('pt-BR'))} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
+    <div class="panel"><h2>Histórico de descobertas</h2>${(state.discoveryHistory || []).slice(0, 50).map(item => `<p><b>${esc(def(item.speciesId)?.name || item.speciesId)}</b> · ${esc(new Date(item.createdAt).toLocaleString(MonCardsI18n.locale))} · ${item.duplicateConverted ? 'duplicata convertida' : 'exemplar recebido'}</p>`).join('') || '<small>Nenhuma descoberta ainda.</small>'}</div>`;
 }
 
 function cardsView() {
@@ -925,7 +995,7 @@ function cardsView() {
     (filter.rarity === 'Todos' || entry.card.rarity === filter.rarity) &&
     (filter.category === 'Todos' || entry.card.category === filter.category) &&
     (filter.element === 'Todos' || (filter.element === 'Universal' ? entry.card.compatibility === 'universal' : entry.card.compatibility === filter.element)));
-  const select = (id, label, values, current) => `<div><label for="${id}">${label}</label><select id="${id}">${values.map(v => `<option ${current === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+  const select = (id, label, values, current) => `<div><label for="${id}">${label}</label><select id="${id}">${values.map(v => `<option value="${esc(v)}" ${current === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
   return `<h1>Loja</h1>
     ${chestsSection()}
     ${safeHtml('os ovos', eggShopHtml, '')}
@@ -965,14 +1035,14 @@ function historyView() {
     <div class="panel"><small>Tempo total de estudo</small><div class="metric">${App.state.totalMinutes} min</div></div>
     <div class="panel"><small>Medalhas</small><div class="metric">${App.state.profile.medals}</div></div>
   </div>
-  <div class="panel log">${App.activity === null ? '<p>Carregando…</p>' : App.activity.map(entry => `<p><b>${esc(entry.title)}</b><br><small>${esc(new Date(entry.created_at).toLocaleString('pt-BR'))} · ${esc(entry.detail)}</small></p>`).join('') || '<p>Nenhuma atividade registrada.</p>'}</div>`;
+  <div class="panel log">${App.activity === null ? '<p>Carregando…</p>' : App.activity.map(entry => `<p><b>${esc(entry.title)}</b><br><small>${esc(new Date(entry.created_at).toLocaleString(MonCardsI18n.locale))} · ${esc(entry.detail)}</small></p>`).join('') || '<p>Nenhuma atividade registrada.</p>'}</div>`;
 }
 
 // ---------- progresso do app antigo (somente leitura) ----------
 // O app offline anterior guardava o progresso neste navegador (IndexedDB "MonCardsDB" e
 // localStorage "moncards-*"). Nada disso é apagado: a Conta oferece baixar uma cópia.
 
-const NEW_SITE_KEYS = /^(moncards-dev-|sb-)/;
+const NEW_SITE_KEYS = /^(moncards-(dev-|lang|push|study-minutes)|sb-)/;
 
 function readLegacyIndexedDB() {
   return new Promise(resolve => {
@@ -1046,9 +1116,11 @@ function accountView() {
     <div class="panel"><h2>Senha</h2>
       <form id="passwordForm"><label for="accountPassword">Nova senha (mínimo 8 caracteres)</label><input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" required><button class="btn alt">Alterar senha</button></form>
     </div>
+    <div class="panel"><h2>Idioma</h2>${languageSelect('accountLanguage')}
+      <p class="muted">Escolha o idioma dos textos do site e das notificações. Seus baralhos e cartões não são traduzidos.</p></div>
     <div class="panel"><h2>Sessão</h2><button class="btn alt" data-sign-out>Sair desta conta</button>
       <p class="muted">Seu progresso fica salvo na conta e pode ser usado em qualquer aparelho.</p></div>
-    <div class="panel"><h2>Privacidade</h2><p><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
+    <div class="panel"><h2>Privacidade</h2><p><a href="${privacyPage()}" target="_blank" rel="noopener">Política de Privacidade</a></p>
       <button class="btn danger" id="deleteAccount">Excluir minha conta</button>
       <p class="muted">Apaga definitivamente seu perfil, monstros, cartas, baralhos e histórico. Apostas pendentes de outros jogadores são devolvidas.</p></div>
     ${safeHtml('as notificações', () => PushNotices.panelHtml(), '')}
@@ -1446,15 +1518,6 @@ document.addEventListener('click', async event => {
   if (target.id === 'startReview') { startReview($('#reviewDeck').value); return; }
   if (data.rate) { await rateCurrent(data.rate); return; }
   if (data.studyDeck) { App.view = 'estudar'; startReview(data.studyDeck); return; }
-  if (data.studyMinutes) {
-    const minutes = Number(data.studyMinutes);
-    if (STUDY_DURATIONS.includes(minutes)) {
-      App.studyMinutes = minutes;
-      try { localStorage.setItem('moncards-study-minutes', String(minutes)); } catch { /* navegação privada */ }
-      render();
-    }
-    return;
-  }
   if (target.id === 'timerStart') {
     App.studySummary = null;
     const result = await run('study.start', { minutes: chosenStudyMinutes() });
@@ -1543,7 +1606,7 @@ document.addEventListener('click', async event => {
 
   if (target.id === 'deleteAccount') {
     const answer = prompt('Isto apaga sua conta e todo o progresso, sem volta. Para confirmar, digite EXCLUIR:');
-    if (answer !== 'EXCLUIR') { if (answer !== null) toast('Exclusão cancelada.'); return; }
+    if (!['EXCLUIR', MonCardsI18n.tr('EXCLUIR')].includes(answer?.trim().toUpperCase())) { if (answer !== null) toast('Exclusão cancelada.'); return; }
     const result = await run('account.delete', { confirm: 'EXCLUIR' });
     if (result?.deleted) { await PushNotices.disable({ quiet: true }); await Backend.auth.signOut(); toast('Sua conta foi excluída.'); }
     return;
@@ -1563,6 +1626,12 @@ document.addEventListener('keydown', event => {
 
 document.addEventListener('change', async event => {
   const target = event.target;
+  if (target.hasAttribute('data-language')) {
+    MonCardsI18n.save(target.value);
+    if (App.state) await run('settings.language', { language: target.value }, { quiet: true });
+    location.reload();
+    return;
+  }
   if (target.id === 'cardListDeck') { App.cardList.deck = target.value; App.cardList.limit = CARD_PAGE; updateCardList(); }
   if (target.id === 'cardRarity') { App.cardFilter.rarity = target.value; render(); }
   if (target.id === 'cardCategory') { App.cardFilter.category = target.value; render(); }
@@ -1573,8 +1642,22 @@ document.addEventListener('change', async event => {
   if (target.id === 'duplicatePolicy') { if (await run('settings.duplicatePolicy', { policy: target.value })) toast('Preferência salva.'); }
 });
 
+// Seletor de tempo: os eventos ficam no document para o arraste sobreviver a um render().
+let dialPointer = null;
+document.addEventListener('pointerdown', event => {
+  if (dialPointer !== null || event.button || !event.target.closest?.('.dial-hit')) return;
+  event.preventDefault();
+  dialPointer = event.pointerId;
+  dragStudyDial(event, true);
+});
+document.addEventListener('pointermove', event => { if (event.pointerId === dialPointer) dragStudyDial(event); });
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, event => { if (event.pointerId === dialPointer) dialPointer = null; });
+}
+
 document.addEventListener('input', event => {
   const input = event.target;
+  if (input.id === 'studyMinutes') { setStudyMinutes(input.value); return; }
   if (input.id === 'username' && input.value !== input.value.toLowerCase()) {
     // O nome de usuário é sempre minúsculo; mostra isso enquanto a pessoa digita, sem mover o cursor.
     const { selectionStart, selectionEnd } = input;
@@ -1809,7 +1892,7 @@ const Notices = {
     if (!studyFocusActive()) toast(body);
     if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
     navigator.serviceWorker?.ready
-      .then(registration => registration.showNotification(title, { body, tag: item.challenge.id, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './index.html?secao=batalha' } }))
+      .then(registration => registration.showNotification(MonCardsI18n.tr(title), { body: MonCardsI18n.tr(body), tag: item.challenge.id, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './index.html?secao=batalha' } }))
       .catch(() => {});
   },
   updateBadge(list) {
@@ -1864,6 +1947,8 @@ function initializeServiceWorker() {
 // ter uma extensão que bloqueia um deles. Sem esta conferência, o site quebraria no meio, com algo como
 // "Ranking is not defined". Módulo → [arquivo, já carregou?], na ordem do index.html.
 const MODULES = {
+  MonCardsEnglish: ['js/i18n-en.js', () => typeof MonCardsEnglish !== 'undefined'],
+  MonCardsI18n: ['js/i18n.js', () => typeof MonCardsI18n !== 'undefined'],
   MonCardsRanking: ['shared/ranking.js', () => typeof MonCardsRanking !== 'undefined'],
   MonCardsNotifications: ['shared/notifications.js', () => typeof MonCardsNotifications !== 'undefined'],
   MonCardsServer: ['shared/game-server.js', () => typeof MonCardsServer !== 'undefined'],
@@ -1880,6 +1965,7 @@ const missingModules = () => Object.keys(MODULES).filter(name => !MODULES[name][
 // Substitutos do que não é essencial: o site abre sem essa parte.
 const unavailable = name => () => `<section class="panel notice"><p>${esc(name)} não carregou neste navegador. Uma extensão, como um bloqueador de anúncios, pode ter bloqueado o arquivo.</p></section>`;
 const FALLBACKS = {
+  MonCardsI18n: () => Object.assign(globalThis, { MonCardsI18n: { lang: 'pt', explicit: false, locale: 'pt-BR', tr: String, start: () => {}, save: () => {} } }),
   MonCardsRanking: () => {},
   MonCardsNotifications: () => {},
   PushNotices: () => Object.assign(globalThis, {
@@ -1939,6 +2025,7 @@ async function loadCatalogs() {
   // Antes de tudo: mesmo se algo falhar abaixo, a versão nova do site consegue se instalar.
   initializeServiceWorker();
   const problems = await loadMissingModules();
+  MonCardsI18n.start();
   if (['MonCardsServer', 'MonCardsMissions', 'MonCardsBackend', 'Battle'].some(name => !MODULES[name][1]())) {
     renderMessage(`Não foi possível carregar todos os arquivos do MonCards: ${problems.join(', ')}. Verifique sua conexão e se alguma extensão do navegador está bloqueando o site.`, true);
     return;

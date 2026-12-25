@@ -30,11 +30,12 @@
     '"': '&quot;',
     "'": '&#39;'
   })[character]);
+  const numberLocale = () => (typeof MonCardsI18n === 'undefined' ? 'pt-BR' : MonCardsI18n.locale);
   const percent = value => `${Math.round(value * 100)}%`;
   // Na carta, números inteiros (como na arena); o valor exato, com a diferença individual do
   // exemplar, fica no título do atributo.
-  const formatStat = value => Math.round(Number(value) || 0).toLocaleString('pt-BR');
-  const exactStat = value => Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const formatStat = value => Math.round(Number(value) || 0).toLocaleString(numberLocale());
+  const exactStat = value => Number(value).toLocaleString(numberLocale(), { maximumFractionDigits: 2 });
 
   function abilityDescription(ability, level) {
     const tier = level >= 50 ? 4 : level >= 35 ? 3 : level >= 20 ? 2 : level >= 10 ? 1 : 0;

@@ -14,7 +14,7 @@ function devToolsView() {
   const active = App.state.monsters.filter(monster => monster.active);
   const average = active.length ? Math.round(active.reduce((sum, monster) => sum + monster.level, 0) / active.length) : 15;
   const stages = MonCardsEngine.evolutionStages;
-  return `<h1>Ferramentas de teste</h1>
+  return `<div translate="no"><h1>Ferramentas de teste</h1>
     <div class="panel notice"><b>Só no modo local.</b> Tudo aqui vale apenas para este navegador (${esc(location.host)}). Nada disso existe no site publicado nem mexe no banco de produção.</div>
     <div class="two">
       <section class="panel"><h2>Monstros</h2>
@@ -60,7 +60,7 @@ function devToolsView() {
       <label class="check"><input type="checkbox" name="newTeam" checked> Sortear uma nova equipe para o rival</label>
       <button class="btn gold" ${active.length === ECON.maxActiveMonsters ? '' : 'disabled'}>Batalhar agora</button>
       ${active.length === ECON.maxActiveMonsters ? '' : '<small>Ative exatamente três monstros (use os botões acima ou a aba Monstros).</small>'}
-    </form>`;
+    </form></div>`;
 }
 
 // Mostra agora, neste aparelho, a mesma notificação que o servidor enviaria (mesmo texto e mesmo SW).
@@ -68,7 +68,7 @@ async function devToolsPush(kind) {
   if (!PushNotices.supported()) return toast('Este navegador não mostra notificações.');
   if (await Notification.requestPermission() !== 'granted') return toast('Libere as notificações para este endereço no navegador.');
   const noon = Date.parse('2026-06-10T12:00:00Z');
-  const player = { timeZone: 'UTC', settings: { notifications: { hour: 12 } }, daily: null, streak: { count: 6, lastDate: '2026-06-09' } };
+  const player = { timeZone: 'UTC', settings: { language: MonCardsI18n.lang, notifications: { hour: 12 } }, daily: null, streak: { count: 6, lastDate: '2026-06-09' } };
   const notice = {
     pushStudy: () => MonCardsNotifications.dueReminder(player, noon),
     pushStreak: () => MonCardsNotifications.dueReminder(player, noon + 8 * 3600000),

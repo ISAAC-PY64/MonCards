@@ -6,6 +6,7 @@
     "sync": "node scripts/sync-shared.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4"
+    "@electric-sql/pglite": "^0.6.4",
+    "acorn": "^8.19.2"
   }
 }

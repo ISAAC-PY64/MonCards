@@ -1,17 +1,20 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.15.0';
+const CACHE = 'moncards-suite-v2.16.0';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
   './index.html',
   './privacidade.html',
+  './privacidade-en.html',
   './style.css',
   './monster-cards.css',
   './battle.css',
   './config.js',
   './vendor/supabase.js',
   './monster-card.js',
+  './js/i18n-en.js',
+  './js/i18n.js',
   './js/backend.js',
   './js/avisos.js',
   './js/sanctuary.js',

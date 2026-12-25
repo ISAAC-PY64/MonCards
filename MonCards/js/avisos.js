@@ -103,7 +103,7 @@ const PushNotices = {
     return `<div class="panel" id="pushPanel"><h2>Notificações</h2><p class="muted">${esc(text)}</p>
       ${on ? `${check('study', 'Lembrar de estudar, se eu ainda não estudei no dia')}
         <label for="push-hour">Horário do lembrete</label>
-        <select id="push-hour" data-push-setting="hour" ${settings.study ? '' : 'disabled'}>${MonCardsNotifications.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${hour} h</option>`).join('')}</select>
+        <select id="push-hour" data-push-setting="hour" ${settings.study ? '' : 'disabled'}>${MonCardsNotifications.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${MonCardsI18n.lang === 'en' ? `${hour}:00` : `${hour} h`}</option>`).join('')}</select>
         ${check('streak', 'Avisar à noite quando a sequência for acabar')}
         ${check('battle', 'Avisar sobre desafios e resultados de batalha')}
         <p class="muted">Nada é enviado das 22 h às 8 h. Estas escolhas valem para todos os seus aparelhos.</p>

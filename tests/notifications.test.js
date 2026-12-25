@@ -98,3 +98,17 @@ test('o pedido leva uma assinatura VAPID válida para o serviço de destino', as
   const publicKey = await crypto.subtle.importKey('raw', WebPush.fromBase64Url(key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, WebPush.fromBase64Url(signature), Buffer.from(`${head}.${claims}`)));
 });
+
+test('idioma: a ação guarda a escolha e as notificações saem nesse idioma', () => {
+  const { applyAction } = globalThis.MonCardsGame;
+  const ctx = { now: at(10), today: '2026-12-22', yesterday: '2026-12-21' };
+  const state = { settings: { duplicatePolicy: 'keep' }, daily: { date: '2026-12-22' } };
+  const settings = applyAction(state, 'settings.language', { language: 'en' }, ctx).state.settings;
+  assert.deepEqual(settings, { duplicatePolicy: 'keep', language: 'en' });
+  assert.throws(() => applyAction(state, 'settings.language', { language: 'fr' }, ctx), /Idioma inválido/);
+  assert.equal(applyAction({ ...state, settings }, 'settings.notifications', { hour: 9 }, ctx).state.settings.language, 'en');
+  assert.equal(Rules.dueReminder(player({ settings }), at(18)).title, 'Time to study');
+  assert.match(Rules.dueReminder(player({ settings }), at(20)).title, /4-day streak/);
+  const event = { kind: 'incoming', challenge: { id: 'x', challenger_name: 'Ana', opponent_name: 'Bia', bet: 10 } };
+  assert.equal(Rules.battleNotice(event, player({ settings }), at(15)).body, 'Ana challenged you (10-coin bet).');
+});
