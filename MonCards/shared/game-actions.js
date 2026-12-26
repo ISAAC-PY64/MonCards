@@ -155,14 +155,18 @@
 
   // Recebe os Brilhos das missões concluídas (ctx.challenges conta as batalhas entre jogadores).
   function claimMissions(state, ctx, events) {
-    const missions = dep('MonCardsMissions').claimable(ctx.catalogs.missions, state, ctx, rules().brilhos);
-    let total = 0;
-    for (const { mission, brilhos } of missions) {
-      addBrilhos(state, brilhos, `Missão: ${mission.title}`, events);
-      total += brilhos;
+    const missions = dep('MonCardsMissions').claimable(ctx.catalogs.missions, state, ctx, rules());
+    const total = { brilhos: 0, coins: 0, cards: [] };
+    for (const { mission, brilhos, coins, chest } of missions) {
+      const why = `Missão: ${mission.title}`;
+      addBrilhos(state, brilhos, why, events);
+      if (coins) addCoins(state, coins, why, events);
+      if (chest) total.cards.push(...openChest(state, chest, ctx, events, { free: true }));
+      total.brilhos += brilhos;
+      total.coins += coins;
     }
     state.missionsClaimed = [...(state.missionsClaimed || []), ...missions.map(item => item.mission.id)].slice(-300);
-    return { brilhos: total, missions: missions.length };
+    return { ...total, missions: missions.length };
   }
 
   // XP de estudo para os monstros ativos, com o bônus do santuário. O bônus é só deles: `awarded`

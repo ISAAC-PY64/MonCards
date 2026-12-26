@@ -19,7 +19,9 @@ test('o catálogo de missões é válido e tem uma missão diária para cada dia
   for (const mission of catalog.missions) assert.ok(Missions.validMission(mission), mission.id);
   assert.equal(new Set(catalog.missions.map(mission => mission.id)).size, catalog.missions.length, 'ids únicos');
   const days = catalog.missions.filter(mission => mission.period === 'daily').map(mission => mission.start);
-  assert.deepEqual(days, Missions.datesBetween('2026-12-23', '2026-12-29'));
+  assert.deepEqual(days, Missions.datesBetween('2026-12-23', '2027-01-31'), 'uma por dia, sem buraco');
+  for (const day of days) assert.ok(Missions.activeMissions(catalog, day).weekly, `sem missão semanal em ${day}`);
+  for (const day of days) assert.ok(Missions.activeMissions(catalog, day).monthly, `sem missão mensal em ${day}`);
   assert.ok(catalog.missions.some(mission => mission.period === 'weekly'));
 });
 
@@ -27,9 +29,9 @@ test('só aparecem os períodos que têm missão valendo', () => {
   const groups = Missions.activeMissions(catalog, '2026-12-23');
   assert.deepEqual(Object.keys(groups), ['daily', 'weekly', 'monthly']);
   assert.equal(groups.daily.length, 1);
-  const afterWeek = Missions.activeMissions(catalog, '2026-12-30');
-  assert.deepEqual(Object.keys(afterWeek), ['monthly'], 'sem "Missões semanais" vazio depois da semana');
-  assert.deepEqual(Missions.activeMissions(catalog, '2027-01-05'), {});
+  const onlyMonth = { missions: catalog.missions.filter(mission => mission.id === 'mensal-2026-12') };
+  assert.deepEqual(Object.keys(Missions.activeMissions(onlyMonth, '2026-12-30')), ['monthly'], 'sem "Missões semanais" vazio depois da semana');
+  assert.deepEqual(Missions.activeMissions(catalog, '2027-02-01'), {});
 });
 
 test('o progresso usa o registro por dia, o dia de hoje e as batalhas do período', () => {

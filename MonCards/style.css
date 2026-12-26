@@ -397,7 +397,8 @@ body > nav { top: var(--header-h, calc(64px + env(safe-area-inset-top, 0px))); a
 .mission-body .bar { display: block; margin: 6px 0 4px; }
 .mission-facts { display: flex; justify-content: space-between; gap: 10px; }
 .mission-facts small { font-size: 12px; }
-.mission-prize { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.mission-prize { display: grid; justify-items: end; gap: 2px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.mission-chest { display: block; width: 34px; height: auto; }
 .mission-ready { margin-bottom: 10px; padding: 12px; border-radius: 12px; background: #ece4fa; }
 .mission-ready p { margin: 0; font-size: 13px; }
 .mission-ready ul { margin: 2px 0 10px; padding: 0; list-style: none; font-size: 14px; font-weight: 700; }

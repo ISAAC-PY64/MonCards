@@ -207,7 +207,7 @@ const MonCardsEnglish = (() => {
     '{d} de {d}': '{1} of {2}', '{n} de {n} dias': '{1} of {2} days', '{n} de {n} dia': '{1} of {2} day', '{n} de {n} flashcards': '{1} of {2} flashcards', '{n} de {n} flashcard': '{1} of {2} flashcard',
     '{n} de {n} palavras': '{1} of {2} words', '{n} de {n} palavra': '{1} of {2} word', '{n} de {n} batalhas': '{1} of {2} battles', '{n} de {n} batalha': '{1} of {2} battle',
     '{n} de {n} dias de sequência': '{1} of {2} streak days', '{n} de {n} dia de sequência': '{1} of {2} streak day', 'até {}': 'until {1}',
-    'Concluída': 'Completed', 'Concluída!': 'Completed!', 'Missões': 'Missions', 'Receber {n} Brilhos': 'Claim {1} Sparkles',
+    'Concluída': 'Completed', 'Concluída!': 'Completed!', 'Missões': 'Missions', Receber: 'Claim', '{n} moedas e {n} Brilhos': '{1} coins and {2} Sparkles', '{n} moedas, {n} Brilhos e um baú': '{1} coins, {2} Sparkles and a chest', '+{n} moedas e +{n} Brilhos!': '+{1} coins and +{2} Sparkles!',
     'Resgate suas {n} moedas': 'Claim your {1} coins', 'Resgatar': 'Claim', '+{n} moedas!': '+{1} coins!', 'Presente': 'Gift', 'Este presente já foi encerrado.': 'This gift has ended.', 'Você já recebeu este presente.': 'You have already claimed this gift.',
     'só hoje': 'today only', 'Missão concluída:': 'Mission completed:', 'Missões concluídas:': 'Missions completed:', 'Mais 1 missão': '1 more mission', 'Mais {n} missões': '{1} more missions', 'Prêmios da sequência': 'Streak rewards',
     '{}: ver a carta': '{1}: view card', '{}: pôr na frente': '{1}: bring to the front', 'Nível {n}': 'Level {1}',
@@ -218,7 +218,7 @@ const MonCardsEnglish = (() => {
     Batalhar: 'Battle', 'Montar equipe': 'Build team', 'Fazer a primeira sessão': 'Start your first session', 'Revisar 1 flashcard': 'Review 1 flashcard', 'Revisar {n} flashcards': 'Review {1} flashcards',
     'Como o jogo funciona': 'How the game works', Estude: 'Study', 'A cada {n} minutos, você também ganha {n} moedas.': 'Every {1} minutes, you also earn {2} coins.', 'Abra ovos e baús': 'Open eggs and chests', 'Um ovo custa {n} moedas e traz um monstro surpresa.': 'An egg costs {1} coins and brings a surprise monster.',
     Batalhe: 'Battle', 'Com três monstros na equipe, você enfrenta outros jogadores.': 'With three monsters on your team, you can face other players.',
-    'Moedas: {n}': 'Coins: {1}', 'Brilhos: {n}': 'Sparkles: {1}', 'Medalhas: {n}': 'Medals: {1}', 'Moedas: vêm do estudo e compram baús e ovos.': 'Coins: earned by studying; they buy chests and eggs.', 'Brilhos: vêm do estudo e das missões. Compram enfeites, que dão um pouco mais de XP aos seus monstros.': 'Sparkles: earned by studying and from missions. They buy ornaments and don’t change battles.', 'Medalhas: você ganha ao disputar desafios com outros jogadores.': 'Medals: earned by playing challenges against other players.',
+    'Moedas: {n}': 'Coins: {1}', 'Brilhos: {n}': 'Sparkles: {1}', 'Medalhas: {n}': 'Medals: {1}', 'Moedas: vêm do estudo e das missões e compram baús e ovos.': 'Coins: earned by studying and from missions; they buy chests and eggs.', 'Brilhos: vêm do estudo e das missões. Compram enfeites, que dão um pouco mais de XP aos seus monstros.': 'Sparkles: earned by studying and from missions. They buy ornaments and don’t change battles.', 'Medalhas: você ganha ao disputar desafios com outros jogadores.': 'Medals: earned by playing challenges against other players.',
     '✓ Hoje já conta para a sequência.': '✓ Today already counts toward your streak.', 'Estude {n} minutos hoje (cronômetro de estudo geral) para manter a sequência.': 'Study {1} minutes today (general study timer) to keep your streak.',
     'Estude {n} minutos hoje (cronômetro de estudo geral) para começar a sequência.': 'Study {1} minutes today (general study timer) to start a streak.',
     'Sequência': 'Streak', 'Próximas recompensas': 'Next rewards', 'dia seguido': 'day in a row', 'dias seguidos': 'days in a row', '{n} dias': '{1} {1|day|days}', 'falta 1 dia': '1 day to go', 'faltam {n} dias': '{1} days to go',
@@ -230,6 +230,7 @@ const MonCardsEnglish = (() => {
     // ----- missões (data/missions.json) -----
     'Estudar ao menos {n} minutos': 'Study at least {1} minutes', 'Estudar ao menos 1 hora': 'Study at least 1 hour', 'Revisar {n} flashcards': 'Review {1} flashcards', 'Natal: estudar {n} minutos': 'Christmas: study {1} minutes',
     'Pontuar {n} palavras de um baralho de Idioma': 'Score {1} words from a Language deck', 'Somar {n} horas de estudo na semana': 'Study {1} hours in total this week', 'Estudar pelo menos {n} minutos em {n} dias diferentes': 'Study at least {1} minutes on {2} different days',
+    'Ano Novo: estudar {n} minutos': 'New Year: study {1} minutes', 'Disputar {n} batalhas': 'Fight {1} battles', 'Revisar {n} flashcards na semana': 'Review {1} flashcards this week', 'Somar {n} horas de estudo em janeiro': 'Study {1} hours in total in January',
     'Disputar 1 batalha': 'Fight 1 battle', 'Fechar o ano com {n} horas de estudo': 'End the year with {1} hours of study',
 
     // ----- monstros -----

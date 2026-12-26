@@ -100,7 +100,7 @@ const gameIcon = name => (GAME_ICON_ART[name]
 const iconButton = (name, label, attributes) => `<button class="btn alt icon-button${name === 'trash' ? ' is-danger' : ''}" type="button" title="${label}" aria-label="${label}" ${attributes}>${icon(name)}</button>`;
 // O que cada número do cabeçalho significa (aparece ao tocar nele).
 const WALLET_HELP = {
-  coin: 'Moedas: vêm do estudo e compram baús e ovos.',
+  coin: 'Moedas: vêm do estudo e das missões e compram baús e ovos.',
   sparkle: 'Brilhos: vêm do estudo e das missões. Compram enfeites, que dão um pouco mais de XP aos seus monstros.',
   medal: 'Medalhas: você ganha ao disputar desafios com outros jogadores.'
 };
@@ -820,7 +820,10 @@ function missionTarget(metric) {
   return App.flashcards.length ? 'estudar' : 'baralhos';
 }
 
+const missionChestImage = type => `<img class="mission-chest" src="./Assets/Chests/${esc(type)}.webp" alt="" decoding="async">`;
+
 function missionHtml(mission, ctx) {
+  const prize = MonCardsMissions.rewardOf(mission, ECON);
   const progress = MonCardsMissions.progress(mission, App.state, ctx);
   const percent = Math.round(progress.value / progress.target * 100);
   const until = mission.period === 'daily' ? 'só hoje' : `até ${shortDate(mission.end)}`;
@@ -829,15 +832,17 @@ function missionHtml(mission, ctx) {
     <span class="mission-body"><b>${esc(mission.title)}</b>
       <span class="bar" aria-hidden="true"><i style="width:${percent}%"></i></span>
       <span class="mission-facts"><small>${progress.done ? 'Concluída!' : esc(missionProgressText(mission, progress))}</small><small>${until}</small></span></span>
-    <span class="mission-prize" role="img" aria-label="${`${ECON.brilhos.missions[mission.period]} Brilhos`}">+${ECON.brilhos.missions[mission.period]} ${gameIcon('sparkle')}</span></button></li>`;
+    <span class="mission-prize" role="img" aria-label="${prize.chest ? `${prize.coins} moedas, ${prize.brilhos} Brilhos e um baú` : `${prize.coins} moedas e ${prize.brilhos} Brilhos`}"><span>+${prize.coins} ${gameIcon('coin')}</span><span>+${prize.brilhos} ${gameIcon('sparkle')}</span>${prize.chest ? missionChestImage(prize.chest) : ''}</span></button></li>`;
 }
 
 // À vista ficam as missões do dia e a mais perto do fim; as outras ficam recolhidas.
 function missionsHtml() {
   const ctx = missionContext();
   const list = Object.values(MonCardsMissions.activeMissions(C.missions, ctx.today)).flat();
-  const claims = MonCardsMissions.claimable(C.missions, App.state, ctx, ECON.brilhos);
-  const ready = claims.reduce((sum, item) => sum + item.brilhos, 0);
+  const claims = MonCardsMissions.claimable(C.missions, App.state, ctx, ECON);
+  const ready = claims.length;
+  const sum = key => claims.reduce((total, item) => total + item[key], 0);
+  const chests = claims.filter(item => item.chest);
   if (!list.length && !ready) return '';
   const share = mission => {
     const { value, target, done } = MonCardsMissions.progress(mission, App.state, ctx);
@@ -849,7 +854,7 @@ function missionsHtml() {
   const rows = missions => `<ul class="mission-list">${missions.map(mission => safeHtml('uma missão', () => missionHtml(mission, ctx), '')).join('')}</ul>`;
   return `<section class="missions" aria-labelledby="missionsTitle"><h2 id="missionsTitle">Missões</h2>
     ${ready ? `<div class="mission-ready"><p>${claims.length === 1 ? 'Missão concluída:' : 'Missões concluídas:'}</p><ul>${claims.map(({ mission }) => `<li>${esc(mission.title)}</li>`).join('')}</ul>
-      <button class="btn gold mission-claim" type="button" id="claimMissions">${gameIcon('sparkle')}<span>Receber ${ready} Brilhos</span></button></div>` : ''}
+      <button class="btn gold mission-claim" type="button" id="claimMissions"><span>Receber</span><span class="price">+${sum('coins')} ${gameIcon('coin')}</span><span class="price">+${sum('brilhos')} ${gameIcon('sparkle')}</span>${chests.map(item => missionChestImage(item.chest)).join('')}</button></div>` : ''}
     ${shown.length ? rows(shown) : ''}
     ${rest.length ? foldHtml('missions-more', rest.length === 1 ? 'Mais 1 missão' : `Mais ${rest.length} missões`, rows(rest)) : ''}</section>`;
 }
@@ -2012,7 +2017,8 @@ document.addEventListener('click', async event => {
   if (target.hasAttribute('data-skip-hatch')) { finishHatch(); return; }
   if (target.id === 'claimMissions') {
     const result = await run('missions.claim');
-    if (result?.brilhos) toast(`+${result.brilhos} Brilhos!`);
+    if (result?.missions) toast(`+${result.coins} moedas e +${result.brilhos} Brilhos!`);
+    if (result?.cards?.length) showCardReveal('CARTAS RECEBIDAS!', result.cards, '[data-view="cartas"]');
     return;
   }
   if (target.id === 'claimGift') {

@@ -70,6 +70,12 @@
       maxOutgoingPending: 5,
       maxBet: 50
     }),
+    // O que cada missão concluída dá além dos Brilhos (brilhos.missions). O baú abre na hora.
+    missionRewards: Object.freeze({
+      daily: Object.freeze({ coins: 20 }),
+      weekly: Object.freeze({ coins: 50 }),
+      monthly: Object.freeze({ coins: 80, chest: 'intermediario' })
+    }),
     // Brilhos: segunda moeda, para enfeites. Nunca vira moeda comum. Cada enfeite comprado (mesmo
     // guardado) dá um pouco mais de XP de estudo aos monstros ativos, até o limite.
     brilhos: Object.freeze({

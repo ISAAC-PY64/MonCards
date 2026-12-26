@@ -471,7 +471,7 @@
       return response(state, player.version + 1, { schedule, reward });
     },
 
-    // Brilhos das missões concluídas. As batalhas entre jogadores só são lidas se alguma missão precisar.
+    // Prêmios das missões concluídas (Brilhos, moedas e baú). As batalhas entre jogadores só são lidas se alguma missão precisar.
     async 'missions.claim'(store, userId, payload, base) {
       const player = await requirePlayer(store, userId);
       const state = game().clone(player.state);

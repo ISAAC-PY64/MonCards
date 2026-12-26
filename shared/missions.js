@@ -3,8 +3,8 @@
 
   // Missões do Início e linha do tempo das recompensas da sequência.
   // Funções puras sobre o estado do jogador: rodam no site, nos testes e (no futuro) no servidor.
-  // O catálogo fica em data/missions.json. As missões concluídas dão Brilhos (economy.brilhos.missions),
-  // recebidos pela ação missions.claim; o registro por dia (state.dayLog) é gravado pelo servidor.
+  // O catálogo fica em data/missions.json. As missões concluídas dão Brilhos (economy.brilhos.missions)
+  // e moedas ou baú (economy.missionRewards), recebidos pela ação missions.claim; o registro por dia (state.dayLog) é gravado pelo servidor.
 
   const PERIODS = ['daily', 'weekly', 'monthly'];
   const METRICS = ['studyMinutes', 'studyDays', 'reviews', 'languageWords', 'battles', 'streak'];
@@ -94,11 +94,17 @@
       .filter(mission => mission.start <= today && mission.end >= oldest && !claimed.has(mission.id));
   }
 
-  // Missões concluídas com Brilhos a receber: [{ mission, brilhos }].
-  function claimable(catalog, state, ctx, rules) {
-    return openMissions(catalog, state, ctx.today, rules.missionClaimDays)
+  // Prêmio de uma missão: { brilhos, coins, chest }.
+  function rewardOf(mission, economy) {
+    const extra = economy.missionRewards[mission.period] || {};
+    return { brilhos: economy.brilhos.missions[mission.period] || 0, coins: extra.coins || 0, chest: extra.chest || null };
+  }
+
+  // Missões concluídas com prêmio a receber: [{ mission, brilhos, coins, chest }].
+  function claimable(catalog, state, ctx, economy) {
+    return openMissions(catalog, state, ctx.today, economy.brilhos.missionClaimDays)
       .filter(mission => progress(mission, state, ctx).done)
-      .map(mission => ({ mission, brilhos: rules.missions[mission.period] }));
+      .map(mission => ({ mission, ...rewardOf(mission, economy) }));
   }
 
   // ---------- sequência ----------
@@ -136,7 +142,7 @@
     return { current, studiedToday, upcoming };
   }
 
-  const api = { cosmeticName, openMissions, claimable, activeMissions, progress, dayTotals, streakTimeline, validMission, datesBetween };
+  const api = { rewardOf, cosmeticName, openMissions, claimable, activeMissions, progress, dayTotals, streakTimeline, validMission, datesBetween };
   root.MonCardsMissions = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

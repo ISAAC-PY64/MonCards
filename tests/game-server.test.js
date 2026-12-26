@@ -486,8 +486,11 @@ test('Brilhos: estudo e missões pagam uma vez só, e a loja cobra o preço', as
   const claimed = await w.act('u1', 'missions.claim', {});
   assert.equal(claimed.result.missions, 1);
   assert.equal(claimed.state.profile.brilhos, 6);
+  assert.equal(claimed.result.coins, 20);
+  assert.equal(claimed.state.profile.coins - studied.state.profile.coins, 20);
   const again = await w.act('u1', 'missions.claim', {}).then(r => r.state, () => w.store.db.states.u1.state);
   assert.equal(again.profile.brilhos, 6, 'a mesma missão não paga duas vezes');
+  assert.equal(again.profile.coins, claimed.state.profile.coins);
 
   await assert.rejects(w.act('u1', 'ornament.buy', { id: 'santuario-flores' }), /Brilhos insuficientes/);
   w.store.db.states.u1.state.profile.brilhos = 90;
@@ -580,4 +583,25 @@ test('amigos: dois convites cruzados ao mesmo tempo viram amizade, e os limites 
   for (let i = 0; i < max; i++) w.store.db.friendships[`b|y${i}`] = { requester_id: 'b', addressee_id: `y${i}`, status: 'accepted' };
   await w.act('c', 'friend.request', { username: 'bia' });
   await assert.rejects(w.act('b', 'friend.accept', { userId: 'c' }), /máximo permitido/);
+});
+
+test('missões: semanal dá 50 moedas; mensal dá 80 e um baú intermediário, uma vez só', async () => {
+  const w = world();
+  w.clock.now = Date.parse('2027-01-31T20:00:00Z');
+  await player(w, 'u1', 'ana', state => {
+    state.dayLog = Object.fromEntries(['26', '27', '28', '29', '30'].map(day => [`2027-01-${day}`, { minutes: 120 }]));
+    state.collection = [];
+  });
+  const before = w.store.db.states.u1.state.profile;
+  const { state, result } = await w.act('u1', 'missions.claim', {});
+  // Concluídas: as diárias de estudo de 26 a 30, as duas semanais de estudo e a mensal (10 horas).
+  const daily = result.missions - 3;
+  assert.ok(daily >= 1);
+  assert.equal(result.coins, daily * 20 + 2 * 50 + 80);
+  assert.equal(result.brilhos, daily * 3 + 2 * 10 + 25);
+  assert.equal(result.cards.length, 3, 'o baú intermediário tem 3 cartas');
+  assert.deepEqual(state.collection, result.cards);
+  assert.equal(state.profile.coins - before.coins, result.coins);
+  const again = await w.act('u1', 'missions.claim', {});
+  assert.deepEqual([again.result.missions, again.result.coins, again.result.cards], [0, 0, []]);
 });
