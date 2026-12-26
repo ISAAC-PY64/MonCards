@@ -770,7 +770,10 @@ body > nav button:first-child { margin-left: -12px; }
 .list-row.card-row { flex-wrap: nowrap; }
 #cardList > .btn { margin-top: 10px; }
 #cardList > p { margin: 0; }
-.egg-shop > select { max-width: 420px; }
+.monster-collection-entry.is-picked .collection-monster-card { opacity: .55; }
+.repeated-sell { margin-top: 14px; }
+.repeated-sell:not(:disabled) { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 2; }
+@media (min-width: 901px) { .repeated-sell:not(:disabled) { bottom: 14px; } }
 form.card-row.edit-form { margin: 10px 0; padding: 14px; border: 1.5px solid var(--gold); border-radius: 14px; }
 
 /* ---------- Loja ---------- */

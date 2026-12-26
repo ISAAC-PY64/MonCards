@@ -6,7 +6,7 @@ require('../shared/identity.js');
 const discovery = require('../shared/discovery.js');
 const catalogs = require('../data/monsters.json').monsters;
 
-function state(policy = 'keep') {
+function state(settings = {}) {
   return {
     profile: { coins: 250 },
     monsters: [{ monsterId: 'Ignis', id: 'Ignis', instanceId: 'inst-' + 'a'.repeat(32), level: 1, xp: 0, active: true }],
@@ -14,14 +14,14 @@ function state(policy = 'keep') {
     eggs: { basic: 0 },
     discoveryHistory: [],
     pendingDiscovery: null,
-    settings: { duplicatePolicy: policy }
+    settings
   };
 }
 
-function oneSpeciesEgg(price = 100, duplicatePolicy = 'keep') {
+function oneSpeciesEgg(price = 100) {
   return {
     eggs: {
-      basic: { price, duplicatePolicy, duplicateCoins: 50, weights: { Ignis: 1 } }
+      basic: { price, weights: { Ignis: 1 } }
     },
     monsters: catalogs
   };
@@ -44,20 +44,16 @@ test('compra ovo, registra resultado antes da revelação e preserva o sorteio',
   assert.match(opened.instanceId, /^inst-[a-f0-9]{32}$/);
 });
 
-test('duplicata pode ser mantida ou convertida conforme a política configurada', () => {
-  const keepState = state('keep');
-  keepState.eggs.basic = 1;
-  const catalog = oneSpeciesEgg();
-  const kept = discovery.openEgg(keepState, 'basic', catalog);
-  assert.equal(kept.duplicateConverted, false);
-  assert.equal(keepState.monsters.length, 2);
-
-  const coinState = state('coins');
-  coinState.eggs.basic = 1;
-  const converted = discovery.openEgg(coinState, 'basic', catalog);
-  assert.equal(converted.duplicateConverted, true);
-  assert.equal(coinState.monsters.length, 1);
-  assert.equal(coinState.profile.coins, 300);
+test('o ovo sempre dá a carta repetida, mesmo em contas com a preferência antiga de moedas', () => {
+  for (const settings of [{}, { duplicatePolicy: 'keep' }, { duplicatePolicy: 'coins' }]) {
+    const data = state(settings);
+    data.eggs.basic = 1;
+    const opened = discovery.openEgg(data, 'basic', oneSpeciesEgg());
+    assert.equal(data.monsters.length, 2);
+    assert.equal(data.monsters[1].instanceId, opened.instanceId);
+    assert.equal(data.monsters[1].active, false);
+    assert.equal(data.profile.coins, 250);
+  }
 });
 
 test('não permite comprar sem saldo nem abrir novamente antes de revelar', () => {

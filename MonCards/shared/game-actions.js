@@ -81,7 +81,7 @@
       sanctuaryXpRest: 0,
       streak: { count: 0, lastDate: null, claimed: [] },
       pity: { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 },
-      settings: { duplicatePolicy: ctx.catalogs.discovery.eggs.basic.duplicatePolicy }
+      settings: {}
     };
   }
 
@@ -299,7 +299,7 @@
     }
     if (reward.chest) granted.cards = openChest(state, reward.chest, ctx, events, { free: true });
     if (reward.egg) granted.egg = grantEgg(state, ctx, reward.egg, { once: reward.eggOnce, why: `Marco de sequência: ${n} dias` }, events);
-    events.push({ title: `Recompensa de sequência — ${n} dias`, detail: JSON.stringify(reward) });
+    events.push({ title: `Recompensa de sequência — ${n} dias`, detail: `Marco de sequência: ${n} dias` });
     return granted;
   }
 
@@ -435,6 +435,22 @@
       return { xp, level: target.level };
     },
 
+    // Troca cartas repetidas por moedas (Loja). Fica sempre pelo menos uma de cada espécie, e as da
+    // equipe ativa não entram. As cartas de efeito equipadas voltam para a coleção.
+    'monster.sellRepeated'(state, { instanceIds }, ctx, events) {
+      if (!Array.isArray(instanceIds) || !instanceIds.length || new Set(instanceIds).size !== instanceIds.length) fail('Escolha as cartas repetidas que quer trocar.');
+      const sold = instanceIds.map(id => findMonster(state, id));
+      if (sold.some(monster => monster.active)) fail('Tire a carta da equipe antes de trocá-la.');
+      if (sold.some(monster => monster.instanceId === state.pendingDiscovery?.instanceId)) fail('Veja a descoberta do ovo antes de usar esta carta.');
+      const rest = state.monsters.filter(monster => !sold.includes(monster));
+      if (sold.some(monster => !rest.some(item => speciesOf(item) === speciesOf(monster)))) fail('Você precisa ficar com pelo menos uma carta de cada monstro.');
+      state.monsters = rest;
+      for (const monster of sold) state.collection.push(...(monster.equipment || []));
+      const coins = sold.length * rules().repeatedMonsterCoins;
+      addCoins(state, coins, 'Cartas repetidas', events);
+      return { count: sold.length, coins };
+    },
+
     // Brilho holográfico: só aparência, para sempre nesta carta.
     'monster.shine'(state, { instanceId }, ctx, events) {
       const monster = findMonster(state, instanceId);
@@ -489,7 +505,7 @@
         state, type, { ...ctx.catalogs.discovery, monsters: ctx.catalogs.monsters }, new Date(ctx.now).toISOString()
       );
       const discovered = ctx.catalogs.monsters.find(monster => monster.id === result.speciesId);
-      events.push({ title: 'Espécie descoberta', detail: `${discovered?.name || result.speciesId}${result.duplicateConverted ? ' · duplicata convertida' : ''}` });
+      events.push({ title: 'Espécie descoberta', detail: discovered?.name || result.speciesId });
       return { discovery: result };
     },
 
@@ -549,12 +565,6 @@
       if (!['pt', 'en'].includes(language)) fail('Idioma inválido.');
       state.settings = { ...(state.settings || {}), language };
       return { language };
-    },
-
-    'settings.duplicatePolicy'(state, { policy }) {
-      if (!['keep', 'coins'].includes(policy)) fail('Preferência inválida.');
-      state.settings = { ...(state.settings || {}), duplicatePolicy: policy };
-      return {};
     }
   };
 

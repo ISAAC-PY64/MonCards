@@ -76,7 +76,7 @@ test('a batalha grava o estágio real, mesmo na Arena Equilibrada', () => {
   const ignis = monsters.find(monster => monster.id === 'Ignis');
   // (DEF e VEL podem terminar reduzidas por habilidades; HP máximo e ATQ não mudam na luta.)
   const expected = engine.levelStats(ignis, catalogs.rules.arenaBalancedLevel);
-  assert.equal(result.teams[0][0].maxHp, expected.hp);
+  assert.equal(result.teams[0][0].maxHp, Math.round(expected.hp));
   assert.equal(result.teams[0][0].stats.attack, expected.attack);
 });
 

@@ -162,6 +162,9 @@
         ? { ...definition, individualModifiers: entry.individualModifiers }
         : definition;
       const stats = statsWithCards(statsMonster, level, cards);
+      // Na luta, vida, escudo, cura e dano são SEMPRE números inteiros: o que aparece na tela é a vida
+      // real, e ninguém continua lutando com 0 (antes sobravam frações, como 0,3, que apareciam como 0).
+      const maxHp = Math.max(1, Math.round(stats.hp));
       const monster = {
         id: definition.id,
         instanceId: entry.instanceId || null,
@@ -175,8 +178,8 @@
         // A aparência segue o nível real, mesmo na Arena Equilibrada.
         stage: stageForLevel(originalLevel).id,
         stats,
-        hp: stats.hp,
-        maxHp: stats.hp,
+        hp: maxHp,
+        maxHp,
         shield: 0,
         used: false,
         started: false,
@@ -203,7 +206,7 @@
 
       // Cryon's shield is present before the first action of each individual duel.
       if (ability.type === 'shield') {
-        monster.shield = monster.maxHp * abilityValue(monster, level);
+        monster.shield = Math.round(monster.maxHp * abilityValue(monster, level));
         monster.used = true;
       }
       return monster;
@@ -231,7 +234,7 @@
 
     function finishTurn(monster, side) {
       if (monster.hp > 0 && monster.regenTurns > 0) {
-        const healing = Math.min(monster.maxHp - monster.hp, monster.maxHp * monster.regen);
+        const healing = Math.min(monster.maxHp - monster.hp, Math.max(1, Math.round(monster.maxHp * monster.regen)));
         monster.hp += healing;
         monster.regenTurns--;
         if (monster.regenTurns === 0) monster.regen = 0;
@@ -239,10 +242,8 @@
       }
       // Sangramento (Lâminas Ardentes): perde parte do HP máximo no fim do próprio turno.
       if (monster.hp > 0 && monster.bleedTurns > 0) {
-        const raw = Math.max(1, Math.round(monster.maxHp * monster.bleed));
-        // O HP tem casas decimais: o que sobraria abaixo de meio ponto conta como zero.
-        const damage = monster.hp - raw < 0.5 ? Math.round(monster.hp) : raw;
-        monster.hp = monster.hp - raw < 0.5 ? 0 : monster.hp - raw;
+        const damage = Math.min(monster.hp, Math.max(1, Math.round(monster.maxHp * monster.bleed)));
+        monster.hp -= damage;
         monster.bleedTurns--;
         if (monster.bleedTurns === 0) monster.bleed = 0;
         addLog(turn, side, monster, 'sangramento', { effect: 'sangramento', damage, hp: Math.round(monster.hp), turnsLeft: monster.bleedTurns });
@@ -301,7 +302,7 @@
 
         // Threshold and continuous abilities that activate on the monster's own turn.
         if (!actor.used && actor.ability.type === 'healAtHalf' && actor.hp <= actor.maxHp * .5) {
-          const healing = Math.min(actor.maxHp - actor.hp, actor.maxHp * abilityValue(actor, actor.level));
+          const healing = Math.min(actor.maxHp - actor.hp, Math.max(1, Math.round(actor.maxHp * abilityValue(actor, actor.level))));
           actor.hp += healing;
           actor.used = true;
           addLog(turn, side, actor, actor.ability.name, { healing: Math.round(healing), hp: Math.round(actor.hp) });
@@ -371,7 +372,7 @@
         }
         // Bronti and Granito activate only after crossing their specified HP thresholds.
         if (target.ability.type === 'shieldLow' && !target.used && target.hp <= target.maxHp * (target.effectConfig.thresholdHp ?? .30)) {
-          target.shield = Math.max(target.shield, target.maxHp * abilityValue(target, target.level));
+          target.shield = Math.max(target.shield, Math.round(target.maxHp * abilityValue(target, target.level)));
           target.used = true;
           addLog(turn, enemySide, target, target.ability.name, { shield: Math.round(target.shield), trigger: '30% HP ou menos' });
         }
@@ -485,7 +486,33 @@
     };
   }
 
-  const api = { evolutionStages, stageForLevel, nextStage, xpForNext, levelStats, statsWithCards, elementMultiplier, simulateBattle };
+  // Batalhas gravadas antes de a vida ser inteira podem ter monstros vivos com "0" (era uma fração).
+  // Devolve uma cópia para o replay: quem não foi derrotado mostra pelo menos 1. O resultado não muda.
+  function visibleBattle(result) {
+    const log = result.log || [];
+    const is = (entry, side, id, instanceId) => entry.action === 'derrotado' && entry.side === side &&
+      (instanceId && entry.instanceId ? entry.instanceId === instanceId : entry.monsterId === id);
+    const fallsNow = (turn, ...who) => log.some(entry => entry.turn === turn && is(entry, ...who));
+    const falls = (...who) => log.some(entry => is(entry, ...who));
+    const left = (side, index, value) => {
+      const monster = result.teams[side][index];
+      return falls(side, monster.id, monster.instanceId) ? 0 : Math.max(1, value || 0);
+    };
+    return {
+      ...result,
+      log: log.map(entry => {
+        if (entry.targetHp === 0 && !fallsNow(entry.turn, 1 - entry.side, entry.targetId, entry.targetInstanceId)) return { ...entry, targetHp: 1 };
+        if (entry.hp === 0 && !fallsNow(entry.turn, entry.side, entry.monsterId, entry.instanceId)) return { ...entry, hp: 1 };
+        return entry;
+      }),
+      teams: result.teams.map((team, side) => team.map((monster, index) => ({
+        ...monster, remainingHp: left(side, index, monster.remainingHp ?? result.remaining?.[side]?.[index])
+      }))),
+      ...(result.remaining ? { remaining: result.remaining.map((team, side) => team.map((value, index) => left(side, index, value))) } : {})
+    };
+  }
+
+  const api = { visibleBattle, evolutionStages, stageForLevel, nextStage, xpForNext, levelStats, statsWithCards, elementMultiplier, simulateBattle };
   root.MonCardsEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

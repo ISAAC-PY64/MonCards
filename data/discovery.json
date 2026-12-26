@@ -10,8 +10,6 @@
       "image": "Eggs/basico.webp",
       "imageOpen": "Eggs/basico-quebrado.webp",
       "price": 100,
-      "duplicatePolicy": "keep",
-      "duplicateCoins": 50,
       "weights": {
         "Ignis": 1,
         "Magmor": 1,
@@ -32,12 +30,10 @@
       "formerIds": ["templario"],
       "price": null,
       "purchasable": false,
-      "name": "Ovo do Costantheon",
+      "name": "Ovo especial",
       "image": "Eggs/costantheon.webp",
       "imageOpen": "Eggs/costantheon-quebrado.webp",
       "companion": { "image": "Eggs/cavalo.webp", "imageOpen": "Eggs/cavalo-quebrado.webp" },
-      "duplicatePolicy": "keep",
-      "duplicateCoins": 50,
       "weights": {
         "Costantheon": 1
       }

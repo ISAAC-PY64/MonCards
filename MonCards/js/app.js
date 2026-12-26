@@ -30,11 +30,15 @@ const App = {
   // Baralho escolhido para revisar e o último usado ao criar cartões.
   reviewDeck: '',
   lastDeck: '',
+  // Cartas repetidas marcadas para trocar por moedas (instanceId).
+  repeatedPicks: new Set(),
   // Parte aberta da Loja (SHOP_TABS) e trechos recolhíveis que a pessoa abriu ou fechou (foldHtml).
   shopTab: 'baus',
   folds: {},
   // Cartas de efeito que acabaram de sair de um baú ou de uma fusão: { title, cards, back }.
   cardReveal: null,
+  // Prêmio de sequência recém-ganho, para o aviso na tela: { days, coins, cards, cosmetic, egg }.
+  streakReward: null,
   selectedMonster: null,
   evolutions: [],
   // Ovo que acabou de ser aberto ({ type }): mostra a animação antes da carta.
@@ -469,6 +473,7 @@ async function finishStudy({ auto = false } = {}) {
     if (result) {
       App.studyRetryAt = 0;
       App.studySummary = { ...result.reward, milestone: result.milestone, complete: Boolean(clock.total) && (auto || !clock.remaining) };
+      App.streakReward = result.milestone || null;
       App.view = 'estudar';
       render();
       window.scrollTo({ top: 0 });
@@ -656,10 +661,10 @@ async function refreshPlayer({ force = false } = {}) {
 async function claimStreakEggs() {
   const state = App.state;
   if (!state?.streak) return;
-  const ctx = MonCardsServer.makeContext({ now: Date.now() }, state.timeZone);
+  const ctx = MonCardsServer.makeContext({ now: Date.now(), catalogs: C }, state.timeZone);
   if (!MonCardsGame.pendingStreakEggs(state, ctx).length) return;
   const result = await run('rewards.sync', {});
-  if (result?.eggs?.length) toast(`Você recebeu: ${result.eggs.map(type => C.discovery.eggs[type]?.name || 'ovo').join(', ')}!`);
+  if (result?.eggs?.length) { App.streakReward = { egg: result.eggs[0] }; render(); }
 }
 
 async function enterGame(session) {
@@ -686,10 +691,10 @@ async function enterGame(session) {
       openFriendLink();
       Ranking.data = {};
       if (App.view === 'ranking') rankingOpened();
-      await syncTimeZone();
-      await syncLanguage();
-      await claimStreakEggs();
-      await PushNotices.sync();
+      // Ajustes de entrada: se um falhar, o jogador entra do mesmo jeito.
+      for (const step of [syncTimeZone, syncLanguage, claimStreakEggs, () => PushNotices.sync()]) {
+        try { await step(); } catch (error) { console.error('MonCards: um ajuste de entrada falhou.', error); }
+      }
     } else {
       App.profile = null;
       App.state = null;
@@ -709,7 +714,7 @@ function leaveGame() {
     session: null, profile: null, state: null, version: null, decks: [], flashcards: [], challenges: [],
     activity: null, view: 'inicio', authView: 'login', loadingUser: null, selectedMonster: null, evolutions: [],
     review: { queue: [], current: null, revealed: false, active: false, done: 0 },
-    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null,
+    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null,
     cardList: { query: '', deck: '', limit: 50 }, editing: null
   });
   clearInterval(App.timerTick);
@@ -1141,30 +1146,58 @@ function monsterEntry(monster) {
 }
 
 // Ovos que não são vendidos (recompensas, como o do marco de 7 dias de sequência).
+// Nada aqui pode dizer qual monstro vem dentro: é surpresa até o ovo abrir.
 function specialEggsHtml(state) {
   return Object.entries(C.discovery.eggs).filter(([type, egg]) => egg.purchasable === false && (state.eggs?.[type] || 0) > 0).map(([type, egg]) => {
-    const species = Object.keys(egg.weights).map(id => def(id)?.name || id).join(', ');
     const arts = eggArts(type).map(art => `<img class="egg-shop-art" src="${esc(art.closed)}" alt="" decoding="async">`).join('');
     return `<div class="shop-row"><span class="egg-shop-arts">${arts}</span>
-      <div class="shop-row-info"><h3>${esc(egg.name || 'Ovo especial')}</h3><p>×${state.eggs[type]} · contém ${esc(species)}</p></div>
+      <div class="shop-row-info"><h3>${esc(egg.name || 'Ovo especial')}</h3><p>${state.eggs[type] > 1 ? `Você tem ${state.eggs[type]} ovos para abrir.` : 'Traz um monstro surpresa.'}</p></div>
       <div class="shop-row-actions"><button class="btn gold" data-open-egg="${esc(type)}" ${state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div></div>`;
   }).join('');
 }
 
-// Ovos à venda e preferência para espécies repetidas (na Loja).
+// Ovos à venda (na Loja).
 function eggShopHtml() {
   const state = App.state;
   const egg = C.discovery.eggs.basic;
-  const policy = state.settings?.duplicatePolicy || egg.duplicatePolicy;
   const owned = state.eggs.basic || 0;
   return `<div class="panel egg-shop"><h2>Ovos</h2>
       <div class="shop-row"><img class="egg-shop-art" src="${esc(eggImage('basic'))}" alt="" width="96" height="112" decoding="async">
         <div class="shop-row-info"><h3>Ovo básico</h3><p>${owned ? (owned === 1 ? 'Você tem 1 ovo para abrir.' : `Você tem ${owned} ovos para abrir.`) : 'Traz um monstro surpresa.'}</p>${missingCoins(egg.price)}</div>
         <div class="shop-row-actions${owned ? ' is-double' : ''}">${owned ? `<button class="btn gold" data-open-egg="basic" ${state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button>` : ''}
           <button class="btn ${owned ? 'alt' : ''}" data-buy-egg="basic" aria-label="Comprar ovo por ${egg.price} moedas" ${state.profile.coins < egg.price ? 'disabled' : ''}><span>Comprar</span> <span class="price">${egg.price} ${gameIcon('coin')}</span></button></div></div>
-      ${specialEggsHtml(state)}
-      <label for="duplicatePolicy">Quando sair uma espécie repetida</label>
-      <select id="duplicatePolicy"><option value="keep" ${policy === 'keep' ? 'selected' : ''}>Manter outro exemplar</option><option value="coins" ${policy === 'coins' ? 'selected' : ''}>Converter em ${egg.duplicateCoins} moedas</option></select></div>`;
+      ${specialEggsHtml(state)}</div>`;
+}
+
+// Cartas de monstro repetidas que a pessoa pode trocar por moedas. O servidor confere tudo de novo
+// (monster.sellRepeated): fica sempre uma de cada espécie, e as da equipe não entram.
+function repeatedMonsters() {
+  const groups = new Map();
+  for (const monster of App.state.monsters) groups.set(speciesOf(monster), [...(groups.get(speciesOf(monster)) || []), monster]);
+  return [...groups.values()].filter(group => group.length > 1);
+}
+
+function repeatedShopHtml() {
+  const groups = repeatedMonsters();
+  const picked = App.repeatedPicks;
+  const free = new Set(groups.flat().filter(monster => !monster.active).map(monster => monster.instanceId));
+  for (const id of picked) if (!free.has(id)) picked.delete(id);
+  const price = ECON.repeatedMonsterCoins;
+  const extra = groups.reduce((sum, group) => sum + group.length - 1, 0);
+  const entry = (monster, group) => {
+    const id = monster.instanceId;
+    const checked = picked.has(id);
+    const last = !checked && group.filter(item => !picked.has(item.instanceId)).length === 1;
+    const label = monster.active ? 'Na equipe' : last ? 'Fica com você' : checked ? 'Vai trocar' : 'Trocar esta';
+    return `<div class="monster-collection-entry${checked ? ' is-picked' : ''}"><div class="collection-monster-card">${monsterCardHtml(monster, 'small', { selectionId: id })}</div>
+      <label class="team-toggle"><input type="checkbox" id="repeated-${esc(id)}" data-repeated="${esc(id)}" ${checked ? 'checked' : ''} ${monster.active || last ? 'disabled' : ''}> <span>${label}</span></label></div>`;
+  };
+  const body = groups.length
+    ? `<p class="muted">Escolha as cartas que quer trocar. Cada uma vale ${price} moedas, e você sempre fica com pelo menos uma de cada monstro.</p>
+      <div class="monster-collection-grid">${groups.flatMap(group => group.map(monster => safeHtml('uma carta repetida', () => entry(monster, group), ''))).join('')}</div>
+      <button class="btn btn-block repeated-sell" type="button" id="sellRepeated" ${picked.size ? '' : 'disabled'}>${picked.size ? `<span>${picked.size === 1 ? 'Trocar 1 carta' : `Trocar ${picked.size} cartas`}</span> <span class="price">${picked.size * price} ${gameIcon('coin')}</span>` : 'Nenhuma carta escolhida'}</button>`
+    : '<p class="muted">Você ainda não tem cartas repetidas. Quando um ovo trouxer um monstro que você já tem, ele aparece aqui.</p>';
+  return foldHtml('repeated', extra ? `Ver cartas repetidas (${extra})` : 'Ver cartas repetidas', body, { kind: 'panel' });
 }
 
 function monstersView() {
@@ -1192,7 +1225,7 @@ const SHOP_TABS = { baus: 'Baús e ovos', enfeites: 'Enfeites', cartas: 'Minhas 
 function cardsView() {
   const tab = App.shopTab in SHOP_TABS ? App.shopTab : 'baus';
   const content = {
-    baus: () => `${chestsSection()}${safeHtml('os ovos', eggShopHtml, '')}`,
+    baus: () => `${chestsSection()}${safeHtml('os ovos', eggShopHtml, '')}${safeHtml('as cartas repetidas', repeatedShopHtml, '')}`,
     enfeites: () => safeHtml('os enfeites do santuário', ornamentShopHtml, ''),
     cartas: effectCollectionHtml
   }[tab];
@@ -1248,6 +1281,10 @@ function chestsSection() {
 const HISTORY_PAGE = 40;
 
 // Atividades agrupadas por dia, das mais novas para as mais antigas.
+// Registros antigos diziam qual monstro vinha no ovo especial (no nome do ovo ou num texto técnico).
+const activityTitle = entry => String(entry.title).replace('Ovo do Costantheon', 'Ovo especial');
+const activityDetail = entry => (/^\{.*\}$/.test(entry.detail || '') ? '' : entry.detail);
+
 function activityHtml() {
   if (App.activity === null) return '<p>Carregando…</p>';
   if (!App.activity.length) return '<p>Nenhuma atividade registrada.</p>';
@@ -1258,7 +1295,7 @@ function activityHtml() {
     days.set(day, [...(days.get(day) || []), entry]);
   }
   const rest = App.activity.length - limit;
-  return [...days].map(([day, list]) => `<h3 class="log-day" translate="no">${esc(day)}</h3>${list.map(entry => safeHtml('uma atividade', () => `<p><b>${esc(entry.title)}</b><small>${esc(new Date(entry.created_at).toLocaleTimeString(MonCardsI18n.locale, { hour: '2-digit', minute: '2-digit' }))} · ${esc(entry.detail)}</small></p>`, '')).join('')}`).join('') +
+  return [...days].map(([day, list]) => `<h3 class="log-day" translate="no">${esc(day)}</h3>${list.map(entry => safeHtml('uma atividade', () => `<p><b>${esc(activityTitle(entry))}</b><small>${esc(new Date(entry.created_at).toLocaleTimeString(MonCardsI18n.locale, { hour: '2-digit', minute: '2-digit' }))} · ${esc(activityDetail(entry))}</small></p>`, '')).join('')}`).join('') +
     (rest > 0 ? `<button class="btn alt btn-block" type="button" data-more-history>Mostrar mais ${Math.min(rest, HISTORY_PAGE)} (${rest} restantes)</button>` : '');
 }
 
@@ -1412,9 +1449,13 @@ function shineOption(monster) {
 }
 
 // ---------- ovo chocando ----------
-// O servidor já sorteou o monstro; isto é só a apresentação: o ovo balança, racha, a carta sai e,
-// no fim, aparece a carta de verdade. As artes vêm de data/discovery.json (image e imageOpen).
-const HATCH_MS = 4200;
+// O servidor já sorteou o monstro; isto é só a apresentação: cada toque na tela balança o ovo mais
+// forte e abre uma rachadura; no último, ele quebra e, em seguida, aparece a carta de verdade.
+// As artes vêm de data/discovery.json (image e imageOpen).
+const HATCH_TAPS = 4;
+const HATCH_MS = 1900; // do último toque até a carta
+// Rachaduras (uma por toque) desenhadas sobre o ovo, em % do quadro da arte.
+const HATCH_CRACKS = ['M50 26 45 35 53 42 46 51 52 58', 'M52 58 61 53 66 61 75 56 81 62', 'M52 58 42 63 36 57 27 64 19 60M46 51 38 45 33 49'];
 let hatchTimer = null;
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eggImage = (type, open = false) => {
@@ -1432,12 +1473,37 @@ const eggArts = type => {
 function hatchDialog(type) {
   const arts = eggArts(type);
   const pair = arts.length > 1;
+  const cracks = `<svg class="hatch-cracks" viewBox="0 0 100 100" preserveAspectRatio="none">${HATCH_CRACKS.map(path => `<g><path d="${path}"/><path d="${path}"/></g>`).join('')}</svg>`;
   const sparks = Array.from({ length: 10 }, (_, index) => `<i class="hatch-spark" style="--angle:${index * 36}deg"></i>`).join('');
-  return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog hatch-dialog" role="dialog" aria-modal="true" aria-labelledby="hatchTitle">
-    <h2 class="monster-reveal-heading" id="hatchTitle">${pair ? 'OS OVOS ESTÃO CHOCANDO!' : 'O OVO ESTÁ CHOCANDO!'}</h2>
-    <div class="hatch-scene${pair ? ' is-pair' : ''}" aria-hidden="true"><span class="hatch-rays"></span>
-      ${arts.map(art => `<span class="hatch-nest"><img class="hatch-open" src="${esc(art.open)}" alt=""><img class="hatch-egg" src="${esc(art.closed)}" alt="">${sparks}<span class="hatch-flash"></span></span>`).join('')}</div>
+  return `<div class="monster-reveal-backdrop" data-hatch-tap><section class="monster-reveal-dialog hatch-dialog" role="dialog" aria-modal="true" aria-labelledby="hatchTitle">
+    <h2 class="monster-reveal-heading" id="hatchTitle">TOQUE PARA ABRIR!</h2>
+    <div class="hatch-scene${pair ? ' is-pair' : ''}" data-taps="0"><span class="hatch-rays"></span>
+      ${arts.map(art => `<span class="hatch-nest"><img class="hatch-open" src="${esc(art.open)}" alt=""><img class="hatch-egg" src="${esc(art.closed)}" alt="">${cracks}${sparks}<span class="hatch-flash"></span></span>`).join('')}
+      <button class="hatch-tap" type="button" data-hatch-tap aria-label="${pair ? 'Tocar nos ovos' : 'Tocar no ovo'}"></button></div>
     <button class="btn alt" type="button" data-skip-hatch>Pular</button></section></div>`;
+}
+
+// Um toque em qualquer lugar da tela. Os toques depois do último não fazem nada (a carta já vem).
+function tapEgg() {
+  const scene = $('.hatch-scene');
+  if (!App.hatching || !scene || scene.classList.contains('is-open')) return;
+  const taps = Number(scene.dataset.taps) + 1;
+  scene.dataset.taps = taps;
+  if (taps >= HATCH_TAPS) {
+    scene.classList.add('is-open');
+    $('#hatchTitle').style.visibility = 'hidden'; // já tocou tudo; o espaço fica, para o ovo não pular
+    clearTimeout(hatchTimer);
+    hatchTimer = setTimeout(finishHatch, HATCH_MS);
+    return;
+  }
+  const angle = 4 + taps * 3;
+  for (const nest of scene.querySelectorAll('.hatch-nest')) {
+    nest.animate?.([0, -1, 1, -0.8, 0.8, -0.4, 0].map(turn => ({ transform: `rotate(${turn * angle}deg) scale(${1 + Math.abs(turn) * 0.015 * taps})` })), { duration: 420, easing: 'ease-out' });
+    nest.querySelectorAll('.hatch-spark').forEach((spark, index) => spark.animate?.([
+      { opacity: 1, transform: `rotate(${index * 36 + taps * 12}deg) translateY(-24px) scale(.7)` },
+      { opacity: 0, transform: `rotate(${index * 36 + taps * 12}deg) translateY(-${60 + taps * 18}px) scale(.3)` }
+    ], { duration: 480, easing: 'ease-out' }));
+  }
 }
 
 function finishHatch() {
@@ -1488,6 +1554,23 @@ function evolutionDialog(evolution) {
     <button class="btn" type="button" data-dismiss-evolution>CONTINUAR</button></section></div>`;
 }
 
+// Aviso do prêmio de sequência. O ovo é surpresa: nada aqui diz o que vem dentro.
+function streakRewardDialog({ days, coins, cards = [], cosmetic, egg }) {
+  const arts = egg ? eggArts(egg) : [];
+  const names = cards.map(id => cardDef(id)?.name).filter(Boolean);
+  return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog hatch-dialog streak-reward-dialog" role="dialog" aria-modal="true" aria-labelledby="streakRewardTitle" aria-describedby="streakRewardText">
+    <h2 class="monster-reveal-heading" id="streakRewardTitle">PRÊMIO DA SEQUÊNCIA!</h2>
+    <div id="streakRewardText">${days ? `<p class="streak-reward-days">${gameIcon('flame')}<b>${days} dias seguidos</b></p>` : ''}
+    ${egg ? `<div class="streak-reward-eggs" aria-hidden="true">${arts.map(art => `<img class="hatch-egg" src="${esc(art.closed)}" alt="">`).join('')}</div>
+      <p class="monster-reveal-message"><b>Você ganhou um ovo especial!</b></p>` : ''}
+    ${coins ? `<p class="monster-reveal-message">+${coins} moedas</p>` : ''}
+    ${cosmetic ? `<p class="monster-reveal-message">${esc(MonCardsMissions.cosmeticName(cosmetic))}</p>` : ''}
+    ${egg && names.length ? `<p class="muted">Cartas recebidas: ${esc(names.join(', '))}</p>` : ''}</div>
+    ${!egg && cards.length ? `<div class="card-reveal-grid" data-count="${cards.length}">${cards.map((id, index) => `<div class="card-reveal-item" style="--order:${index}">${safeHtml('uma carta de efeito', () => effectCardHtml(cardDef(id)), '')}</div>`).join('')}</div>` : ''}
+    ${egg ? `<div class="row"><button class="btn gold" type="button" data-open-egg="${esc(egg)}">Abrir agora</button><button class="btn alt" type="button" data-dismiss-streak>Abrir depois</button></div>
+      <p class="muted">Se deixar para depois, ele fica guardado na Loja.</p>` : '<button class="btn" type="button" data-dismiss-streak>CONTINUAR</button>'}</section></div>`;
+}
+
 // Cartas que saíram do baú ou da fusão.
 function cardRevealDialog({ title, cards }) {
   return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog card-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="cardRevealTitle">
@@ -1518,9 +1601,10 @@ function renderOverlay() {
   const root = $('#monster-reveal-root');
   const discovery = App.state?.pendingDiscovery;
   const evolution = !discovery ? currentEvolution() : null;
-  const cards = !discovery && !evolution ? App.cardReveal : null;
-  const monster = !discovery && !evolution && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
-  if (!discovery && !evolution && !cards && !monster) {
+  const streakReward = !discovery && !evolution ? App.streakReward : null;
+  const cards = !discovery && !evolution && !streakReward ? App.cardReveal : null;
+  const monster = !discovery && !evolution && !streakReward && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
+  if (!discovery && !evolution && !streakReward && !cards && !monster) {
     App.selectedMonster = null;
     if (renderedOverlayKey !== null) {
       root.innerHTML = '';
@@ -1542,6 +1626,7 @@ function renderOverlay() {
     : discovery
     ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
     : evolution ? `evolution:${evolution.instanceId}:${evolution.to}`
+    : streakReward ? `streak:${JSON.stringify(streakReward)}`
     : cards ? `cards:${cards.cards.join(',')}`
     : `card:${monster.instanceId}:${JSON.stringify([monster.shine, brilhosNow(), monster.equipment, App.state.collection, monster.level, monster.xp, App.state.monsters.length])}`;
   if (key === renderedOverlayKey) return;
@@ -1550,14 +1635,13 @@ function renderOverlay() {
   if (discovery && App.hatching) {
     root.innerHTML = hatchDialog(App.hatching.type);
     clearTimeout(hatchTimer);
-    hatchTimer = setTimeout(finishHatch, HATCH_MS);
-    requestAnimationFrame(() => root.querySelector('[data-skip-hatch]')?.focus());
+    requestAnimationFrame(() => root.querySelector('.hatch-tap')?.focus({ preventScroll: true }));
     return;
   }
   if (discovery) {
     const found = discovery.duplicateConverted ? null : App.state.monsters.find(item => item.instanceId === discovery.instanceId);
     const content = discovery.duplicateConverted
-      ? `<p class="monster-reveal-message">Espécie repetida convertida em ${C.discovery.eggs.basic.duplicateCoins} moedas.</p>`
+      ? `<p class="monster-reveal-message">Espécie repetida convertida em ${ECON.repeatedMonsterCoins} moedas.</p>`
       : found ? `<div class="monster-reveal-card">${monsterCardHtml(found, 'large')}</div>${variantRevealHtml(found)}` : '<p class="monster-reveal-message">Descoberta registrada.</p>';
     root.innerHTML = `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
       <h2 class="monster-reveal-heading" id="revealTitle">${discovery.duplicateConverted ? 'RECOMPENSA DO OVO' : 'NOVO MONSTRO OBTIDO!'}</h2>${content}
@@ -1568,6 +1652,11 @@ function renderOverlay() {
   if (evolution) {
     root.innerHTML = evolutionDialog(evolution);
     requestAnimationFrame(() => root.querySelector('[data-dismiss-evolution]')?.focus());
+    return;
+  }
+  if (streakReward) {
+    root.innerHTML = streakRewardDialog(streakReward);
+    requestAnimationFrame(() => root.querySelector('.streak-reward-dialog .btn')?.focus({ preventScroll: true }));
     return;
   }
   if (cards) {
@@ -1593,6 +1682,7 @@ document.addEventListener('keydown', event => {
     render();
     return;
   }
+  if (event.key === 'Escape' && App.streakReward && !App.state?.pendingDiscovery) { App.streakReward = null; render(); return; }
   if (event.key === 'Escape' && App.cardReveal && !App.state?.pendingDiscovery) { closeCardReveal(); return; }
   if (event.key === 'Escape' && App.selectedMonster && !App.state?.pendingDiscovery) {
     App.selectedMonster = null;
@@ -1769,6 +1859,7 @@ function renderOverlaySafely() {
     App.hatching = null;
     App.evolutions = [];
     App.cardReveal = null;
+    App.streakReward = null;
     App.selectedMonster = null;
     renderedOverlayKey = null;
     root.innerHTML = '';
@@ -1825,8 +1916,9 @@ async function rateCurrent(rating) {
 // ---------- eventos ----------
 
 document.addEventListener('click', async event => {
-  const target = event.target.closest('button, [data-monster-select], [data-close-backdrop]');
+  const target = event.target.closest('button, [data-monster-select], [data-close-backdrop], [data-hatch-tap]');
   if (!target) return;
+  if (target.hasAttribute('data-hatch-tap')) { tapEgg(); return; }
   if (target.id === 'retryBoot') { location.reload(); return; }
   if (target.matches('[data-close-backdrop]') && event.target !== target) return;
   if (App.busy && target.tagName === 'BUTTON' && !target.matches('[data-view], [data-auth-view]')) return;
@@ -1895,8 +1987,23 @@ document.addEventListener('click', async event => {
     if (result) toast(`+${result.xp} XP!`);
     return;
   }
+  if (target.id === 'sellRepeated') {
+    const picked = App.state.monsters.filter(monster => App.repeatedPicks.has(monster.instanceId));
+    if (!picked.length) return;
+    const coins = picked.length * ECON.repeatedMonsterCoins;
+    const question = picked.length === 1 ? `Trocar 1 carta repetida por ${coins} moedas?` : `Trocar ${picked.length} cartas repetidas por ${coins} moedas?`;
+    const notes = ['Elas somem da sua coleção, com o nível e o XP que têm. Não dá para desfazer.',
+      picked.some(monster => monster.equipment?.length) ? 'As cartas de efeito equipadas voltam para a sua coleção.' : '',
+      picked.some(monster => monster.shine) ? 'Atenção: há carta brilhante entre as escolhidas, e o brilho se perde.' : ''];
+    if (!await askConfirm([question, ...notes].filter(Boolean).join('\n'), { ok: 'Trocar', danger: true })) return;
+    const result = await run('monster.sellRepeated', { instanceIds: picked.map(monster => monster.instanceId) });
+    if (result) { App.repeatedPicks.clear(); render(); toast(`+${result.coins} moedas!`); }
+    return;
+  }
   if (data.buyEgg) { if (await run('egg.buy', { type: data.buyEgg })) toast('Ovo adicionado.'); return; }
+  if (target.hasAttribute('data-dismiss-streak')) { App.streakReward = null; render(); return; }
   if (data.openEgg) {
+    App.streakReward = null;
     // Marcado antes do pedido: a carta não pode aparecer antes da animação.
     App.hatching = prefersReducedMotion() ? null : { type: data.openEgg };
     if (!await run('egg.open', { type: data.openEgg })) App.hatching = null;
@@ -1990,9 +2097,12 @@ document.addEventListener('change', async event => {
   if (target.id === 'cardCategory') { App.cardFilter.category = target.value; render(); }
   if (target.id === 'cardElement') { App.cardFilter.element = target.value; render(); }
   // Com outra ação em andamento, run() ignora o pedido: redesenha para a caixa não ficar marcada à toa.
-  if ((target.dataset.active || target.id === 'duplicatePolicy') && App.busy) { render(); return; }
+  if (target.dataset.active && App.busy) { render(); return; }
   if (target.dataset.active) { await run('monster.setActive', { instanceId: target.dataset.active, active: target.checked }); }
-  if (target.id === 'duplicatePolicy') { if (await run('settings.duplicatePolicy', { policy: target.value })) toast('Preferência salva.'); }
+  if (target.dataset.repeated) {
+    App.repeatedPicks[target.checked ? 'add' : 'delete'](target.dataset.repeated);
+    render();
+  }
 });
 
 document.addEventListener('toggle', event => {

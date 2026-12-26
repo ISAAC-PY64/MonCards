@@ -165,3 +165,22 @@ test('Polektor: todo golpe faz sangrar por 2 turnos, e o sangramento pode derrub
   assert.ok(ticks > 40, `o sangramento deveria aparecer (${ticks})`);
   assert.ok(bleedKos >= 1, 'o sangramento às vezes termina o duelo');
 });
+
+test('o ovo especial é surpresa: nenhum texto diz o monstro antes de ele abrir', () => {
+  const names = catalogs.monsters.flatMap(monster => [monster.id, monster.name]);
+  const reveals = text => names.some(name => String(text).toLowerCase().includes(name.toLowerCase()));
+  for (const egg of Object.values(catalogs.discovery.eggs)) if (egg.name) assert.ok(!reveals(egg.name), `o nome do ovo entrega a surpresa: ${egg.name}`);
+
+  // Tudo o que vai para o Histórico e para a linha do tempo ao ganhar o ovo.
+  const ctx = ctxFor('2026-12-26', '2026-12-25');
+  const state = game.createInitialState(ctx, { timeZone: 'UTC' });
+  state.streak = { count: 6, lastDate: '2026-12-25', claimed: [3, 5] };
+  const events = [];
+  assert.equal(game.markStudy(state, ctx, events).egg, 'costantheon');
+  assert.ok(events.some(event => /^Ovo especial recebido$/.test(event.title)));
+  for (const event of events) assert.ok(!reveals(event.title) && !reveals(event.detail), JSON.stringify(event));
+
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../MonCards/js/app.js'), 'utf8');
+  const shop = app.slice(app.indexOf('function specialEggsHtml'), app.indexOf('function eggShopHtml'));
+  assert.doesNotMatch(shop, /weights|speciesOf|contém/);
+});

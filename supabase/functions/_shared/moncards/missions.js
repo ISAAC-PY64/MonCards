@@ -136,7 +136,7 @@
     return { current, studiedToday, upcoming };
   }
 
-  const api = { openMissions, claimable, activeMissions, progress, dayTotals, streakTimeline, validMission, datesBetween };
+  const api = { cosmeticName, openMissions, claimable, activeMissions, progress, dayTotals, streakTimeline, validMission, datesBetween };
   root.MonCardsMissions = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

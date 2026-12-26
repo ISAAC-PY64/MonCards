@@ -82,42 +82,28 @@
 
     const speciesId = drawSpecies(egg, catalog.monsters);
     const instanceId = root.MonCardsIdentity.createInstanceId();
-    const duplicate = state.monsters.some(monster =>
-      (monster.monsterId || monster.id) === speciesId);
-    const policy = state.settings.duplicatePolicy || egg.duplicatePolicy;
-    if (duplicate && !['keep', 'coins'].includes(policy)) {
-      throw Error('A política de duplicatas está inválida.');
-    }
-    const duplicateConverted = duplicate && policy === 'coins';
     const definition = catalog.monsters.find(monster => monster.id === speciesId);
-    const variant = duplicateConverted ? null : chooseVariant(state.monsters, definition);
+    const variant = chooseVariant(state.monsters, definition);
 
     state.eggs[type]--;
-    if (duplicateConverted) {
-      if (!Number.isSafeInteger(egg.duplicateCoins) || egg.duplicateCoins < 0) {
-        throw Error('Recompensa de duplicata inválida.');
-      }
-      state.profile.coins += egg.duplicateCoins;
-    } else {
-      state.monsters.push({
-        id: speciesId,
-        monsterId: speciesId,
-        instanceId,
-        variant,
-        individualModifiers: generateModifiers(),
-        level: 1,
-        xp: 0,
-        // Entra na equipe se houver vaga e a espécie ainda não estiver nela (a batalha não aceita
-        // dois monstros da mesma espécie na equipe).
-        active: state.monsters.filter(monster => monster.active).length < 3 &&
-          !state.monsters.some(monster => monster.active && (monster.monsterId || monster.id) === speciesId),
-        images: null,
-        equipment: []
-      });
-    }
+    state.monsters.push({
+      id: speciesId,
+      monsterId: speciesId,
+      instanceId,
+      variant,
+      individualModifiers: generateModifiers(),
+      level: 1,
+      xp: 0,
+      // Entra na equipe se houver vaga e a espécie ainda não estiver nela (a batalha não aceita
+      // dois monstros da mesma espécie na equipe).
+      active: state.monsters.filter(monster => monster.active).length < 3 &&
+        !state.monsters.some(monster => monster.active && (monster.monsterId || monster.id) === speciesId),
+      images: null,
+      equipment: []
+    });
 
     state.discoveredSpecies = [...new Set([...(state.discoveredSpecies || []), speciesId])];
-    const result = { speciesId, instanceId, createdAt, duplicateConverted, ...(variant ? { variant } : {}) };
+    const result = { speciesId, instanceId, createdAt, variant };
     state.discoveryHistory = [result, ...(state.discoveryHistory || [])].slice(0, 500);
     state.pendingDiscovery = result;
     return result;

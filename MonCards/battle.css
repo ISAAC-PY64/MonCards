@@ -62,53 +62,14 @@
   border-radius: 18px;
 }
 .bf-scene { position: absolute; inset: 0; }
+/* Cenário: arte do dono (Assets/Backgrounds/arena-batalha.webp). O chão começa a 36% da altura dela.
+   Em tela alta a arte cresce e fica presa embaixo, para o chão subir até os pés de quem está atrás. */
 .bf-backdrop {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, #4aa5ec4d, transparent 70%),
-    radial-gradient(circle at 15% 22%, #f0d48a26 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 72% 14%, #a9d8ff2e 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 44% 30%, #c2a6ff26 0 1.5px, transparent 2.5px),
-    linear-gradient(180deg, #0a3563 0%, #0d4a80 38%, #123a4e 100%);
-  background-size: auto, 140px 120px, 170px 150px, 200px 170px, auto;
+  background: #b58a60 url("Assets/Backgrounds/arena-batalha.webp") 50% 40% / cover no-repeat;
 }
-/* Chão em perspectiva (câmera superior inclinada). Só o chão é inclinado; os monstros não. */
-.bf-floor {
-  position: absolute;
-  left: -20%;
-  right: -20%;
-  top: 34%;
-  bottom: -30%;
-  transform: perspective(700px) rotateX(52deg);
-  transform-origin: 50% 0;
-  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
-  background:
-    radial-gradient(ellipse at 50% 30%, #7fd0ff44, transparent 60%),
-    repeating-linear-gradient(90deg, #ffffff10 0 2px, transparent 2px 70px),
-    repeating-linear-gradient(0deg, #ffffff10 0 2px, transparent 2px 70px),
-    linear-gradient(90deg, #2b4f7a, #1d4a63 50%, #6b2f4a);
-  box-shadow: inset 0 30px 60px #0007;
-}
-.bf-floor span {
-  position: absolute;
-  left: 50%;
-  top: 22%;
-  width: 22%;
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  border: 3px solid #e7bf6255;
-  border-radius: 50%;
-  box-shadow: 0 0 30px #e7bf6233, inset 0 0 30px #e7bf6222;
-}
-.bf-arena[data-layout="tall"] .bf-floor {
-  top: 18%;
-  background:
-    radial-gradient(ellipse at 50% 40%, #7fd0ff44, transparent 60%),
-    repeating-linear-gradient(90deg, #ffffff10 0 2px, transparent 2px 60px),
-    repeating-linear-gradient(0deg, #ffffff10 0 2px, transparent 2px 60px),
-    linear-gradient(180deg, #6b2f4a, #1d4a63 45%, #2b4f7a);
-}
+.bf-arena[data-layout="tall"] .bf-backdrop { background-position: 50% 100%; background-size: auto 132%; }
 .bf-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bf-fx--back { z-index: 1; }
 .bf-units { position: absolute; inset: 0; z-index: 2; }

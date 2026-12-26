@@ -286,7 +286,6 @@ function stageHtml() {
     <div class="bf-arena" id="bfArena">
       <div class="bf-scene" id="bfScene">
         <div class="bf-backdrop" aria-hidden="true"></div>
-        <div class="bf-floor" aria-hidden="true"><span></span></div>
         <canvas class="bf-fx bf-fx--back" aria-hidden="true"></canvas>
         <div class="bf-units" id="bfUnits"></div>
         <canvas class="bf-fx bf-fx--front" aria-hidden="true"></canvas>
@@ -772,11 +771,13 @@ function showResult() {
 function startReplay() {
   const token = ++Battle.playback;
   Anim.speed = Battle.speed;
+  Battle.replay.result = MonCardsEngine.visibleBattle(Battle.replay.result);
   buildStage();
   const stage = Battle.stage;
   stage.fx.back.speed = stage.fx.front.speed = Battle.speed;
   Battle.beats = buildBeats(Battle.replay.result.log || []);
-  requestAnimationFrame(() => playReplay(token));
+  // Fechado ou trocado antes do primeiro quadro: não começa.
+  requestAnimationFrame(() => { if (token === Battle.playback) playReplay(token); });
 }
 
 function closeReplay() {

@@ -37,6 +37,12 @@ function devToolsView() {
           <button class="btn alt" type="button" data-dev="egg">+1 ovo básico</button>
           <button class="btn alt" type="button" data-dev="cards">Uma carta de cada tipo</button>
         </div>
+        <h2>Sequência: ${streakView()} ${streakView() === 1 ? 'dia' : 'dias'}</h2>
+        <div class="row">
+          <button class="btn alt" type="button" data-dev="streakDown" ${streakView() ? '' : 'disabled'}>−1 dia</button>
+          <button class="btn alt" type="button" data-dev="streakUp">+1 dia</button>
+        </div>
+        <small>+1 dia dá os prêmios dos marcos (3, 5, 7…). −1 dia libera o marco de novo, para repetir o teste.</small>
         <h2>Ranking</h2>
         <div class="dev-actions">
           <button class="btn alt" type="button" data-dev="rankedRivals">Criar 6 adversários (usa o nível ao lado)</button>
@@ -115,6 +121,8 @@ async function devToolsClick(action) {
     coins: () => tools.addCoins(1000),
     brilhos: () => tools.addBrilhos(200),
     egg: () => tools.addEgg(),
+    streakUp: () => { const { detail, reward } = tools.changeStreak(1); App.streakReward = reward; return detail; },
+    streakDown: () => tools.changeStreak(-1).detail,
     cards: () => tools.addAllCards(),
     rankedRivals: () => tools.createRankedRivals(level),
     friendRequests: () => tools.friendRequests(),

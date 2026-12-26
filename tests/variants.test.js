@@ -30,7 +30,7 @@ const withVariants = {
 };
 const monstersWithVariants = catalogs.monsters.map(monster => monster.id === 'Ignis' ? withVariants : monster);
 
-function state(policy = 'keep', monsters = []) {
+function state(monsters = []) {
   return {
     profile: { coins: 0 },
     monsters,
@@ -38,11 +38,11 @@ function state(policy = 'keep', monsters = []) {
     eggs: { basic: 0 },
     discoveryHistory: [],
     pendingDiscovery: null,
-    settings: { duplicatePolicy: policy }
+    settings: {}
   };
 }
 
-const ignisEgg = { eggs: { basic: { price: 100, duplicatePolicy: 'keep', duplicateCoins: 50, weights: { Ignis: 1 } } }, monsters: monstersWithVariants };
+const ignisEgg = { eggs: { basic: { price: 100, weights: { Ignis: 1 } } }, monsters: monstersWithVariants };
 
 function open(data) {
   data.eggs.basic = 1;
@@ -72,17 +72,9 @@ test('os ovos dão as 3 variações sem repetir antes de completar, depois repet
 
 test('o monstro antigo, sem variação gravada, conta como a primeira', () => {
   for (let round = 0; round < 20; round++) {
-    const data = state('keep', [{ id: 'Ignis', monsterId: 'Ignis', instanceId: 'inst-' + 'b'.repeat(32), level: 3, xp: 0, active: true }]);
+    const data = state([{ id: 'Ignis', monsterId: 'Ignis', instanceId: 'inst-' + 'b'.repeat(32), level: 3, xp: 0, active: true }]);
     assert.notEqual(open(data).variant, '1');
   }
-});
-
-test('duplicata convertida em moedas não recebe variação', () => {
-  const data = state('coins', [{ id: 'Ignis', monsterId: 'Ignis', variant: '1', instanceId: 'inst-' + 'c'.repeat(32), level: 1, xp: 0, active: true }]);
-  const result = open(data);
-  assert.equal(result.duplicateConverted, true);
-  assert.equal(result.variant, undefined);
-  assert.equal(data.profile.coins, 50);
 });
 
 test('a variação vai para a batalha só como aparência', () => {

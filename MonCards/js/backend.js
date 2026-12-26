@@ -409,6 +409,26 @@ const MonCardsBackend = (() => {
           return `+${amount} Brilhos`;
         });
       },
+      // +1: como se o jogador tivesse estudado mais um dia, com os prêmios de verdade do marco.
+      // -1: volta um dia e libera de novo os marcos acima dele (inclusive o ovo único), para repetir o teste.
+      changeStreak(delta) {
+        let reward = null;
+        const detail = editState(requireUser(), 'sequência', state => {
+          const ctx = MonCardsServer.makeContext(base(), state.timeZone);
+          const alive = MonCardsGame.streakAlive(state.streak, ctx);
+          if (delta > 0) {
+            if (alive) state.streak.lastDate = ctx.yesterday;
+            reward = MonCardsGame.markStudy(state, ctx, []);
+            return `Sequência: ${state.streak.count} dia(s)`;
+          }
+          const count = Math.max(0, (alive ? state.streak.count : 0) - 1);
+          state.streak = { ...state.streak, count, lastDate: count ? state.streak.lastDate : null, claimed: (state.streak.claimed || []).filter(days => days <= count) };
+          const locked = Object.entries(MonCardsEconomy.economy.streakMilestones).filter(([days, item]) => item.egg && Number(days) > count).map(([, item]) => `egg:${item.egg}`);
+          state.rewardsGranted = (state.rewardsGranted || []).filter(key => !locked.includes(key));
+          return `Sequência: ${count} dia(s)`;
+        });
+        return { detail, reward };
+      },
       addEgg() {
         return editState(requireUser(), 'ovo', state => {
           state.eggs.basic = (state.eggs.basic || 0) + 1;

@@ -908,8 +908,9 @@
 .monster-shine-option { margin-top: 18px; text-align: center; }
 
 /* ---------- ovo chocando ---------- */
-/* Balança e racha até ~2,4 s; clarão; o ovo quebrado aparece com a carta saindo. Só deslocamento,
-   rotação, escala uniforme e opacidade. HATCH_MS (app.js) = duração total. */
+/* O jogador toca na tela: cada toque balança o ovo (tapEgg, app.js), acende os raios e abre uma
+   rachadura; no último, .is-open quebra o ovo e mostra a carta saindo. Só deslocamento, rotação,
+   escala uniforme e opacidade. */
 .hatch-dialog { text-align: center; }
 .hatch-scene { position: relative; display: grid; grid-template-rows: 100%; place-items: center; width: min(100%, 72vw, 330px, 42vh); min-height: 0; aspect-ratio: 400 / 460; margin: 8px auto 18px; }
 .hatch-scene > * { grid-area: 1 / 1; }
@@ -921,27 +922,43 @@
 .is-pair .hatch-nest { width: 47%; justify-self: start; }
 .is-pair .hatch-nest + .hatch-nest { justify-self: end; }
 .is-pair .hatch-rays { width: 100%; }
-.hatch-egg { transform-origin: 50% 90%; animation: hatch-shake 2.4s ease-in-out both; }
-.hatch-open { opacity: 0; animation: hatch-open 1.8s cubic-bezier(.2, 1.3, .4, 1) 2.35s both; }
+.hatch-nest { transform-origin: 50% 90%; }
+.hatch-egg { transform-origin: 50% 90%; animation: hatch-idle 1.7s ease-in-out infinite; }
+.hatch-tap { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; }
+.hatch-tap:focus-visible { outline: 2px solid #ffd36a40; outline-offset: 0; box-shadow: none; }
+.streak-reward-dialog { padding: 16px; }
+.streak-reward-dialog .card-reveal-item { width: min(200px, 31%); }
+.streak-reward-dialog .card-reveal-grid[data-count="1"] .card-reveal-item { width: min(190px, 60%); }
+.streak-reward-days { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 6px 0; font-size: 20px; }
+.streak-reward-eggs { display: flex; justify-content: center; gap: 4%; margin: 10px 0; }
+.streak-reward-eggs img { width: min(42%, 170px, 26vh); height: auto; }
+.streak-reward-dialog .row { justify-content: center; }
+@media (max-height: 500px) { .streak-reward-dialog { padding: 8px 16px; } .streak-reward-dialog p { margin: 4px 0; } .streak-reward-eggs { margin: 2px 0; } .streak-reward-eggs img { width: 17vh; } }
+.hatch-cracks { width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; animation: hatch-idle 1.7s ease-in-out infinite; transform-origin: 50% 90%; }
+.hatch-cracks g { opacity: 0; transition: opacity .12s; }
+.hatch-cracks path { stroke: #4a2a08; stroke-width: 5px; vector-effect: non-scaling-stroke; }
+.hatch-cracks path + path { stroke: #fff6c9; stroke-width: 2.2px; }
+[data-taps="1"] .hatch-cracks g:nth-child(-n + 1), [data-taps="2"] .hatch-cracks g:nth-child(-n + 2), [data-taps="3"] .hatch-cracks g { opacity: 1; }
+.is-open .hatch-cracks { display: none; }
+.is-open .hatch-egg { animation: hatch-burst .3s ease-in forwards; }
+.hatch-open { opacity: 0; animation: none; }
+.is-open .hatch-open { animation: hatch-open 1.5s cubic-bezier(.2, 1.3, .4, 1) .2s both; }
 .hatch-rays {
   width: 130%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
   background: repeating-conic-gradient(#ffe28c77 0 9deg, transparent 9deg 24deg);
   -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent);
-  animation: hatch-rays 2s linear 2.3s both;
+  transition: opacity .3s;
 }
-.hatch-flash { width: 90%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff, #fff2b8 45%, transparent); opacity: 0; animation: hatch-flash .9s ease-out 2.15s both; }
-.hatch-spark { width: 10px; height: 10px; border-radius: 50%; background: #ffe28c; box-shadow: 0 0 10px #ffd35a; opacity: 0; animation: hatch-spark 1.2s ease-out 2.35s forwards; }
-@keyframes hatch-shake {
-  0%, 14%, 30%, 46% { transform: rotate(0); }
-  5% { transform: rotate(-5deg); } 10% { transform: rotate(5deg); }
-  20% { transform: rotate(-8deg); } 26% { transform: rotate(8deg); }
-  36% { transform: rotate(-10deg); } 42% { transform: rotate(10deg); }
-  54% { transform: rotate(-11deg); } 61% { transform: rotate(11deg); } 68% { transform: rotate(-12deg); }
-  75% { transform: rotate(12deg); } 82% { transform: rotate(-12deg) scale(1.03); } 89% { transform: rotate(12deg) scale(1.06); }
-  96% { transform: rotate(0) scale(1.1); opacity: 1; } 100% { transform: scale(1.14); opacity: 0; }
-}
+[data-taps="1"] .hatch-rays { opacity: .15; } [data-taps="2"] .hatch-rays { opacity: .32; } [data-taps="3"] .hatch-rays { opacity: .5; }
+.is-open .hatch-rays { animation: hatch-rays 2s linear .15s both; }
+.hatch-flash { width: 90%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff, #fff2b8 45%, transparent); opacity: 0; }
+.is-open .hatch-flash { animation: hatch-flash .9s ease-out both; }
+.hatch-spark { width: 10px; height: 10px; border-radius: 50%; background: #ffe28c; box-shadow: 0 0 10px #ffd35a; opacity: 0; }
+.is-open .hatch-spark { animation: hatch-spark 1.2s ease-out .2s forwards; }
+@keyframes hatch-idle { 0%, 62%, 100% { transform: rotate(0); } 70% { transform: rotate(-2.5deg); } 80% { transform: rotate(2.5deg); } 90% { transform: rotate(-1.5deg); } }
+@keyframes hatch-burst { 0% { opacity: 1; transform: scale(1); } 60% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.14); } }
 @keyframes hatch-open { 0% { opacity: 0; transform: translateY(8%) scale(.86); } 30% { opacity: 1; } 60%, 100% { opacity: 1; transform: none; } }
-@keyframes hatch-rays { 0% { opacity: 0; transform: rotate(0) scale(.6); } 25%, 80% { opacity: 1; } 100% { opacity: .7; transform: rotate(40deg) scale(1); } }
+@keyframes hatch-rays { 0% { opacity: .5; transform: rotate(0) scale(1); } 25%, 80% { opacity: 1; } 100% { opacity: .7; transform: rotate(40deg) scale(1); } }
 @keyframes hatch-flash { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes hatch-spark { 0% { opacity: 1; transform: rotate(var(--angle)) translateY(-30px); } 100% { opacity: 0; transform: rotate(var(--angle)) translateY(-170px) scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .monster-card-shine { animation: none; background-position: 50% 0; } }

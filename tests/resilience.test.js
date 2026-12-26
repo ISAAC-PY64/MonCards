@@ -176,3 +176,12 @@ test('falhas do banco na Edge Function viram erro 500, sem a mensagem interna', 
   assert.match(source, /class StoreError extends Error/);
   assert.doesNotMatch(source, /throw new Error\(`(Banco de dados|Não foi possível excluir)/);
 });
+
+test('nenhum ajuste de entrada (fuso, idioma, ovo da sequência, avisos) impede o jogador de entrar', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../MonCards/js/app.js'), 'utf8');
+  // O ovo pendente precisa do catálogo: sem ele, quem tinha 7+ dias de sequência não conseguia entrar.
+  const claim = source.slice(source.indexOf('async function claimStreakEggs'), source.indexOf('async function enterGame'));
+  assert.match(claim, /makeContext\(\{[^}]*catalogs: C\b/);
+  const enter = source.slice(source.indexOf('async function enterGame'), source.indexOf('Não foi possível carregar seu perfil'));
+  assert.match(enter, /for \(const step of \[syncTimeZone, syncLanguage, claimStreakEggs, [^\]]*\]\) \{\s*try \{ await step\(\); \} catch/);
+});
