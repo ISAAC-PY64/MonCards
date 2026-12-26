@@ -261,13 +261,21 @@ function inspectHtml(unit) {
     <small>Cartas: ${cards.length ? cards.map(card => esc(card.name)).join(', ') : 'nenhuma'}</small>`;
 }
 
+// Personagem do jogo escolhido como adversário na ranqueada (data/characters.json), se for o caso.
+const replayCharacter = () => (C.characters || []).find(item => item.id === Battle.replay?.challenge?.character) || null;
+
+function characterHtml(character) {
+  return `<div class="bf-character" id="bfCharacter"><figure><img src="./Assets/${esc(character.image)}" alt=""><figcaption><small>Adversário</small><b translate="no">${esc(character.name)}</b></figcaption></figure></div>`;
+}
+
 function stageHtml() {
   const { challenge, result } = Battle.replay;
   const near = viewerSide(challenge);
+  const character = replayCharacter();
   const names = [0, 1].map(side => result.players?.[side]?.name || (side === 0 ? challenge.challenger_name : challenge.opponent_name) || `Jogador ${side + 1}`);
   return `<div class="bf-stage" role="dialog" aria-modal="true" aria-labelledby="bfTitle" aria-describedby="bfMeta">
     <div class="bf-top">
-      <h2 class="bf-title" id="bfTitle"><span class="bf-team bf-team--near" translate="no">${esc(names[near])}</span><span class="bf-vs">×</span><span class="bf-team bf-team--far" translate="no">${esc(names[1 - near])}</span></h2>
+      <h2 class="bf-title" id="bfTitle"><span class="bf-team bf-team--near" translate="no">${esc(names[near])}</span><span class="bf-vs">×</span>${character ? `<img class="bf-face" src="./Assets/${esc(character.face)}" alt="">` : ''}<span class="bf-team bf-team--far" translate="no">${esc(names[1 - near])}</span></h2>
       <small class="bf-meta" id="bfMeta">${challenge.ranked ? 'Batalha ranqueada' : `Arena ${esc(modeLabel(challenge.mode))}`}${challenge.bet ? ` · aposta ${Number(challenge.bet)} moedas` : ''} · <span id="bfTurn">Ação 0 de ${Number(result.turns)}</span></small>
       <div class="bf-controls">
         <button class="btn alt" type="button" id="bfSpeed" aria-label="Velocidade do replay">${Battle.speed}×</button>
@@ -286,6 +294,7 @@ function stageHtml() {
         <div class="bf-banner" id="bfBanner" aria-hidden="true"></div>
       </div>
       <div class="bf-inspect" id="bfInspect" hidden></div>
+      ${character && !Battle.replay.introduced ? characterHtml(character) : ''}
       <div class="bf-result" id="bfResult" hidden></div>
     </div>
     <div class="bf-bottom">
@@ -645,6 +654,15 @@ async function performBeat(beat) {
 
 async function intro(token) {
   const stage = Battle.stage;
+  // O personagem aparece antes da luta, só na primeira vez em que o replay é visto.
+  const character = $('#bfCharacter');
+  if (character) {
+    Battle.replay.introduced = true;
+    await character.querySelector('img').decode().catch(() => {});
+    await sleep(2000);
+    character.remove();
+    if (token !== Battle.playback) return;
+  }
   const units = [...stage.units.values()];
   const push = stage.layout === 'wide' ? 60 : 50;
   await Promise.all(units.map((unit, order) => {
@@ -699,6 +717,7 @@ function skipToEnd() {
   Battle.playback++;
   stage.fx.back.clear();
   stage.fx.front.clear();
+  $('#bfCharacter')?.remove();
   stage.root.getAnimations?.({ subtree: true }).forEach(animation => animation.cancel());
   stage.texts.innerHTML = '';
   const box = $('#combatLog');
@@ -738,11 +757,12 @@ function showResult() {
   const team = side => [...stage.units.values()].filter(unit => unit.side === side)
     .map(unit => `<span class="${unit.remaining > 0 ? '' : 'is-out'}">${esc(unit.monster.name)} <small>${Math.round(unit.remaining)}/${Math.round(unit.max)}</small></span>`).join('');
   const opponent = challenge.ranked ? { username: challenge.opponent_username } : { userId: challenge.challenger_id === myId() ? challenge.opponent_id : challenge.challenger_id };
+  const character = replayCharacter();
   box.innerHTML = `<div class="bf-result-card" data-outcome="${outcome}" role="status">
       <h3>${title}</h3>
       <p>${result.turns} ações${challenge.mode === 'balanced' ? ' · Arena Equilibrada' : ''}</p>
       <ul class="bf-rewards">${rewards}</ul>
-      <div class="bf-survivors"><div><small>Sua equipe</small>${team(near)}</div><div><small>Adversário</small>${team(1 - near)}</div></div>
+      <div class="bf-survivors"><div><small>Sua equipe</small>${team(near)}</div><div><small>Adversário</small>${character ? `<span class="bf-result-character"><img class="bf-face" src="./Assets/${esc(character.face)}" alt=""><b translate="no">${esc(character.name)}</b></span>` : ''}${team(1 - near)}</div></div>
       <div class="row"><button class="btn gold" type="button" id="bfReplay">Assistir de novo</button><button class="btn alt" type="button" id="bfCloseResult">Fechar</button>${canInvite(opponent) ? `<button class="btn alt" type="button" ${inviteData(opponent)}>Adicionar adversário como amigo</button>` : ''}</div>
     </div>`;
   box.hidden = false;

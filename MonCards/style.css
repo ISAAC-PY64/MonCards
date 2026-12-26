@@ -588,16 +588,16 @@ body > nav { top: var(--header-h, calc(64px + env(safe-area-inset-top, 0px))); a
 
 /* ---------- Brilhos: enfeites do santuário ---------- */
 .sanctuary-ornament { position: absolute; z-index: 0; width: clamp(48px, 11cqw, 104px); pointer-events: none; }
-.sanctuary-ornament svg, .ornament-item svg { display: block; width: 100%; aspect-ratio: 1; }
-.sanctuary-ornament.santuario-flores { bottom: 5%; left: 3%; }
-.sanctuary-ornament.santuario-cogumelos { right: 4%; bottom: 6%; width: clamp(38px, 8cqw, 76px); }
-.sanctuary-ornament.santuario-cristais { bottom: 39%; left: 24%; width: clamp(42px, 9cqw, 86px); }
-.sanctuary-ornament.santuario-fogueira { bottom: 26%; left: 17%; width: clamp(42px, 9cqw, 86px); }
-.sanctuary-ornament.santuario-cerejeira { bottom: 40%; left: 1%; width: clamp(76px, 19cqw, 180px); }
-.sanctuary-ornament.santuario-fonte { right: 22%; bottom: 40%; }
+.sanctuary-ornament img { display: block; width: 100%; height: auto; }
+.sanctuary-ornament.santuario-flores { bottom: 3%; left: 2%; width: clamp(64px, 17cqw, 180px); }
+.sanctuary-ornament.santuario-cogumelos { right: 3%; bottom: 5%; width: clamp(48px, 11cqw, 112px); }
+.sanctuary-ornament.santuario-cristais { bottom: 34%; left: 27%; width: clamp(48px, 11cqw, 110px); }
+.sanctuary-ornament.santuario-fogueira { bottom: 18%; left: 16%; width: clamp(52px, 12cqw, 122px); }
+.sanctuary-ornament.santuario-cerejeira { bottom: 34%; left: 0; width: clamp(92px, 25cqw, 250px); }
+.sanctuary-ornament.santuario-fonte { right: 20%; bottom: 34%; width: clamp(62px, 15cqw, 150px); }
 .ornament-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .ornament-item { display: grid; justify-items: center; align-content: end; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #eef2df; text-align: center; }
-.ornament-item svg { width: 76px; }
+.ornament-item img { width: 100px; height: 76px; object-fit: contain; }
 .ornament-item .btn { width: 100%; min-height: 44px; }
 .mission-claim { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; }
 /* ---------- idioma ---------- */
@@ -913,7 +913,7 @@ form.card-row.edit-form { margin: 10px 0; padding: 14px; border: 1.5px solid var
   .filter-row select { padding-left: 9px; padding-right: 26px; background-position: right 6px center; font-size: 16px; }
   .ornament-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ornament-item { gap: 6px; padding: 10px 7px 7px; font-size: 13px; line-height: 1.2; }
-  .ornament-item svg { width: 58px; }
+  .ornament-item img { width: 100%; height: 62px; }
   /* Com dois botões, eles vão para uma linha própria, embaixo do texto. */
   .shop-row:has(> .is-double) { flex-wrap: wrap; }
   .shop-row-actions.is-double { flex: 1 1 100%; }

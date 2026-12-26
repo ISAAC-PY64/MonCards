@@ -7,8 +7,8 @@
   ],
   "eggs": {
     "basic": {
-      "image": "Eggs/basico.svg",
-      "imageOpen": "Eggs/basico-quebrado.svg",
+      "image": "Eggs/basico.webp",
+      "imageOpen": "Eggs/basico-quebrado.webp",
       "price": 100,
       "duplicatePolicy": "keep",
       "duplicateCoins": 50,

@@ -78,6 +78,7 @@
       // ficam em profile.cosmetics). Estados antigos sem os campos: nenhum.
       missionsClaimed: [],
       sanctuary: { shown: [] },
+      sanctuaryXpRest: 0,
       streak: { count: 0, lastDate: null, claimed: [] },
       pity: { intermediario: 0, avancadoSilver: 0, avancadoGold: 0 },
       settings: { duplicatePolicy: ctx.catalogs.discovery.eggs.basic.duplicatePolicy }
@@ -164,11 +165,19 @@
     return { brilhos: total, missions: missions.length };
   }
 
+  // XP de estudo para os monstros ativos, com o bônus do santuário. O bônus é só deles: `awarded`
+  // continua sendo o XP do jogador. As frações ficam em state.sanctuaryXpRest (centésimos de XP),
+  // para 2% de 10 XP não se perderem no arredondamento.
   function distributeXp(state, amount, ctx, events) {
-    const engine = dep('MonCardsEngine');
-    const result = dep('MonCardsProgression').distributeXP(state.monsters, amount, engine.xpForNext);
+    const xpForNext = dep('MonCardsEngine').xpForNext;
+    if (!amount || !state.monsters.some(monster => monster.active && monster.level < rules().maxLevel)) return { awarded: 0, bonus: 0 };
+    const rest = Number.isSafeInteger(state.sanctuaryXpRest) && state.sanctuaryXpRest > 0 ? state.sanctuaryXpRest : 0;
+    const hundredths = amount * dep('MonCardsEconomy').sanctuaryXpPercent(state.profile) + rest;
+    const bonus = Math.floor(hundredths / 100);
+    state.sanctuaryXpRest = hundredths % 100;
+    const result = dep('MonCardsProgression').distributeXP(state.monsters, amount + bonus, xpForNext);
     levelUpEvents(state, ctx, result.levelUps, events, 'Progressão por estudo');
-    return result.awarded;
+    return { awarded: amount, bonus };
   }
 
   // XP que uma carta repetida rende ao ser usada em outra da mesma espécie.
@@ -338,9 +347,13 @@
         if (!Number.isSafeInteger(minutes) || minutes < 0) fail('Tempo de estudo inválido.');
         elapsed = Math.min(elapsed, minutes * 60000);
       }
-      const reward = dep('MonCardsStudyRewards').settleStudySession(
-        state, elapsed, amount => distributeXp(state, amount, ctx, events)
-      );
+      let sanctuaryXp = 0;
+      const reward = dep('MonCardsStudyRewards').settleStudySession(state, elapsed, amount => {
+        const { awarded, bonus } = distributeXp(state, amount, ctx, events);
+        sanctuaryXp = bonus;
+        return awarded;
+      });
+      reward.sanctuaryXp = sanctuaryXp;
       logDay(state, ctx, 'minutes', reward.creditedMinutes);
       if (reward.xp) events.push({ title: 'XP recebido', detail: `${reward.xp} XP — estudo geral` });
       if (reward.coins) events.push({ title: 'Moedas', detail: `+${reward.coins} — bloco(s) de estudo geral` });
@@ -556,7 +569,7 @@
     if (state.daily.languageWords.includes(key)) return { status: 'already' };
     if (state.daily.languageWords.length >= language.dailyWords) return { status: 'limit' };
     const xp = language.xpPerWord;
-    const toMonsters = distributeXp(state, xp, ctx, events);
+    const toMonsters = distributeXp(state, xp, ctx, events).awarded;
     events.push({ title: 'XP recebido', detail: `${xp} XP - Palavra de idioma revisada${toMonsters ? '' : ' (nenhum monstro ativo pode evoluir)'}` });
     logDay(state, ctx, 'words', 1);
     state.daily.languageWords.push(key);

@@ -266,6 +266,14 @@
 
   // ---------- batalha ranqueada ----------
 
+  // Personagens do jogo que podem ser o adversário: do mais próximo em troféus ao mais distante.
+  // Não têm conta nem lugar no ranking; em state.ranked.lastOpponent ficam como "character:<id>".
+  function charactersFor(catalogs, trophies) {
+    const distance = character => Math.abs(character.trophies - trophies);
+    return [...(catalogs.characters || [])].sort((a, b) => distance(a) - distance(b))
+      .map(character => ({ id: `character:${character.id}`, character, near: distance(character) <= economy().ranked.characterRange }));
+  }
+
   // O servidor escolhe o adversário (troféus parecidos) e luta contra a equipe ativa dele, sem
   // aceite e sem aposta. Só o estado de quem jogou muda: ser atacado não tira troféus.
   async function rankedBattle(store, userId, payload, base) {
@@ -283,33 +291,47 @@
     const season = ranking.seasonOf(base.now);
     const mine = ranking.current(state.ranked, season);
     const found = await store.rankedOpponents(userId, { season, trophies: mine.trophies, limit: 12, minTeam: economy().battle.minTeam });
-    // Sorteia entre os três mais próximos e evita repetir o último adversário.
-    const others = found.filter(id => id !== mine.lastOpponent);
-    const nearest = others.slice(0, 3);
+    // Sorteia entre os três jogadores mais próximos e os personagens de força parecida, e evita
+    // repetir o último adversário. Os personagens distantes só entram se não houver mais ninguém.
+    const people = found.map(id => ({ id }));
+    const characters = charactersFor(base.catalogs, mine.trophies);
+    const isNew = option => option.id !== mine.lastOpponent;
+    const others = people.filter(isNew);
+    const nearest = [...others.slice(0, 3), ...characters.filter(option => option.near && isNew(option))];
     const order = [];
     while (nearest.length) order.push(nearest.splice(base.randomInt(nearest.length), 1)[0]);
-    order.push(...others.slice(3), ...found.filter(id => id === mine.lastOpponent));
+    order.push(...others.slice(3), ...characters.filter(option => !option.near && isNew(option)), ...[...people, ...characters].filter(option => !isNew(option)));
 
     let opponent = null;
     let opponentTeam = null;
-    for (const id of order) {
+    for (const { id, character } of order) {
+      if (character) {
+        opponentTeam = game().clone(character.team);
+        opponent = { id, character, name: character.name, trophies: character.trophies };
+        break;
+      }
       const candidate = await store.getPlayer(id);
       if (!candidate) continue;
       try { opponentTeam = game().teamFromState(candidate.state); } catch { continue; } // equipe incompleta ou repetida
-      opponent = { ...candidate, id };
+      opponent = {
+        id,
+        name: candidate.profile.display_name,
+        username: candidate.profile.username,
+        trophies: ranking.current(candidate.state.ranked, season).trophies
+      };
       break;
     }
     if (!opponent) fail('Ainda não há outro jogador com a equipe completa para enfrentar. Tente mais tarde.');
 
     const battle = root.MonCardsEngine.simulateBattle({ mode: 'normal', teams: game().evenTeams(team, opponentTeam) }, base.catalogs, base.randomInt(0xffffffff));
     const outcome = battle.winner === 0 ? 'win' : battle.winner === 1 ? 'loss' : 'draw';
-    const theirs = ranking.current(opponent.state.ranked, season).trophies;
+    const theirs = opponent.trophies;
     const { ranked, change } = ranking.applyResult(mine, outcome, theirs, opponent.id);
     state.ranked = ranked;
     state.daily.rankedUsed = ranking.quota(state.daily).used + 1;
     game().logDay(state, makeContext(base, state.timeZone), 'battles', 1);
 
-    const names = [player.profile.display_name, opponent.profile.display_name];
+    const names = [player.profile.display_name, opponent.name];
     const signed = change > 0 ? `+${change}` : String(change);
     await store.commit({
       states: [stateChange(userId, player, state)],
@@ -325,7 +347,7 @@
       outcome,
       change,
       trophies: ranked.trophies,
-      opponent: { name: names[1], username: opponent.profile.username, trophies: theirs },
+      opponent: { name: names[1], username: opponent.username || null, trophies: theirs, ...(opponent.character ? { character: opponent.character.id } : {}) },
       battle: { ...battle, players: names.map((name, side) => ({ side, name })) }
     });
   }

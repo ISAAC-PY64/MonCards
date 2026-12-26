@@ -11,6 +11,7 @@ Os arquivos nesta pasta são a fonte canônica. Cópias idênticas são geradas 
 - `battle_effects.json`: efeitos de combate e durações.
 - `protocol.json`: protocolo de apostas do app offline antigo (mantido como referência).
 - `discovery.json`: grupo inicial, preços, política de duplicatas e pesos dos ovos.
+- `characters.json`: personagens do jogo que aparecem como adversários na ranqueada (troféus, equipe e artes).
 - `version.json`: versões compatíveis da suíte.
 - `card_layout.json`: dimensões, escala, posição e margens da arte e dos quadros do MonCards; pode ser ajustado sem alterar o JavaScript.
 

@@ -38,6 +38,24 @@ test('o catálogo tem as espécies esperadas, todas com ilustração no site', (
   for (const id of species) assert.ok(fs.existsSync(path.join(root, 'MonCards', 'Assets', 'Monsters', `${id}.webp`)), id);
 });
 
+test('personagens da ranqueada: ids únicos, equipes que podem lutar e artes no cache do site', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const { characters } = JSON.parse(read('data/characters.json'));
+  const sw = read('MonCards/sw.js');
+  assert.equal(new Set(characters.map(item => item.id)).size, characters.length);
+  for (const { id, name, trophies, team, image, face } of characters) {
+    assert.match(id, /^[a-z0-9-]+$/);
+    assert.ok(name && Number.isSafeInteger(trophies) && trophies >= 0, id);
+    assert.equal(team.length, 3, id);
+    assert.equal(new Set(team.map(member => member.monsterId)).size, 3, `${id}: espécies repetidas`);
+    for (const member of team) assert.ok(species.includes(member.monsterId) && member.level >= 1 && member.level <= 50, `${id}: ${member.monsterId}`);
+    for (const file of [image, face]) {
+      assert.ok(fs.existsSync(path.join(root, 'MonCards', 'Assets', file)), file);
+      assert.ok(sw.includes(`'./Assets/${file}'`), `${file} fora do FILES do sw.js`);
+    }
+  }
+});
+
 test('todas as imagens do catálogo (estágios e variações de carta) existem e entram no cache do site', () => {
   const sw = fs.readFileSync(path.join(root, 'MonCards', 'sw.js'), 'utf8');
   const monsters = JSON.parse(fs.readFileSync(path.join(root, 'data', 'monsters.json'), 'utf8')).monsters;

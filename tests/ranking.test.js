@@ -17,7 +17,9 @@ const { handleAction } = globalThis.MonCardsServer;
 const { createMemoryStore } = globalThis.MonCardsMemoryStore;
 const START = Date.parse('2026-12-28T09:00:00Z');
 
-function world() {
+const characters = data('characters').characters;
+
+function world(extra = {}) {
   const store = createMemoryStore();
   const clock = { now: START };
   const notices = [];
@@ -25,7 +27,7 @@ function world() {
   let seed = 11;
   const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const act = (user, action, payload) => handleAction(store, user, action, payload, {
-    now: clock.now, catalogs, random, randomInt: n => Math.floor(random() * n),
+    now: clock.now, catalogs: { ...catalogs, ...extra }, random, randomInt: n => Math.floor(random() * n),
     uuid: () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`,
     notify: event => notices.push(event)
   });
@@ -116,6 +118,45 @@ test('adversário: pula equipes que não podem lutar e evita repetir o último',
   const met = [];
   for (let i = 0; i < 4; i++) met.push((await w.act('ana', 'ranked.battle')).result.opponent.name);
   for (let i = 1; i < met.length; i++) assert.notEqual(met[i], met[i - 1]);
+});
+
+test('personagens: lutam sem outro jogador, sem repetir o último, valem troféus e não entram no ranking', async () => {
+  const w = world({ characters });
+  await join(w, 'ana', 40);
+  const met = [];
+  for (let i = 0; i < 5; i++) {
+    const { result, state } = await w.act('ana', 'ranked.battle');
+    const character = characters.find(item => item.id === result.opponent.character);
+    assert.deepEqual([result.opponent.name, result.opponent.username, result.opponent.trophies], [character.name, null, character.trophies]);
+    assert.equal(result.outcome, 'win');
+    assert.ok(result.change >= 15);
+    assert.deepEqual(result.battle.teams[1].map(monster => monster.id), character.team.map(member => member.monsterId));
+    assert.equal(state.ranked.lastOpponent, `character:${character.id}`);
+    met.push(character.id);
+  }
+  for (let i = 1; i < met.length; i++) assert.notEqual(met[i], met[i - 1]);
+  assert.deepEqual(Object.keys(w.store.db.ranking), ['ana']);
+  assert.deepEqual(Object.keys(w.store.db.states), ['ana']);
+});
+
+test('personagens: dividem o sorteio com jogadores reais e os distantes ficam de fora', async () => {
+  const w = world({ characters });
+  const ana = await join(w, 'ana', 10);
+  await join(w, 'bia', 10);
+  await join(w, 'caio', 10);
+  const seen = { real: 0, character: 0 };
+  for (let day = 0; day < 6; day++, w.clock.now += 86400000) for (let i = 0; i < 5; i++) {
+    const { opponent } = (await w.act('ana', 'ranked.battle')).result;
+    seen[opponent.character ? 'character' : 'real']++;
+    w.store.db.states.ana.state.ranked.trophies = 0;
+    if (opponent.character) assert.ok(['toby', 'lina'].includes(opponent.character), opponent.character);
+  }
+  assert.ok(seen.real > 5 && seen.character > 5, JSON.stringify(seen));
+  w.store.db.states.ana.state.ranked.trophies = 1500;
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await w.act('ana', 'ranked.battle')).result.opponent.character, undefined);
+    w.store.db.states.ana.state.ranked.trophies = 1500;
+  }
 });
 
 test('conta antiga, sem os campos novos, disputa o ranking normalmente', async () => {

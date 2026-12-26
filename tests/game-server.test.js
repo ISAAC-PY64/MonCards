@@ -502,6 +502,34 @@ test('Brilhos: estudo e missões pagam uma vez só, e a loja cobra o preço', as
   await assert.rejects(w.act('u1', 'monster.shine', { instanceId }), /já é brilhante/);
 });
 
+test('enfeites: +2% de XP de estudo por enfeite, só para os monstros, sem perder frações e com limite', async () => {
+  const Economy = globalThis.MonCardsEconomy;
+  const { ornaments, ornamentXpMaxPercent } = Economy.economy.brilhos;
+  assert.equal(Economy.sanctuaryXpPercent({ cosmetics: ['streak-frame-14', 'santuario-flores', 'santuario-flores'] }), 2);
+  assert.equal(Economy.sanctuaryXpPercent(undefined), 0);
+  assert.ok(Economy.sanctuaryXpPercent({ cosmetics: ornaments.map(item => item.id) }) <= ornamentXpMaxPercent);
+
+  const w = world();
+  const total = state => globalThis.MonCardsProgression.totalXP(state.monsters[0], globalThis.MonCardsEngine.xpForNext);
+  // Conta antiga (sem o campo novo), com três enfeites, todos guardados: 6%.
+  await player(w, 'u1', 'ana', state => { state.profile.cosmetics = ornaments.slice(0, 3).map(item => item.id); state.sanctuary = { shown: [] }; delete state.sanctuaryXpRest; });
+  await player(w, 'u2', 'bia');
+  const study = async id => {
+    const before = w.store.db.states[id].state;
+    const [xp, coins, mine] = [total(before), before.profile.coins, before.totalXp || 0];
+    let bonus = 0;
+    for (let i = 0; i < 5; i++) {
+      await w.act(id, 'study.start', { minutes: 10 });
+      w.clock.now += 10 * MIN;
+      bonus += (await w.act(id, 'study.finish', {})).result.reward.sanctuaryXp;
+    }
+    const after = w.store.db.states[id].state;
+    return { monster: total(after) - xp, coins: after.profile.coins - coins, player: after.totalXp - mine, bonus };
+  };
+  assert.deepEqual(await study('u1'), { monster: 53, coins: 25, player: 50, bonus: 3 });
+  assert.deepEqual(await study('u2'), { monster: 50, coins: 25, player: 50, bonus: 0 });
+});
+
 test('amigos: convite, aceite, recusa, remoção e quem vê o quê', async () => {
   const w = world();
   for (const [id, name] of [['a', 'ana'], ['b', 'bia'], ['c', 'caio']]) await player(w, id, name);

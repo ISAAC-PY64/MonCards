@@ -22,10 +22,11 @@ import elements from '../_shared/moncards/data/elements.json' with { type: 'json
 import combatRules from '../_shared/moncards/data/combat_rules.json' with { type: 'json' };
 import battleEffects from '../_shared/moncards/data/battle_effects.json' with { type: 'json' };
 import discovery from '../_shared/moncards/data/discovery.json' with { type: 'json' };
+import characters from '../_shared/moncards/data/characters.json' with { type: 'json' };
 
 // deno-lint-ignore no-explicit-any
 const g = globalThis as any;
-const catalogs = { monsters: monsters.monsters, cards: cards.cards, abilities: abilities.abilities, elements, rules: combatRules, battleEffects, discovery };
+const catalogs = { monsters: monsters.monsters, cards: cards.cards, abilities: abilities.abilities, elements, rules: combatRules, battleEffects, discovery, characters: characters.characters };
 
 Deno.test('módulos carregam no Deno e uma partida completa funciona', async () => {
   const store = g.MonCardsMemoryStore.createMemoryStore();

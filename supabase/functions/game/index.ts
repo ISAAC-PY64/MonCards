@@ -26,6 +26,7 @@ import combatRules from '../_shared/moncards/data/combat_rules.json' with { type
 import battleEffects from '../_shared/moncards/data/battle_effects.json' with { type: 'json' };
 import discovery from '../_shared/moncards/data/discovery.json' with { type: 'json' };
 import missions from '../_shared/moncards/data/missions.json' with { type: 'json' };
+import characters from '../_shared/moncards/data/characters.json' with { type: 'json' };
 
 // deno-lint-ignore no-explicit-any
 const Server = (globalThis as any).MonCardsServer;
@@ -38,7 +39,8 @@ const catalogs = {
   rules: combatRules,
   battleEffects,
   discovery,
-  missions
+  missions,
+  characters: characters.characters
 };
 
 // Chave de servidor: a antiga (service_role) ou, nos projetos só com chaves novas, a primeira

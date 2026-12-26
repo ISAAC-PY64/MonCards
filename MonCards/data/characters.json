@@ -1,0 +1,52 @@
+{
+  "characters": [
+    {
+      "id": "toby",
+      "name": "Toby",
+      "image": "Characters/toby.webp",
+      "face": "Characters/toby-rosto.webp",
+      "trophies": 0,
+      "team": [
+        { "monsterId": "Polektor", "level": 1 },
+        { "monsterId": "Bronti", "level": 1 },
+        { "monsterId": "Terrak", "level": 1 }
+      ]
+    },
+    {
+      "id": "lina",
+      "name": "Lina",
+      "image": "Characters/lina.webp",
+      "face": "Characters/lina-rosto.webp",
+      "trophies": 80,
+      "team": [
+        { "monsterId": "Sylvi", "level": 3 },
+        { "monsterId": "Nébulo", "level": 3 },
+        { "monsterId": "Bronti", "level": 3 }
+      ]
+    },
+    {
+      "id": "bento",
+      "name": "Bento",
+      "image": "Characters/bento.webp",
+      "face": "Characters/bento-rosto.webp",
+      "trophies": 200,
+      "team": [
+        { "monsterId": "Aquilo", "level": 5 },
+        { "monsterId": "Nébulo", "level": 5 },
+        { "monsterId": "Cryon", "level": 5 }
+      ]
+    },
+    {
+      "id": "faisca",
+      "name": "Faísca",
+      "image": "Characters/faisca.webp",
+      "face": "Characters/faisca-rosto.webp",
+      "trophies": 320,
+      "team": [
+        { "monsterId": "Voltik", "level": 7 },
+        { "monsterId": "Zaptor", "level": 7 },
+        { "monsterId": "Magmor", "level": 7 }
+      ]
+    }
+  ]
+}

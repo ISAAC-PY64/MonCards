@@ -68,12 +68,15 @@
       maxOutgoingPending: 5,
       maxBet: 50
     }),
-    // Brilhos: segunda moeda, só para enfeites. Nunca muda batalhas nem vira moeda comum.
+    // Brilhos: segunda moeda, para enfeites. Nunca vira moeda comum. Cada enfeite comprado (mesmo
+    // guardado) dá um pouco mais de XP de estudo aos monstros ativos, até o limite.
     brilhos: Object.freeze({
       perStudyBlock: 1,
       missions: Object.freeze({ daily: 3, weekly: 10, monthly: 25 }),
       missionClaimDays: 7, // dias para receber depois que a missão termina
       shineCost: 60, // brilho holográfico numa carta de monstro
+      ornamentXpPercent: 2,
+      ornamentXpMaxPercent: 15,
       ornaments: Object.freeze([
         Object.freeze({ id: 'santuario-flores', name: 'Canteiro de flores', price: 20 }),
         Object.freeze({ id: 'santuario-cogumelos', name: 'Cogumelos', price: 30 }),
@@ -91,6 +94,8 @@
       lossTrophies: 20,
       winRange: Object.freeze([15, 45]),
       lossRange: Object.freeze([10, 30]),
+      // Personagens do jogo (data/characters.json) só são sorteados a até esta distância em troféus.
+      characterRange: 150,
       softResetAbove: 1000,
       leagues: Object.freeze([
         Object.freeze({ id: 'madeira', name: 'Madeira', min: 0 }),
@@ -113,7 +118,14 @@
     return economy.streakMilestones[count] || null;
   }
 
-  const api = { economy, slotsForLevel, streakReward };
+  // Bônus do santuário, em % do XP de estudo dos monstros.
+  function sanctuaryXpPercent(profile) {
+    const owned = Array.isArray(profile?.cosmetics) ? profile.cosmetics : [];
+    const { ornaments, ornamentXpPercent, ornamentXpMaxPercent } = economy.brilhos;
+    return Math.min(ornamentXpMaxPercent, ornaments.filter(item => owned.includes(item.id)).length * ornamentXpPercent);
+  }
+
+  const api = { economy, slotsForLevel, streakReward, sanctuaryXpPercent };
   root.MonCardsEconomy = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

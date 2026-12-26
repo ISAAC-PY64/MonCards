@@ -368,6 +368,26 @@
 .bf-survivors span.is-out { opacity: .5; text-decoration: line-through; }
 .bf-result .btn { min-height: 44px; }
 
+/* ---------- personagem do jogo como adversário na ranqueada ---------- */
+
+.bf-face { flex: none; width: 36px; height: 36px; border: 2px solid var(--gold); object-fit: cover; }
+.bf-result-character { display: flex; align-items: center; gap: 8px; }
+.bf-character {
+  position: absolute;
+  inset: 0;
+  z-index: 1800;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #020d1dc4;
+}
+.bf-character { container-type: size; }
+.bf-character figure { position: relative; width: min(100%, 440px); width: min(100cqw, 100cqh, 440px); aspect-ratio: 1; margin: 0; clip-path: var(--cut); animation: bf-result-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.bf-character img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bf-character figcaption { position: absolute; inset: auto 0 0; padding: 48px 20px 16px; background: linear-gradient(transparent, #041a35f2 60%); }
+.bf-character small { display: block; color: var(--gold); font-weight: 700; }
+.bf-character b { font: italic 800 clamp(44px, 12vw, 68px)/.9 var(--action); text-transform: uppercase; }
+
 /* ---------- rodapé: acontecimentos recentes e registro ---------- */
 
 .bf-bottom { display: grid; gap: 6px; }
@@ -409,7 +429,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bf-idle { animation: none; }
   .bf-banner.show { animation-duration: 1.3s; animation-name: bf-fade; }
-  .bf-result-card { animation: none; }
+  .bf-result-card, .bf-character figure { animation: none; }
   .bf-hp-fill, .bf-hp-lag { transition-duration: .01s; transition-delay: 0s; }
 }
 @keyframes bf-fade {

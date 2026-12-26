@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.25.1';
+const CACHE = 'moncards-suite-v2.28.1';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
@@ -40,9 +40,9 @@ const FILES = [
   './shared/missions.js',
   './shared/memory-store.js',
   './manifest.webmanifest',
-  './icon.svg',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
   './Assets/Fonts/barlow-500-latin.woff2',
   './Assets/Fonts/barlow-500-latin-ext.woff2',
   './Assets/Fonts/barlow-700-latin.woff2',
@@ -111,8 +111,22 @@ const FILES = [
   './Assets/Backgrounds/fundo-desktop.webp',
   './Assets/Backgrounds/fundo-ipad.webp',
   './Assets/Backgrounds/fundo-celular.webp',
-  './Assets/Eggs/basico.svg',
-  './Assets/Eggs/basico-quebrado.svg',
+  './Assets/Characters/toby.webp',
+  './Assets/Characters/toby-rosto.webp',
+  './Assets/Characters/lina.webp',
+  './Assets/Characters/lina-rosto.webp',
+  './Assets/Characters/bento.webp',
+  './Assets/Characters/bento-rosto.webp',
+  './Assets/Characters/faisca.webp',
+  './Assets/Characters/faisca-rosto.webp',
+  './Assets/Eggs/basico.webp',
+  './Assets/Eggs/basico-quebrado.webp',
+  './Assets/Ornaments/flores.webp',
+  './Assets/Ornaments/cogumelos.webp',
+  './Assets/Ornaments/cerejeira.webp',
+  './Assets/Ornaments/cristais.webp',
+  './Assets/Ornaments/fogueira.webp',
+  './Assets/Ornaments/fonte.webp',
   './Assets/Chests/basico.webp',
   './Assets/Chests/intermediario.webp',
   './Assets/Chests/avancado.webp',
@@ -149,7 +163,8 @@ const FILES = [
   './data/battle_effects.json',
   './data/discovery.json',
   './data/card_layout.json',
-  './data/missions.json'
+  './data/missions.json',
+  './data/characters.json'
 ];
 
 self.addEventListener('install', event => {

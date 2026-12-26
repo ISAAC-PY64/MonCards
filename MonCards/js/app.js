@@ -97,7 +97,7 @@ const iconButton = (name, label, attributes) => `<button class="btn alt icon-but
 // O que cada número do cabeçalho significa (aparece ao tocar nele).
 const WALLET_HELP = {
   coin: 'Moedas: vêm do estudo e compram baús e ovos.',
-  sparkle: 'Brilhos: vêm do estudo e das missões. Compram enfeites e não mudam as batalhas.',
+  sparkle: 'Brilhos: vêm do estudo e das missões. Compram enfeites, que dão um pouco mais de XP aos seus monstros.',
   medal: 'Medalhas: você ganha ao disputar desafios com outros jogadores.'
 };
 const initialOf = name => ([...String(name || '').trim()][0] || '?').toLocaleUpperCase('pt-BR');
@@ -498,6 +498,7 @@ function studySummaryHtml() {
     <h2>${summary.complete ? 'Sessão concluída!' : 'Sessão encerrada'}</h2>
     <p><b>${formatDuration(summary.elapsedMinutes)} de estudo</b>${gains ? ` · ${gains}` : ''}</p>
     ${trained ? '<p class="muted">Seus monstros ativos treinaram junto e ganharam XP.</p>' : ''}
+    ${summary.sanctuaryXp ? `<p class="muted">Bônus do santuário: +${summary.sanctuaryXp} XP para cada monstro ativo.</p>` : ''}
     ${note ? `<p class="muted">${note}</p>` : ''}
     ${summary.milestone ? `<p><b>Marco de ${summary.milestone.days} dias de sequência alcançado!</b></p>` : ''}
     <button class="btn" type="button" data-dismiss-summary>OK</button></section>`;
@@ -1174,6 +1175,7 @@ function monstersView() {
   return `<h1>Monstros</h1>
     <div class="panel sanctuary-panel"><h2>Santuário (${active.length}/${ECON.maxActiveMonsters})</h2>
       <p class="muted">Sua equipe ativa recebe o XP dos estudos e luta nas batalhas. Toque em um monstro para ver a carta.</p>
+      ${MonCardsEconomy.sanctuaryXpPercent(state.profile) ? `<p class="muted">Bônus dos enfeites: <b>+${MonCardsEconomy.sanctuaryXpPercent(state.profile)}%</b> de XP de estudo.</p>` : ''}
       ${repeated ? `<p class="notice" role="status">${esc(problem)}</p>` : ''}
       ${safeHtml('o santuário', sanctuaryHtml, '<p class="muted">Não foi possível mostrar o santuário agora.</p>')}
       <div class="row"><button class="btn gold" data-view="batalha" ${problem ? 'disabled' : ''}>Batalhar com esta equipe</button>
@@ -2389,8 +2391,8 @@ async function loadMissingModules() {
 }
 
 async function loadCatalogs() {
-  const names = ['monsters', 'cards', 'elements', 'combat_rules', 'abilities', 'battle_effects', 'discovery', 'card_layout', 'missions'];
-  const [monsters, cards, elements, rules, abilities, battleEffects, discovery, layout, missions] = await Promise.all(names.map(async name => {
+  const names = ['monsters', 'cards', 'elements', 'combat_rules', 'abilities', 'battle_effects', 'discovery', 'card_layout', 'missions', 'characters'];
+  const [monsters, cards, elements, rules, abilities, battleEffects, discovery, layout, missions, characters] = await Promise.all(names.map(async name => {
     const response = await fetch(`./data/${name}.json`);
     if (!response.ok) throw Error(`Falha ao carregar data/${name}.json`);
     return response.json();
@@ -2399,7 +2401,7 @@ async function loadCatalogs() {
   root.setProperty('--monster-art-size', `${layout.monsterCard.imageSize}px`);
   root.setProperty('--monster-image-fit', layout.monsterCard.imageFit);
   root.setProperty('--monster-image-position', layout.monsterCard.imagePosition);
-  return { monsters: monsters.monsters, cards: cards.cards, elements, rules, abilities: abilities.abilities, battleEffects, discovery, missions };
+  return { monsters: monsters.monsters, cards: cards.cards, elements, rules, abilities: abilities.abilities, battleEffects, discovery, missions, characters: characters.characters };
 }
 
 (async function boot() {
