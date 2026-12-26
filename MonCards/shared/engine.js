@@ -2,20 +2,19 @@
   'use strict';
 
   const roles = {
-    Atacante: [.85, .65, .45, .65],
-    Defensivo: [1.35, .55, 1.25, .25],
-    Ágil: [.75, .65, .45, 1.2],
-    Equilibrado: [1, .8, .8, .65],
-    Suporte: [1.1, .65, .85, .55]
+    Atacante: [1, .74, .45, .65],
+    Defensivo: [1.19, .5, 1.25, .25],
+    Ágil: [.84, .72, .45, 1.2],
+    Equilibrado: [.84, .69, .8, .65],
+    Suporte: [1.04, .62, .85, .55]
   };
 
-  // Estágios de evolução. O estágio vem só do nível, então não há campo novo no estado.
-  // O bônus multiplica os atributos do nível (antes das cartas) e não se acumula:
-  // o valor do adulto já é o total em relação ao estágio inicial.
+  // Estágios de evolução: DESLIGADOS por decisão do dono. Cada monstro tem uma aparência só, em todos
+  // os níveis, e o ganho que vinha deles (8% no nível 15 e 15% no 30) está no crescimento por nível.
+  // Para religar, volte a lista { inicial: 1, jovem: 15, adulto: 30 }: com mais de um estágio, o site
+  // mostra de novo o nome do estágio e a animação. O equilíbrio precisa ser refeito.
   const evolutionStages = Object.freeze([
-    Object.freeze({ id: 'inicial', name: 'Inicial', minLevel: 1, statMultiplier: 1 }),
-    Object.freeze({ id: 'jovem', name: 'Jovem', minLevel: 15, statMultiplier: 1.08 }),
-    Object.freeze({ id: 'adulto', name: 'Adulto', minLevel: 30, statMultiplier: 1.15 })
+    Object.freeze({ id: 'jovem', name: 'Jovem', minLevel: 1, statMultiplier: 1 })
   ]);
 
   function stageForLevel(level) {
@@ -29,8 +28,8 @@
     return evolutionStages.find(stage => stage.minLevel > (Number(level) || 1)) || null;
   }
 
-  // XP para passar do nível `level` ao seguinte. Até o 15 (estágio jovem) a curva é quadrática;
-  // depois cresce bem mais devagar, para o adulto e o nível máximo não ficarem distantes demais.
+  // XP para passar do nível `level` ao seguinte. Até o 15 a curva é quadrática;
+  // depois cresce bem mais devagar, para o nível máximo não ficar distante demais.
   function xpForNext(level) {
     if (level < 15) return Math.round(35 + level * level * 1.35);
     const extra = level - 15;
@@ -50,10 +49,10 @@
     };
     const evolution = stageForLevel(level).statMultiplier;
     return {
-      hp: Math.round((individual.hp + n * curve[0] * 1.7) * evolution * 100) / 100,
-      attack: Math.round((individual.attack + n * curve[1] * .9) * evolution * 100) / 100,
-      defense: Math.round((individual.defense + n * curve[2] * .8) * evolution * 100) / 100,
-      speed: Math.round((individual.speed + n * curve[3] * .55) * evolution * 100) / 100
+      hp: Math.round((individual.hp + n * curve[0] * 2.2) * evolution * 100) / 100,
+      attack: Math.round((individual.attack + n * curve[1] * 1.17) * evolution * 100) / 100,
+      defense: Math.round((individual.defense + n * curve[2] * 1.04) * evolution * 100) / 100,
+      speed: Math.round((individual.speed + n * curve[3] * .72) * evolution * 100) / 100
     };
   }
 
@@ -175,7 +174,6 @@
         ability,
         effectConfig,
         level,
-        // A aparência segue o nível real, mesmo na Arena Equilibrada.
         stage: stageForLevel(originalLevel).id,
         stats,
         hp: maxHp,
@@ -315,7 +313,10 @@
         }
 
         const multiplier = elementMultiplier(actor.element, target.element, elements);
-        const critical = roll() < rules.criticalChance;
+        // Quem é mais rápido que o alvo acerta mais golpes críticos.
+        const criticalBonus = Math.min(speedRules.criticalMaxBonus || 0,
+          Math.max(0, actor.stats.speed - target.stats.speed) * (speedRules.criticalPerSpeedPoint || 0));
+        const critical = roll() < rules.criticalChance + criticalBonus;
         const variance = rules.damageVariance[0] + roll() * (rules.damageVariance[1] - rules.damageVariance[0]);
         const baseDamage = Math.max(1, actor.stats.attack * 1.35 - target.stats.defense * .45);
         let abilityBonus = 0;

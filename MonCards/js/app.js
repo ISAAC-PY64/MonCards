@@ -200,6 +200,8 @@ const slotsFor = level => MonCardsEconomy.slotsForLevel(level);
 const brilhosNow = () => Math.max(0, Number(App.state?.profile?.brilhos) || 0);
 const myId = () => App.session?.user?.id;
 const stageOf = monster => MonCardsEngine.stageForLevel(monster.level);
+// Os estágios de evolução estão desligados (engine.js): com um só, o nome dele não aparece.
+const hasStages = () => MonCardsEngine.evolutionStages.length > 1;
 const monsterImage = monster => MonCardsMonsterCard.battleImageFor(def(speciesOf(monster)), stageOf(monster).id, monster.variant);
 
 // Guarda as evoluções que aconteceram entre o estado anterior e o novo, para mostrar a animação.
@@ -566,7 +568,7 @@ function monsterCardHtml(monster, size = 'medium', options = {}) {
     const ability = C.abilities.find(item => item.monsterId === definition.id) || definition.ability;
     return MonCardsMonsterCard.render({
       monster,
-      stage: stageOf(monster),
+      stage: hasStages() ? stageOf(monster) : null,
       definition,
       ability,
       stats: monsterStats(monster),
@@ -1674,7 +1676,7 @@ function renderOverlay() {
     <section class="monster-card-modal-dialog equipment-modal-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Carta e equipamentos de ${esc(name)}">
       <div class="equipment-modal-heading"><h2>${esc(name)}</h2><button class="btn alt" type="button" data-close-monster>Fechar</button></div>
       <div class="monster-modal-layout"><div class="monster-modal-card"><div class="monster-reveal-card">${monsterCardHtml(monster, 'large')}</div>
-        ${monsterProgressHtml(monster)}<p class="evolution-hint">${evolutionHint(monster)}</p></div>
+        ${monsterProgressHtml(monster)}${hasStages() ? `<p class="evolution-hint">${evolutionHint(monster)}</p>` : ''}</div>
       <div class="monster-modal-options">${equipmentOptions(monster)}${shineOption(monster)}${feedOptions(monster)}</div></div>
     </section></div>`;
   if (isNew) requestAnimationFrame(() => root.querySelector('.monster-card-modal-dialog')?.focus());

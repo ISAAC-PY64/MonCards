@@ -151,7 +151,7 @@ test('Polektor: todo golpe faz sangrar por 2 turnos, e o sangramento pode derrub
   for (let seed = 1; seed <= 40; seed++) {
     const result = engine.simulateBattle({ mode: 'normal', teams: [team(['Polektor', 'Ignis', 'Aquilo'], 50), team(['Terrak', 'Cryon', 'Bronti'], 50)] }, catalogs, seed);
     for (const [index, entry] of result.log.entries()) {
-      if (entry.action === 'ataque' && entry.monsterId === 'Polektor' && entry.targetHp > 0) assert.equal(entry.bleed, 0.07);
+      if (entry.action === 'ataque' && entry.monsterId === 'Polektor' && entry.targetHp > 0) assert.equal(entry.bleed, polektor.ability.values[4]);
       if (entry.action === 'ataque' && entry.monsterId !== 'Polektor') assert.equal(entry.bleed, undefined);
       if (entry.effect !== 'sangramento') continue;
       ticks++;

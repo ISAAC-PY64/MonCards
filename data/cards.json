@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.2.0",
+  "catalogVersion": "1.3.0",
   "rarities": [
     "Bronze",
     "Prata",
@@ -21,11 +21,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "attack": 3
+        "attack": 1
       },
-      "description": "Bônus de 3 em ataque.",
+      "description": "Bônus de 1 em ataque.",
       "image": "Cards/Effects/attack.webp",
-      "effect": "Bônus de 3 em ataque.",
+      "effect": "Bônus de 1 em ataque.",
       "version": "1.0.0"
     },
     {
@@ -35,11 +35,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "attack": 6
+        "attack": 2
       },
-      "description": "Bônus de 6 em ataque.",
+      "description": "Bônus de 2 em ataque.",
       "image": "Cards/Effects/attack.webp",
-      "effect": "Bônus de 6 em ataque.",
+      "effect": "Bônus de 2 em ataque.",
       "version": "1.0.0"
     },
     {
@@ -49,11 +49,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "attack": 10
+        "attack": 3
       },
-      "description": "Bônus de 10 em ataque.",
+      "description": "Bônus de 3 em ataque.",
       "image": "Cards/Effects/attack.webp",
-      "effect": "Bônus de 10 em ataque.",
+      "effect": "Bônus de 3 em ataque.",
       "version": "1.0.0"
     },
     {
@@ -63,11 +63,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "defense": 3
+        "defense": 2
       },
-      "description": "Bônus de 3 em defesa.",
+      "description": "Bônus de 2 em defesa.",
       "image": "Cards/Effects/defense.webp",
-      "effect": "Bônus de 3 em defesa.",
+      "effect": "Bônus de 2 em defesa.",
       "version": "1.0.0"
     },
     {
@@ -77,11 +77,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "defense": 6
+        "defense": 4
       },
-      "description": "Bônus de 6 em defesa.",
+      "description": "Bônus de 4 em defesa.",
       "image": "Cards/Effects/defense.webp",
-      "effect": "Bônus de 6 em defesa.",
+      "effect": "Bônus de 4 em defesa.",
       "version": "1.0.0"
     },
     {
@@ -91,11 +91,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "defense": 10
+        "defense": 7
       },
-      "description": "Bônus de 10 em defesa.",
+      "description": "Bônus de 7 em defesa.",
       "image": "Cards/Effects/defense.webp",
-      "effect": "Bônus de 10 em defesa.",
+      "effect": "Bônus de 7 em defesa.",
       "version": "1.0.0"
     },
     {
@@ -105,11 +105,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "hp": 3
+        "hp": 7
       },
-      "description": "Bônus de 3 em hp.",
+      "description": "Bônus de 7 em hp.",
       "image": "Cards/Effects/hp.webp",
-      "effect": "Bônus de 3 em hp.",
+      "effect": "Bônus de 7 em hp.",
       "version": "1.0.0"
     },
     {
@@ -119,11 +119,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "hp": 6
+        "hp": 14
       },
-      "description": "Bônus de 6 em hp.",
+      "description": "Bônus de 14 em hp.",
       "image": "Cards/Effects/hp.webp",
-      "effect": "Bônus de 6 em hp.",
+      "effect": "Bônus de 14 em hp.",
       "version": "1.0.0"
     },
     {
@@ -133,11 +133,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "hp": 10
+        "hp": 24
       },
-      "description": "Bônus de 10 em hp.",
+      "description": "Bônus de 24 em hp.",
       "image": "Cards/Effects/hp.webp",
-      "effect": "Bônus de 10 em hp.",
+      "effect": "Bônus de 24 em hp.",
       "version": "1.0.0"
     },
     {
@@ -147,11 +147,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "speed": 3
+        "speed": 5
       },
-      "description": "Bônus de 3 em velocidade.",
+      "description": "Bônus de 5 em velocidade.",
       "image": "Cards/Effects/speed.webp",
-      "effect": "Bônus de 3 em velocidade.",
+      "effect": "Bônus de 5 em velocidade.",
       "version": "1.0.0"
     },
     {
@@ -161,11 +161,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "speed": 6
+        "speed": 9
       },
-      "description": "Bônus de 6 em velocidade.",
+      "description": "Bônus de 9 em velocidade.",
       "image": "Cards/Effects/speed.webp",
-      "effect": "Bônus de 6 em velocidade.",
+      "effect": "Bônus de 9 em velocidade.",
       "version": "1.0.0"
     },
     {
@@ -175,11 +175,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "speed": 10
+        "speed": 14
       },
-      "description": "Bônus de 10 em velocidade.",
+      "description": "Bônus de 14 em velocidade.",
       "image": "Cards/Effects/speed.webp",
-      "effect": "Bônus de 10 em velocidade.",
+      "effect": "Bônus de 14 em velocidade.",
       "version": "1.0.0"
     },
     {
@@ -189,11 +189,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
-      "description": "Bônus de 3 em dano elemental.",
+      "description": "Bônus de 5 em dano elemental.",
       "image": "Cards/Effects/elemental.webp",
-      "effect": "Bônus de 3 em dano elemental.",
+      "effect": "Bônus de 5 em dano elemental.",
       "version": "1.0.0"
     },
     {
@@ -203,11 +203,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
-      "description": "Bônus de 6 em dano elemental.",
+      "description": "Bônus de 9 em dano elemental.",
       "image": "Cards/Effects/elemental.webp",
-      "effect": "Bônus de 6 em dano elemental.",
+      "effect": "Bônus de 9 em dano elemental.",
       "version": "1.0.0"
     },
     {
@@ -217,11 +217,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
-      "description": "Bônus de 10 em dano elemental.",
+      "description": "Bônus de 13 em dano elemental.",
       "image": "Cards/Effects/elemental.webp",
-      "effect": "Bônus de 10 em dano elemental.",
+      "effect": "Bônus de 13 em dano elemental.",
       "version": "1.0.0"
     },
     {
@@ -231,11 +231,11 @@
       "rarity": "Bronze",
       "compatibility": "universal",
       "bonus": {
-        "resistance": 3
+        "resistance": 4
       },
-      "description": "Bônus de 3 em resistência.",
+      "description": "Bônus de 4 em resistência.",
       "image": "Cards/Effects/resistance.webp",
-      "effect": "Bônus de 3 em resistência.",
+      "effect": "Bônus de 4 em resistência.",
       "version": "1.0.0"
     },
     {
@@ -245,11 +245,11 @@
       "rarity": "Prata",
       "compatibility": "universal",
       "bonus": {
-        "resistance": 6
+        "resistance": 7
       },
-      "description": "Bônus de 6 em resistência.",
+      "description": "Bônus de 7 em resistência.",
       "image": "Cards/Effects/resistance.webp",
-      "effect": "Bônus de 6 em resistência.",
+      "effect": "Bônus de 7 em resistência.",
       "version": "1.0.0"
     },
     {
@@ -259,11 +259,11 @@
       "rarity": "Ouro",
       "compatibility": "universal",
       "bonus": {
-        "resistance": 10
+        "resistance": 9
       },
-      "description": "Bônus de 10 em resistência.",
+      "description": "Bônus de 9 em resistência.",
       "image": "Cards/Effects/resistance.webp",
-      "effect": "Bônus de 10 em resistência.",
+      "effect": "Bônus de 9 em resistência.",
       "version": "1.0.0"
     },
     {
@@ -273,7 +273,7 @@
       "rarity": "Bronze",
       "compatibility": "Fogo",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Fogo.",
       "image": "Cards/Effects/fire.webp",
@@ -287,7 +287,7 @@
       "rarity": "Prata",
       "compatibility": "Fogo",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Fogo.",
       "image": "Cards/Effects/fire.webp",
@@ -301,7 +301,7 @@
       "rarity": "Ouro",
       "compatibility": "Fogo",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Fogo.",
       "image": "Cards/Effects/fire.webp",
@@ -315,7 +315,7 @@
       "rarity": "Bronze",
       "compatibility": "Água",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Água.",
       "image": "Cards/Effects/water.webp",
@@ -329,7 +329,7 @@
       "rarity": "Prata",
       "compatibility": "Água",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Água.",
       "image": "Cards/Effects/water.webp",
@@ -343,7 +343,7 @@
       "rarity": "Ouro",
       "compatibility": "Água",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Água.",
       "image": "Cards/Effects/water.webp",
@@ -357,7 +357,7 @@
       "rarity": "Bronze",
       "compatibility": "Natureza",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Natureza.",
       "image": "Cards/Effects/nature.webp",
@@ -371,7 +371,7 @@
       "rarity": "Prata",
       "compatibility": "Natureza",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Natureza.",
       "image": "Cards/Effects/nature.webp",
@@ -385,7 +385,7 @@
       "rarity": "Ouro",
       "compatibility": "Natureza",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Natureza.",
       "image": "Cards/Effects/nature.webp",
@@ -399,7 +399,7 @@
       "rarity": "Bronze",
       "compatibility": "Elétrico",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Elétrico.",
       "image": "Cards/Effects/electric.webp",
@@ -413,7 +413,7 @@
       "rarity": "Prata",
       "compatibility": "Elétrico",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Elétrico.",
       "image": "Cards/Effects/electric.webp",
@@ -427,7 +427,7 @@
       "rarity": "Ouro",
       "compatibility": "Elétrico",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Elétrico.",
       "image": "Cards/Effects/electric.webp",
@@ -441,7 +441,7 @@
       "rarity": "Bronze",
       "compatibility": "Terra",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Terra.",
       "image": "Cards/Effects/earth.webp",
@@ -455,7 +455,7 @@
       "rarity": "Prata",
       "compatibility": "Terra",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Terra.",
       "image": "Cards/Effects/earth.webp",
@@ -469,7 +469,7 @@
       "rarity": "Ouro",
       "compatibility": "Terra",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Terra.",
       "image": "Cards/Effects/earth.webp",
@@ -483,7 +483,7 @@
       "rarity": "Bronze",
       "compatibility": "Gelo",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Gelo.",
       "image": "Cards/Effects/ice.webp",
@@ -497,7 +497,7 @@
       "rarity": "Prata",
       "compatibility": "Gelo",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Gelo.",
       "image": "Cards/Effects/ice.webp",
@@ -511,7 +511,7 @@
       "rarity": "Ouro",
       "compatibility": "Gelo",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Gelo.",
       "image": "Cards/Effects/ice.webp",
@@ -525,7 +525,7 @@
       "rarity": "Bronze",
       "compatibility": "Normal",
       "bonus": {
-        "elementDamage": 3
+        "elementDamage": 5
       },
       "description": "Carta compatível com monstros de Normal.",
       "image": "Cards/Effects/normal.webp",
@@ -539,7 +539,7 @@
       "rarity": "Prata",
       "compatibility": "Normal",
       "bonus": {
-        "elementDamage": 6
+        "elementDamage": 9
       },
       "description": "Carta compatível com monstros de Normal.",
       "image": "Cards/Effects/normal.webp",
@@ -553,7 +553,7 @@
       "rarity": "Ouro",
       "compatibility": "Normal",
       "bonus": {
-        "elementDamage": 10
+        "elementDamage": 13
       },
       "description": "Carta compatível com monstros de Normal.",
       "image": "Cards/Effects/normal.webp",

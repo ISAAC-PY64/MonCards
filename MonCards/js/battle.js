@@ -255,7 +255,7 @@ function inspectHtml(unit) {
   const ability = abilityOf(monster.id);
   const cards = (monster.cardIds || []).map(cardDef).filter(Boolean);
   const stats = monster.stats || {};
-  return `<b>${esc(monster.name)}</b> <small>${esc(monster.element)} · Nível ${Number(monster.level)} · ${esc(stage.name)}</small>
+  return `<b>${esc(monster.name)}</b> <small>${esc(monster.element)} · Nível ${Number(monster.level)}${hasStages() ? ` · ${esc(stage.name)}` : ''}</small>
     <div class="bf-inspect-stats"><span>HP <b>${Math.round(monster.maxHp)}</b></span><span>ATQ <b>${Math.round(stats.attack)}</b></span><span>DEF <b>${Math.round(stats.defense)}</b></span><span>VEL <b>${Math.round(stats.speed)}</b></span></div>
     ${ability ? `<small>Habilidade: <b>${esc(ability.name)}</b> — ${esc(MonCardsMonsterCard.abilityDescription(ability, Number(monster.level)))}</small>` : ''}
     <small>Cartas: ${cards.length ? cards.map(card => esc(card.name)).join(', ') : 'nenhuma'}</small>`;
@@ -338,7 +338,7 @@ function buildStage() {
     element.type = 'button';
     element.className = `bf-unit bf-unit--${side === near ? 'near' : 'far'} element-${monster.element}`;
     element.dataset.unit = unitKey(side, monster.instanceId, monster.id);
-    element.setAttribute('aria-label', `${monster.name}, ${monster.element}, nível ${monster.level}, estágio ${stageInfo.name}, equipe ${side === near ? 'sua' : 'adversária'}`);
+    element.setAttribute('aria-label', `${monster.name}, ${monster.element}, nível ${monster.level}, equipe ${side === near ? 'sua' : 'adversária'}`);
     element.innerHTML = plateHtml(monster, stageInfo);
     const sprite = Anim.createSprite({ image, alt: '', element: monster.element });
     // Tamanho da arte na arena, por espécie (só aparência; escala uniforme, entre 0,5 e 1,6).

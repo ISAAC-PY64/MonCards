@@ -259,7 +259,8 @@ body.is-home main { width: 100%; max-width: none; margin: 0; padding: 0 0 calc(2
 .monster-card-badges { position: static; display: block; }
 .monster-card-level { position: absolute; z-index: 4; top: 4px; left: 4px; padding: .32em 1.05em .32em 1.1em; border: 0; border-radius: 0; background: var(--goldfill); color: var(--deep); font: italic 800 2.5em/1 var(--action); clip-path: polygon(0 0, 100% 0, calc(100% - .42em) 100%, 0 100%); }
 .monster-card-stage, .monster-card-rarity { position: absolute; z-index: 4; top: calc(4px + .9em); right: 6%; padding: .35em .9em; border-radius: 0; background: #041a35e0; box-shadow: none !important; font: 700 1.2em/1.1 var(--body); clip-path: polygon(.4em 0, 100% 0, calc(100% - .4em) 100%, 0 100%); }
-.monster-card-rarity { top: calc(4px + 2.8em); background: var(--metal-light); color: #14284a; }
+.monster-card-design[data-stage] .monster-card-rarity { top: calc(4px + 2.8em); }
+.monster-card-rarity { background: var(--metal-light); color: #14284a; }
 .monster-card-stats { grid-row: 2; gap: .3em; margin: .55em 5% .6em; }
 .monster-card-stat { display: flex; align-items: baseline; justify-content: center; gap: .3em; padding: .28em .1em; border: 0; border-radius: 0; background: #0f3d70e6; clip-path: polygon(.5em 0, 100% 0, calc(100% - .5em) 100%, 0 100%); }
 .monster-card-stat span { color: var(--element-secondary); font-size: .74em; font-weight: 700; }

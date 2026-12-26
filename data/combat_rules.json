@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.4.0",
+  "rulesVersion": "1.5.0",
   "criticalChance": 0.08,
   "criticalMultiplier": 1.5,
   "damageVariance": [
@@ -17,7 +17,9 @@
   "randomEventDamageMultiplier": 1.1,
   "speedInitiative": {
     "baseChance": 0.5,
-    "maxBonus": 0.25,
-    "perSpeedPoint": 0.02
+    "maxBonus": 0.4,
+    "perSpeedPoint": 0.03,
+    "criticalPerSpeedPoint": 0.015,
+    "criticalMaxBonus": 0.5
   }
 }

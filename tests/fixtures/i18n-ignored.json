@@ -159,7 +159,7 @@
   "{}: {} de {} HP",
   "{}em",
   "bf-unit bf-unit--{} element-{}",
-  "{}, {}, nível {}, estágio {}, equipe {}",
+  "{}, {}, nível {}, equipe {}",
   "adversária",
   "bf-skill element-{}",
   "translate(-50%, -50%) translateY(6px)",

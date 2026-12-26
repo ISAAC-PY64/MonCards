@@ -1,5 +1,7 @@
 # Ilustrações dos monstros
 
+**Os estágios estão desligados:** hoje vale só a arte `jovem`, em todos os níveis. O texto abaixo vale se eles forem religados.
+
 Cada espécie tem até três estágios de evolução, definidos pelo nível (`shared/engine.js`):
 
 | Estágio | Níveis |

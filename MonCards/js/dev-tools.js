@@ -13,14 +13,12 @@ function devToolsView() {
   const tools = Backend.devTools;
   const active = App.state.monsters.filter(monster => monster.active);
   const average = active.length ? Math.round(active.reduce((sum, monster) => sum + monster.level, 0) / active.length) : 15;
-  const stages = MonCardsEngine.evolutionStages;
   return `<div translate="no"><h1>Ferramentas de teste</h1>
     <div class="panel notice"><b>Só no modo local.</b> Tudo aqui vale apenas para este navegador (${esc(location.host)}). Nada disso existe no site publicado nem mexe no banco de produção.</div>
     <div class="two">
       <section class="panel"><h2>Monstros</h2>
         <label for="devLevel">Nível</label>
         <input id="devLevel" type="number" min="1" max="${ECON.maxLevel}" step="1" value="30" inputmode="numeric">
-        <small>Estágios: ${stages.map((stage, index) => `${esc(stage.name)} ${index < stages.length - 1 ? `${stage.minLevel}–${stages[index + 1].minLevel - 1}` : `${stage.minLevel}+`}`).join(' · ')}</small>
         <div class="dev-actions">
           <button class="btn" type="button" data-dev="species">Ganhar todas as espécies neste nível</button>
           <button class="btn alt" type="button" data-dev="variants">Ganhar todas as variações de carta</button>
@@ -28,7 +26,6 @@ function devToolsView() {
           <button class="btn alt" type="button" data-dev="levelActive">Pôr só a equipe ativa neste nível</button>
           <button class="btn alt" type="button" data-dev="activate">Ativar os 3 primeiros monstros</button>
         </div>
-        <p class="muted">Dica: com um monstro no nível 14, ponha-o no 15 (ou no 30) para ver a animação de evolução.</p>
       </section>
       <section class="panel"><h2>Recursos</h2>
         <div class="dev-actions">
