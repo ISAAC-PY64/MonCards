@@ -92,6 +92,19 @@ test('cadastro com e-mail já existente avisa em vez de dizer que enviou o e-mai
   assert.match(read('js/app.js'), /data-resend-confirmation/);
 });
 
+test('login recusado explica na tela que pode faltar confirmar o e-mail', () => {
+  const backend = read('js/backend.js');
+  assert.match(backend, /invalid login credentials\/i, '[^\n]*confirme seu e-mail[^\n]*', 'invalid_credentials'\]/);
+  assert.match(backend, /email not confirmed\/i, 'Falta confirmar seu e-mail[^\n]*', 'email_not_confirmed'\]/);
+  assert.match(read('js/app.js'), /\['email_not_confirmed', 'invalid_credentials'\]\.includes\(error\.code\)/);
+});
+
+test('a atualização do site não recarrega a página no meio do cadastro ou do login', () => {
+  const app = read('js/app.js');
+  assert.match(app, /if \(firstInstall\) \{ firstInstall = false; return; \}/);
+  assert.match(app, /App\.review\.current \|\| accessInUse\(\)\) return;/);
+});
+
 test('o estilo da barra do topo não vaza para <header>/<nav> de dentro das cartas', () => {
   // A carta do monstro usa <header>; uma regra global "header { ... }" com padding em 100vw
   // quebrava a carta no computador, principalmente com zoom-out.

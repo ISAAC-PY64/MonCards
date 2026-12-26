@@ -1834,7 +1834,7 @@ document.addEventListener('click', async event => {
   if (data.authView) { App.authView = data.authView; App.authNotice = ''; App.pendingEmail = null; render(); return; }
   if (target.hasAttribute('data-resend-confirmation')) {
     target.disabled = true;
-    try { await Backend.auth.resendConfirmation(App.pendingEmail); toast('E-mail de confirmação reenviado. Veja também o spam.'); }
+    try { await Backend.auth.resendConfirmation(App.pendingEmail); toast('Se a conta ainda precisa de confirmação, enviamos um novo e-mail. Veja também o spam.'); }
     catch (error) { toast(error.message); target.disabled = false; }
     return;
   }
@@ -2032,9 +2032,15 @@ document.addEventListener('submit', async event => {
     try {
       await Backend.auth.signIn(fields.email.trim(), fields.password);
       App.pendingEmail = null;
+      App.authNotice = '';
     } catch (error) {
-      if (error.code === 'email_not_confirmed') { App.pendingEmail = fields.email.trim(); App.authNotice = error.message; render(); }
-      else toast(error.message);
+      // Fica escrito na tela, com o botão de reenviar a confirmação; um toast some antes de ser lido.
+      if (['email_not_confirmed', 'invalid_credentials'].includes(error.code)) {
+        App.pendingEmail = fields.email.trim();
+        App.authNotice = error.message;
+        render();
+        document.querySelector('.auth-card .notice')?.scrollIntoView({ block: 'center' });
+      } else toast(error.message);
     } finally {
       if (submit && document.body.contains(submit)) submit.disabled = false;
     }
@@ -2270,12 +2276,21 @@ function initializeServiceWorker() {
   if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
   navigator.serviceWorker.register('./sw.js').catch(error => console.error('MonCards: service worker não registrado.', error));
   let reloadPending = false;
+  // Na primeira visita, a página acabou de vir da rede: o service worker assume sem precisar recarregar.
+  let firstInstall = !navigator.serviceWorker.controller;
+  // Recarregar apagaria o cadastro ou o login em andamento e o aviso para confirmar o e-mail.
+  const accessInUse = () => (!App.session && App.authNotice)
+    || [...document.querySelectorAll('.auth-form input:not([type="checkbox"])')].some(input => input.value);
   const reloadWhenSafe = () => {
     if (!reloadPending) return;
-    if (document.activeElement?.matches?.('input:not([readonly]), textarea:not([readonly]), select') || App.busy || App.review.current) return;
+    if (document.activeElement?.matches?.('input:not([readonly]), textarea:not([readonly]), select') || App.busy || App.review.current || accessInUse()) return;
     location.reload();
   };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { reloadPending = true; reloadWhenSafe(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (firstInstall) { firstInstall = false; return; }
+    reloadPending = true;
+    reloadWhenSafe();
+  });
   // Toque numa notificação com o site já aberto: vai para a seção indicada.
   navigator.serviceWorker.addEventListener('message', event => {
     const { type, section } = event.data || {};

@@ -23,8 +23,10 @@ const MonCardsBackend = (() => {
   function translateAuthError(error) {
     const message = String(error?.message || error || '');
     const known = [
-      [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
-      [/email not confirmed/i, 'Seu e-mail ainda não foi confirmado. Procure a mensagem na caixa de entrada e no spam.', 'email_not_confirmed'],
+      // O Supabase confere a senha antes da confirmação: com a senha errada, ele não diz que o
+      // e-mail ainda não foi confirmado. Por isso esta mensagem cita as duas possibilidades.
+      [/invalid login credentials/i, 'E-mail ou senha incorretos. Se a conta é nova, confirme seu e-mail primeiro: toque no link que enviamos (veja também o spam). Se não lembra a senha, toque em "Esqueci minha senha".', 'invalid_credentials'],
+      [/email not confirmed/i, 'Falta confirmar seu e-mail. Abra a mensagem que enviamos, toque no link e depois entre aqui. Não achou? Veja o spam ou peça outra.', 'email_not_confirmed'],
       [/otp_expired|expired|(token|otp|link)\b.*invalid/i, 'Este link expirou ou já foi usado. Entre com seu e-mail e senha ou peça um novo link.'],
       [/user already registered/i, 'Já existe uma conta com este e-mail.'],
       [/password should be at least/i, 'A senha precisa ter pelo menos 8 caracteres.'],
@@ -229,7 +231,7 @@ const MonCardsBackend = (() => {
       },
       async signIn(email, password) {
         const entry = Object.entries(store.db.users).find(([, user]) => user.email === email && user.password === password);
-        if (!entry) throw gameError('E-mail ou senha incorretos.', 'auth');
+        if (!entry) throw gameError('E-mail ou senha incorretos. Se a conta é nova, confirme seu e-mail primeiro: toque no link que enviamos (veja também o spam). Se não lembra a senha, toque em "Esqueci minha senha".', 'invalid_credentials');
         localStorage.setItem(SESSION_KEY, entry[0]);
         emit('SIGNED_IN');
       },
