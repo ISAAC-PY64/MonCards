@@ -780,6 +780,8 @@ form.card-row.edit-form { margin: 10px 0; padding: 14px; border: 1.5px solid var
 .shop-row-info { flex: 1; min-width: 0; }
 .shop-row-info h3, .shop-row-info p { margin: 0 0 2px; }
 .shop-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.egg-shop-arts { display: flex; flex: none; }
+.egg-shop-arts .egg-shop-art + .egg-shop-art { margin-left: -14px; }
 .egg-shop-art { display: block; flex: none; width: 66px; height: auto; }
 .missing-coins { color: #a04a12; font-weight: 700; }
 .filter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

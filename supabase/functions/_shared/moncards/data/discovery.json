@@ -33,6 +33,9 @@
       "price": null,
       "purchasable": false,
       "name": "Ovo do Costantheon",
+      "image": "Eggs/costantheon.webp",
+      "imageOpen": "Eggs/costantheon-quebrado.webp",
+      "companion": { "image": "Eggs/cavalo.webp", "imageOpen": "Eggs/cavalo-quebrado.webp" },
       "duplicatePolicy": "keep",
       "duplicateCoins": 50,
       "weights": {

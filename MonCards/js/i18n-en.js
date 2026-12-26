@@ -254,6 +254,7 @@ const MonCardsEnglish = (() => {
     'Esta carta já está no nível máximo.': 'This card is already at max level.', 'Usar e dar {n} XP': 'Use for {1} XP', 'Carta brilhante': 'Shiny card',
     'Dá um brilho holográfico a esta carta para sempre. É só enfeite: não muda as batalhas. Você tem {n} Brilhos.': 'Gives this card a holographic shine forever. It’s only for looks: battles don’t change. You have {1} Sparkles.', 'Deixar brilhante': 'Make shiny',
     'O OVO ESTÁ CHOCANDO!': 'THE EGG IS HATCHING!', Pular: 'Skip', 'Você obteve uma variação nova da carta de': 'You got a new card variation of', 'EVOLUÇÃO!': 'EVOLUTION!',
+    'OS OVOS ESTÃO CHOCANDO!': 'THE EGGS ARE HATCHING!',
     '{} evoluiu do estágio {} para o estágio': '{1} evolved from the {2} stage to', 'HP, ATQ, DEF e VEL {} maiores que no estágio inicial.': 'HP, ATK, DEF and SPD {1} higher than at the baby stage.', CONTINUAR: 'CONTINUE',
     'Espécie repetida convertida em {n} moedas.': 'Repeated species converted into {1} coins.', 'Descoberta registrada.': 'Discovery recorded.', 'RECOMPENSA DO OVO': 'EGG REWARD', 'NOVO MONSTRO OBTIDO!': 'NEW MONSTER!',
     'Carta e equipamentos de {}': '{1}’s card and equipment', Fechar: 'Close', 'A descoberta foi registrada, mas a carta não pôde ser mostrada agora.': 'The discovery was recorded, but the card can’t be shown right now.', 'Não foi possível abrir esta carta agora.': 'This card can’t be opened right now.',

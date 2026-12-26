@@ -1144,7 +1144,8 @@ function monsterEntry(monster) {
 function specialEggsHtml(state) {
   return Object.entries(C.discovery.eggs).filter(([type, egg]) => egg.purchasable === false && (state.eggs?.[type] || 0) > 0).map(([type, egg]) => {
     const species = Object.keys(egg.weights).map(id => def(id)?.name || id).join(', ');
-    return `<div class="shop-row"><img class="egg-shop-art" src="${esc(eggImage(type))}" alt="" decoding="async">
+    const arts = eggArts(type).map(art => `<img class="egg-shop-art" src="${esc(art.closed)}" alt="" decoding="async">`).join('');
+    return `<div class="shop-row"><span class="egg-shop-arts">${arts}</span>
       <div class="shop-row-info"><h3>${esc(egg.name || 'Ovo especial')}</h3><p>×${state.eggs[type]} · contém ${esc(species)}</p></div>
       <div class="shop-row-actions"><button class="btn gold" data-open-egg="${esc(type)}" ${state.pendingDiscovery ? 'disabled' : ''}>Abrir ovo</button></div></div>`;
   }).join('');
@@ -1421,12 +1422,21 @@ const eggImage = (type, open = false) => {
   return `./Assets/${C.discovery.eggs[type]?.[key] || C.discovery.eggs.basic[key]}`;
 };
 
+// O ovo e, se houver, o que choca junto com ele (companion: só aparência, a carta é uma só).
+const eggArts = type => {
+  const companion = C.discovery.eggs[type]?.companion;
+  return [{ closed: eggImage(type), open: eggImage(type, true) },
+    ...(companion ? [{ closed: `./Assets/${companion.image}`, open: `./Assets/${companion.imageOpen}` }] : [])];
+};
+
 function hatchDialog(type) {
+  const arts = eggArts(type);
+  const pair = arts.length > 1;
+  const sparks = Array.from({ length: 10 }, (_, index) => `<i class="hatch-spark" style="--angle:${index * 36}deg"></i>`).join('');
   return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog hatch-dialog" role="dialog" aria-modal="true" aria-labelledby="hatchTitle">
-    <h2 class="monster-reveal-heading" id="hatchTitle">O OVO ESTÁ CHOCANDO!</h2>
-    <div class="hatch-scene" aria-hidden="true"><span class="hatch-rays"></span>
-      <img class="hatch-open" src="${esc(eggImage(type, true))}" alt=""><img class="hatch-egg" src="${esc(eggImage(type))}" alt="">
-      ${Array.from({ length: 10 }, (_, index) => `<i class="hatch-spark" style="--angle:${index * 36}deg"></i>`).join('')}<span class="hatch-flash"></span></div>
+    <h2 class="monster-reveal-heading" id="hatchTitle">${pair ? 'OS OVOS ESTÃO CHOCANDO!' : 'O OVO ESTÁ CHOCANDO!'}</h2>
+    <div class="hatch-scene${pair ? ' is-pair' : ''}" aria-hidden="true"><span class="hatch-rays"></span>
+      ${arts.map(art => `<span class="hatch-nest"><img class="hatch-open" src="${esc(art.open)}" alt=""><img class="hatch-egg" src="${esc(art.closed)}" alt="">${sparks}<span class="hatch-flash"></span></span>`).join('')}</div>
     <button class="btn alt" type="button" data-skip-hatch>Pular</button></section></div>`;
 }
 

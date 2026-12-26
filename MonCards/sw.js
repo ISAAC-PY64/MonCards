@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.28.1';
+const CACHE = 'moncards-suite-v2.29.0';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
@@ -121,6 +121,10 @@ const FILES = [
   './Assets/Characters/faisca-rosto.webp',
   './Assets/Eggs/basico.webp',
   './Assets/Eggs/basico-quebrado.webp',
+  './Assets/Eggs/costantheon.webp',
+  './Assets/Eggs/costantheon-quebrado.webp',
+  './Assets/Eggs/cavalo.webp',
+  './Assets/Eggs/cavalo-quebrado.webp',
   './Assets/Ornaments/flores.webp',
   './Assets/Ornaments/cogumelos.webp',
   './Assets/Ornaments/cerejeira.webp',
