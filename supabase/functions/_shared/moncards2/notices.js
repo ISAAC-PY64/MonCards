@@ -19,6 +19,7 @@
       focus: ['Foco concluído!', 'Volte para receber a energia e o XP dos seus monstros.'],
       study: ['Hora de focar', 'Seus monstros estão prontos para treinar com você.'],
       streak: (count, missing) => [`Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`, `Foque ${missing} min no MonCards para não perder a sequência.`],
+      evening: missing => ['Hora de focar', `Foque ${missing} min no MonCards para o dia de hoje contar na sua sequência.`],
       message: name => ['Mensagem nova', `${name} mandou uma mensagem no MonCards.`],
       cheer: (name, cheer) => [`${name} torceu por você`, cheer.text]
     },
@@ -26,6 +27,7 @@
       focus: ['Focus complete!', 'Come back to collect the energy and your monsters’ XP.'],
       study: ['Time to focus', 'Your monsters are ready to train with you.'],
       streak: (count, missing) => [`Your ${count}-day streak ends today`, `Focus ${missing} min on MonCards to keep your streak.`],
+      evening: missing => ['Time to focus', `Focus ${missing} min on MonCards so today counts toward your streak.`],
       message: name => ['New message', `${name} sent you a message on MonCards.`],
       cheer: (name, cheer) => [`${name} cheered for you`, cheer.en]
     }
@@ -59,10 +61,11 @@
     // Com um Protetor já cobrindo os dias parados, a sequência também está valendo.
     const { streak } = G.coveredStreak(player, yesterday);
     const count = streak?.count || 0;
-    // Quem ainda tem Protetor para amanhã não perde a sequência hoje: o aviso não sai, para nunca dizer o que não é verdade.
+    // Quem ainda tem Protetor para amanhã não perde a sequência hoje: o aviso só chama para focar, sem dizer que ela acaba.
     const spare = (player.freezes || 0) - G.coveredStreak(player, yesterday).used;
-    if (settings.streak && count > 0 && spare < 1 && streak.lastDate === yesterday && hour >= STREAK_HOUR) {
-      return notice(today, 'mc2-streak', 1, 'focar', texts.streak(count, Math.max(1, N.focus.streakMinutes - minutes)));
+    if (settings.streak && count > 0 && streak.lastDate === yesterday && hour >= STREAK_HOUR) {
+      const missing = Math.max(1, N.focus.streakMinutes - minutes);
+      return notice(today, 'mc2-streak', 1, 'focar', spare < 1 ? texts.streak(count, missing) : texts.evening(missing));
     }
     if (settings.study && !minutes && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) return notice(today, 'study', 1, 'focar', texts.study);
     return null;

@@ -156,7 +156,7 @@ const coverName = cover => def(coverParts(cover).monster).name;
 // Presente surpresa depois da luta: um toque mostra qual capa saiu.
 function coverSheet({ cover, open }) {
   if (!open) return `<header class="sheet-head"><h2>Um presente!</h2></header><button class="gift-tap" type="button" data-act="open-gift" aria-label="Abrir o presente">${GIFT}</button><p>Toque para abrir.</p>`;
-  return `<header class="sheet-head"><small>Nova capa na loja</small><h2>${esc(coverName(cover))}</h2></header><div class="cover-show"><img src="${coverImage(cover)}" alt=""></div>
+  return `<header class="sheet-head"><small>Você ganhou uma</small><h2>Capa nova</h2></header><div class="cover-show"><img src="${coverImage(cover)}" alt=""></div>
     <p>Esta capa de perfil foi liberada na loja por ${N.covers.price} Brilhos.</p>
     <div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button><button class="btn alt" type="button" data-act="to-shop" data-part="capas">Ver na loja</button></div>`;
 }

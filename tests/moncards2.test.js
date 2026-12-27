@@ -425,7 +425,11 @@ test('MonCards2, notificações: hora certa, silêncio à noite e sem susto para
   assert.match(due(streak, at(20)).body, /Foque 8 min/);
   assert.match(due({ ...streak, settings: { language: 'en' } }, at(20)).title, /4-day streak/);
   assert.equal(due(streak, at(22)), null);
-  assert.equal(due({ ...streak, freezes: 1 }, at(20)), null, 'com Protetor, a sequência não acaba hoje');
+  const calm = due({ ...streak, freezes: 1 }, at(20));
+  assert.equal(calm.title, 'Hora de focar');
+  assert.match(calm.body, /Foque 8 min/);
+  assert.doesNotMatch(calm.title + calm.body, /acaba|perder|Protetor/, 'com Protetor, a sequência não acaba hoje');
+  assert.equal(due({ ...streak, freezes: 1, streak: { count: 4, lastDate: '2027-01-10' } }, at(20)), null, 'quem já fez o dia não recebe');
   assert.match(due({ ...streak, freezes: 1, streak: { count: 4, lastDate: '2027-01-08' } }, at(20)).title, /4/, 'o último Protetor já cobre ontem: hoje corre risco');
   const focus = { focus: { minutes: 30, startedAt: at(15) } };
   assert.equal(due(focus, at(15, 30)), null, 'espera o app aberto encerrar sozinho');

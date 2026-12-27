@@ -96,7 +96,7 @@ function noticesHtml() {
   const settings = MC2Notices.settingsOf(App.state.settings);
   const check = (key, label) => `<label class="check"><input type="checkbox" data-notice="${key}" ${settings[key] ? 'checked' : ''}> ${label}</label>`;
   return `<section class="notices"><h3>Notificações</h3><p class="muted">${text}</p>
-    ${on ? `${check('focus', 'Avisar quando o foco terminar')}${check('friends', 'Avisar sobre convites, mensagens e torcida dos amigos')}${check('streak', 'Avisar à noite quando a sequência for acabar')}${check('study', 'Lembrar de focar, se eu ainda não foquei no dia')}
+    ${on ? `${check('focus', 'Avisar quando o foco terminar')}${check('friends', 'Avisar sobre convites, mensagens e torcida dos amigos')}${check('streak', 'Avisar à noite se ainda falta focar para a sequência')}${check('study', 'Lembrar de focar, se eu ainda não foquei no dia')}
       <label class="notice-hour">Horário do lembrete <select data-notice="hour" ${settings.study ? '' : 'disabled'}>${MC2Notices.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${MonCardsI18n.lang === 'en' ? `${hour}:00` : `${hour} h`}</option>`).join('')}</select></label>
       <p class="muted">Nada é enviado das 22 h às 8 h.</p><button class="btn alt" type="button" data-act="notices-off">Desativar neste aparelho</button>`
     : ['default', 'granted'].includes(permission) ? '<button class="btn" type="button" data-act="notices-on">Ativar notificações</button>' : ''}</section>`;
