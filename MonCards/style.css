@@ -484,6 +484,9 @@ body > nav { top: var(--header-h, calc(64px + env(safe-area-inset-top, 0px))); a
 .trainer { position: relative; display: flex; align-items: flex-end; width: clamp(92px, 26vw, 200px); height: clamp(80px, 21vw, 160px); }
 .trainer::before { position: absolute; right: 6%; bottom: -2px; left: 6%; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, #5b4a3040, transparent); content: ""; }
 .trainer-art { position: relative; width: 68%; height: 100%; object-fit: contain; object-position: center bottom; transform-origin: center bottom; animation: trainer-strike 3.8s ease-in-out infinite; animation-delay: var(--train-delay, 0s); }
+/* O boneco fica à direita: a arte que olha para a esquerda é espelhada, sem mudar a forma. */
+.trainer-art img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.trainer-art img.is-mirrored { transform: scaleX(-1); }
 .trainer-dummy { position: relative; width: 34%; height: 76%; margin-left: -4%; transform-origin: 50% 96%; animation: dummy-wobble 3.8s ease-in-out infinite; animation-delay: var(--train-delay, 0s); }
 .trainer-dummy img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 @keyframes trainer-strike {

@@ -393,7 +393,7 @@ function trainingHtml() {
   const label = `${names.join(', ')} ${names.length > 1 ? 'treinam' : 'treina'} com bonecos de madeira enquanto você estuda`;
   return `<div class="training" role="img" aria-label="${esc(label)}">${active.map((monster, index) => safeHtml('um monstro treinando', () =>
     `<div class="trainer" style="--train-delay:${(-1.4 * index).toFixed(1)}s">
-      <img class="trainer-art" src="${esc(monsterImage(monster))}" alt="" draggable="false" decoding="async">
+      <span class="trainer-art"><img class="${def(monster.id)?.facing === 'right' ? '' : 'is-mirrored'}" src="${esc(monsterImage(monster))}" alt="" draggable="false" decoding="async"></span>
       <span class="trainer-dummy">${TRAINING_DUMMY}</span></div>`, '')).join('')}</div>`;
 }
 

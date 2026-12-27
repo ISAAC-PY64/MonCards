@@ -373,6 +373,9 @@ function layoutStage() {
     style.top = `${y}%`;
     style.setProperty('--size', `${Math.round(base * depth)}px`);
     style.zIndex = String(Math.round(y * 10));
+    // Cada um olha para o adversário. Em tela alta, quem espera nos cantos olha para o centro.
+    const looks = kind === 'tall' && x !== 50 ? (x < 50 ? 'right' : 'left') : unit.side === stage.near ? 'right' : 'left';
+    unit.sprite.classList.toggle('is-mirrored', looks !== (def(unit.monster.id)?.facing || 'left'));
   }
   for (const unit of stage.units.values()) fitPlateName(unit.element.querySelector('.bf-name'));
   stage.fx.back.resize();

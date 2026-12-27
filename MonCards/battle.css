@@ -175,6 +175,8 @@
   -webkit-user-select: none;
   filter: drop-shadow(0 6px 6px #0007);
 }
+/* Virar a arte para o adversário: só espelha, sem mudar a forma. */
+.bf-sprite.is-mirrored .bf-art { transform: scaleX(-1); }
 /* Arte com fundo opaco: mostrada num medalhão (cantos arredondados, sem cortar a arte). */
 .bf-sprite[data-cutout="no"] .bf-art {
   inset: 4%;
