@@ -27,7 +27,23 @@ test('banco: RLS, privilégios e commit atômico', async t => {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   `);
-  for (const file of fs.readdirSync(migrations).sort()) await db.exec(fs.readFileSync(path.join(migrations, file), 'utf8'));
+  const last = '20261231000000_um_jogo_so.sql';
+  for (const file of fs.readdirSync(migrations).sort()) {
+    if (file === last) await db.exec(`
+      insert into auth.users values ('77777777-7777-4777-8777-777777777777'), ('88888888-8888-4888-8888-888888888888');
+      select public.create_player('77777777-7777-4777-8777-777777777777', 'duda', 'Duda', '{"profile":{"coins":10},"gold":3}');
+      select public.create_player('88888888-8888-4888-8888-888888888888', 'edu', 'Edu', '{"profile":{"coins":5}}');
+      insert into public.challenges (id, challenger_id, opponent_id, challenger_name, opponent_name, status, bet, mode, created_at, expires_at)
+        select gen_random_uuid(), '77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', 'Duda', 'Edu', item.status, item.bet, 'normal', now(), now()
+          from (values ('pending', 20), ('pending', 30), ('declined', 50)) as item (status, bet);`);
+    await db.exec(fs.readFileSync(path.join(migrations, file), 'utf8'));
+    if (file !== last) continue;
+    const states = (await db.query('select state, version from public.game_state order by user_id')).rows;
+    assert.deepEqual(states.map(row => [row.state.profile.coins, Number(row.version)]), [[60, 2], [5, 1]], 'as apostas dos desafios abertos voltam para quem desafiou');
+    assert.equal(states[0].state.gold, 3);
+    assert.deepEqual((await db.query('select status, count(*)::int as n from public.challenges group by status order by status')).rows, [{ status: 'cancelled', n: 2 }, { status: 'declined', n: 1 }]);
+    await db.exec("delete from public.challenges; delete from auth.users");
+  }
   ok(true, 'migração aplicada');
   const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
   await db.exec(`insert into auth.users values ('${A}'), ('${B}')`);
@@ -157,7 +173,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   await db.query(`update public.mc2_state set updated_at = now() + interval '1 hour', state = jsonb_build_object('demoDone', true, 'timeZone', 'UTC', 'focus', jsonb_build_object('minutes', 30, 'startedAt', (extract(epoch from now()) * 1000)::bigint - 1860000)) where user_id = $1`, [A]);
   ok((await db.query('select public.mc2_focus_ended() as ended')).rows[0].ended, 'foco que acabou há 1 minuto');
   r = await db.query('select user_id, player, subscriptions from public.mc2_push_players($1)', [A]);
-  assert.deepEqual(r.rows.map(row => [row.user_id, row.player.started, row.player.focus.minutes, row.player.otherApp]), [[A, true, 30, false]]);
+  assert.deepEqual(r.rows.map(row => [row.user_id, row.player.started, row.player.focus.minutes, row.player.freezes, 'otherApp' in row.player]), [[A, true, 30, 1, false]]);
   r = await db.query('select player from public.push_players($1)', [A]);
   ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);

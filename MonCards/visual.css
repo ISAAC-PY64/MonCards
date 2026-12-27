@@ -454,13 +454,3 @@ main.legal > h1 { font-size: clamp(36px, 9vw, 50px); }
   .bf-meta { flex: 1 1 90px; text-align: right; }
 }
 @media (max-width: 360px) { .bf-controls { gap: 2px; } .bf-controls .btn { padding: 8px 11px; font-size: 16px; } }
-
-/* ---------- MonCards2: escolha do app e atalho no Início ---------- */
-.choose-app { max-width: 860px; margin: 0 auto; padding: 24px 0; text-align: center; }
-.choose-app-grid { display: grid; gap: 14px; margin: 18px 0; } @media (min-width: 700px) { .choose-app-grid { grid-template-columns: 1fr 1fr; } }
-.choose-app-card { position: relative; display: block; min-height: 210px; padding: 0; overflow: hidden; border: 0; background: #06284d; color: #fff8e4; text-align: left; text-decoration: none; cursor: pointer; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
-.choose-app-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .choose-app-card span { position: absolute; inset: auto 0 0; padding: 54px 18px 16px; background: linear-gradient(transparent, #041a35e6 45%); }
-.choose-app-card b { display: block; color: #ffd66f; font: italic 800 36px/1 var(--action); text-transform: uppercase; } .choose-app-card small { display: block; margin-top: 6px; color: #fff8e4; font-size: 16px; line-height: 1.35; } .choose-app-card:focus-visible, .app2-card:focus-visible { outline: 3px solid #ffd66f; outline-offset: -4px; }
-.app2-card { display: flex; align-items: center; gap: 12px; min-height: 76px; margin-top: 12px; padding: 0 14px 0 0; overflow: hidden; background: linear-gradient(100deg, #12497f, #0a2a50); color: #fff8e4; text-align: left; text-decoration: none; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.app2-card img { align-self: stretch; width: 96px; object-fit: cover; } .app2-card span { flex: 1; min-width: 0; } .app2-card b { display: block; color: #ffd66f; font: italic 800 24px/1 var(--action); text-transform: uppercase; } .app2-card small { font-size: 14px; } .app2-card strong { font: italic 800 20px/1 var(--action); text-transform: uppercase; }
-.app2-notice { width: min(420px, 100%); padding: 0 18px 18px; text-align: center; } .app2-notice > img { display: block; width: calc(100% + 36px); max-width: none; height: min(200px, 30vh); margin: 0 -18px 14px; object-fit: cover; } .app2-notice p { margin: 8px 0; } .app2-notice .btn { margin-top: 10px; } .app2-notice a.btn { text-decoration: none; } @media (max-height: 500px) { .app2-notice { padding-top: 14px; } .app2-notice > img { display: none; } }

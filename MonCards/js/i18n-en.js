@@ -25,15 +25,6 @@ const MonCardsEnglish = (() => {
     'Carta compatível com monstros de {}.': 'Works with {1} monsters.',
     'Bônus de {n} em {}.': '+{1} {2}.', hp: 'HP',
 
-    // ----- MonCards2 -----
-    'Por onde você quer começar?': 'Where do you want to start?',
-    'Estude com cronômetro e flashcards, cuide do santuário e batalhe com outros jogadores.': 'Study with a timer and flashcards, care for your sanctuary and battle other players.',
-    'Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.': 'Focus to earn energy and travel across a map of battles, chests and eggs.',
-    'A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.': 'Your account and friends are the same in both. Progress is separate, and you can switch at any time.',
-    'Um mapa de aventuras movido pelo seu foco': 'A map of adventures powered by your focus',
-    Jogar: 'Play', 'Ir para o MonCards2': 'Go to MonCards2',
-    'Conheça o MonCards2!': 'Meet MonCards2!', 'Abrir o MonCards2': 'Open MonCards2', 'Continuar no MonCards': 'Stay in MonCards',
-
     // ----- cartas de monstro -----
     'Patrulha as encostas de um vulcão em erupção, caminhando sobre rochas ainda quentes de lava.': 'Patrols the slopes of an erupting volcano, walking over rocks still hot with lava.',
     'Ao entardecer, sobrevoa os campos de lava e solta labaredas que iluminam o céu roxo.': 'At dusk, it flies over the lava fields, breathing flames that light up the purple sky.',
@@ -99,7 +90,7 @@ const MonCardsEnglish = (() => {
     'Carta indisponível': 'Card unavailable', Monstro: 'Monster',
 
     // ----- estrutura -----
-    'Estudo • Coleção • Batalha': 'Study • Collect • Battle', 'Seções': 'Sections',
+    'Foco • Coleção • Batalha': 'Focus • Collect • Battle', 'Seções': 'Sections',
     'O MonCards precisa de JavaScript ativado.': 'MonCards needs JavaScript enabled.',
     'Início': 'Home', Estudar: 'Study', Baralhos: 'Decks', Monstros: 'Monsters', Loja: 'Shop', Batalha: 'Battle', Amigos: 'Friends', Ranking: 'Ranking', 'Histórico': 'History', Conta: 'Account', Testes: 'Tests',
     '{n} convites de amizade': '{1} friend {1|request|requests}',
@@ -147,7 +138,7 @@ const MonCardsEnglish = (() => {
     'Já tenho conta': 'I already have an account', 'Recuperar senha': 'Reset password', 'Enviaremos um link para você criar uma nova senha.': 'We’ll send you a link to create a new password.',
     'Enviar link': 'Send link', Voltar: 'Back', 'Nova senha': 'New password', 'Nova senha (mínimo 8 caracteres)': 'New password (at least 8 characters)', 'Salvar nova senha': 'Save new password',
     'De 3 a 20 letras sem acento, números ou _': '3 to 20 unaccented letters, numbers or _', 'Crie seu perfil de treinador': 'Create your trainer profile',
-    'O nome de usuário identifica você nas batalhas e não pode ser alterado depois.': 'Your username identifies you in battles and can’t be changed later.',
+    'O nome de usuário identifica você para os amigos e não pode ser alterado depois.': 'Your username is how friends find you and can’t be changed later.', 'Não foi possível abrir o jogo agora. Tente de novo em alguns minutos.': 'The game couldn’t be opened right now. Try again in a few minutes.',
     'Nome de usuário': 'Username', 'Letras sem acento, números e _ (de 3 a 20). Maiúsculas viram minúsculas.': 'Unaccented letters, numbers and _ (3 to 20). Uppercase becomes lowercase.',
     'Nome de exibição': 'Display name', 'Começar a jogar': 'Start playing', Sair: 'Log out',
     'Se a conta ainda precisa de confirmação, enviamos um novo e-mail. Veja também o spam.': 'If the account still needs confirming, we sent a new email. Check your spam folder too.',

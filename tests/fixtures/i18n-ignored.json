@@ -1,6 +1,7 @@
 {
  "_comment": "Textos do código que não aparecem para o jogador (identificadores, logs, erros internos) ou que só são traduzidos depois de montados numa frase maior.",
  "texts": [
+  "?secao={}",
   "use strict",
   "&quot;",
   "MonCards: erro ao mostrar {}.",

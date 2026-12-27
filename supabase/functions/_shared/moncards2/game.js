@@ -8,6 +8,7 @@
 
   const N = root.MC2Numbers || require('./numbers.js');
   const engine = root.MC2Engine || require('./engine.js');
+  const Goals = root.MC2Goals || require('./goals.js');
   const SCHEMA = 'moncards2-1';
 
   class GameError extends Error {}
@@ -28,16 +29,57 @@
       schema: SCHEMA, createdAt: ctx.now, starter: null, demoStartedAt: null, demoDone: false,
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
-      focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: []
+      focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
+      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: []
     };
   }
 
   // Todo campo criado depois da publicação (27/12/2026) precisa de um valor padrão aqui, para as contas antigas abrirem.
-  function upgradeState(state) {
+  // `data` (catálogo e mapa) entrega também as conquistas que a pessoa já tinha alcançado.
+  function upgradeState(state, data) {
     // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
     const items = { ...state.items };
     if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
-    return giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [] });
+    const next = giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
+      brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
+      covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
+      stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80) });
+    if (!next.profile && next.monsters.length) next.profile = profileOf(next);
+    return Goals.award(next, data);
+  }
+  // Quem já jogava: fica com a capa que está usando (mesmo fora da lista) e a do primeiro monstro; as dos outros monstros que tem abrem na loja.
+  function oldCovers(state) {
+    const covers = { owned: [], open: [] };
+    const first = state.monsters.find(monster => monster.id === state.starter) || state.monsters[0];
+    if (!first) return covers;
+    const used = state.profile || { monster: first.id, variant: first.variant || '1' };
+    covers.owned = [...new Set([`${first.id}:${first.variant || '1'}`, `${used.monster}:${used.variant}`])];
+    for (const monster of state.monsters) openCoverOf(covers, monster);
+    return covers;
+  }
+  // O que dá para saber do passado: a sequência atual, os minutos de hoje, os baús e ovos do mapa.
+  function oldStats(state, data) {
+    const opened = kind => (data ? data.region.stops.filter(stop => stop.kind === kind && state.stops[stop.id]?.done).length : 0);
+    return { bestStreak: state.streak?.count || 0, maxDay: state.day?.minutes || 0, chests: opened('chest'), eggs: opened('egg') };
+  }
+
+  // ---------- capas do perfil ----------
+
+  const coverOf = (monster, variant) => `${monster}:${variant || '1'}`;
+  // Ganhar um monstro libera a capa dele na loja: nos três iniciais, a da carta que saiu; nos outros, a única que existe.
+  function openCoverOf(covers, monster) {
+    const own = coverOf(monster.id, monster.variant);
+    const cover = N.covers.list.includes(own) ? own : N.starters.includes(monster.id) ? null : N.covers.list.find(item => item.startsWith(`${monster.id}:`));
+    if (cover && !covers.owned.includes(cover) && !covers.open.includes(cover)) covers.open.push(cover);
+  }
+  // Presente surpresa depois de uma vitória no mapa.
+  function winCover(state, ctx, sure) {
+    const { owned, open } = state.covers;
+    const closed = N.covers.list.filter(cover => !owned.includes(cover) && !open.includes(cover));
+    if (!closed.length || !(sure || ctx.randomInt(100) < N.covers.winChance)) return {};
+    const cover = closed[ctx.randomInt(closed.length)];
+    open.push(cover);
+    return { cover };
   }
 
   // Conversas da história que a pessoa já viu (textos em data/historia.json): cada uma aparece uma vez por conta.
@@ -78,11 +120,33 @@
     if (value >= 1) delete monster.life; else monster.life = value;
   }
   // A cada dia novo, todos acordam com a vida cheia. Vale antes de qualquer ação (e, no site, antes de desenhar a tela).
-  function newDay(state, today) {
+  // Também vira o dia da sequência (Protetor) e sorteia as missões novas, nunca no meio de um foco: ele ainda conta no dia em que começou.
+  function newDay(state, today, data) {
+    if (!state.focus) {
+      useFreeze(state, today);
+      Goals.refreshMissions(state, today, data, unlocked(state, 'platinum'));
+    }
     if (state.lifeDay >= today) return state;
     state.lifeDay = today;
     for (const monster of state.monsters) delete monster.life;
     return state;
+  }
+  const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
+  const dayAfter = (date, count) => new Date(Date.parse(`${date}T12:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
+  // Sequência já com os Protetores: se eles cobrem todos os dias parados, ela continua até ontem. Senão, nenhum é gasto.
+  // `streak.frozen`: dias protegidos dentro da sequência atual.
+  function coveredStreak(state, yesterday) {
+    const { streak } = state;
+    const missed = streak?.count && streak.lastDate ? daysBetween(streak.lastDate, yesterday) : 0;
+    if (missed < 1 || missed > (state.freezes || 0)) return { streak, used: 0 };
+    return { used: missed, streak: { ...streak, lastDate: yesterday, frozen: [...(streak.frozen || []), ...Array.from({ length: missed }, (_, index) => dayAfter(streak.lastDate, index + 1))] } };
+  }
+  function useFreeze(state, today) {
+    const { streak, used } = coveredStreak(state, dayBefore(today));
+    if (!used) return;
+    state.streak = streak;
+    state.freezes -= used;
+    state.inbox = [...state.inbox.filter(news => !news.freeze), { id: `freeze:${today}`, freeze: used, streak: streak.count, day: today }];
   }
   // Descanso de vários monstros por `minutes` minutos: a cura se divide entre quem ainda descansa. Quem chega à vida cheia
   // para de descansar e começa a treinar, e a parte dele vai para os outros. `rested`: minutos que cada um descansou.
@@ -104,11 +168,11 @@
   }
   // Dia atual sem gravar nada: num dia novo, os minutos começam do zero.
   const minutesToday = (state, today) => (state.day.date === today ? state.day.minutes : 0);
-  const streakNow = (state, ctx) => (state.streak.lastDate && state.streak.lastDate >= ctx.yesterday ? state.streak.count : 0);
+  const streakNow = (state, ctx) => { const { streak } = coveredStreak(state, ctx.yesterday); return streak.lastDate && streak.lastDate >= ctx.yesterday ? streak.count : 0; };
 
   const minutesThisWeek = (state, today) => (state.week?.start === weekStart(today) ? state.week.minutes : 0);
 
-  // Monstro do perfil: um que o jogador tem, em qualquer variação da carta. Sem escolha, é o inicial.
+  // Capa do perfil: uma das que o jogador tem. Sem escolha, é a do primeiro monstro.
   function profileOf(state) {
     if (state.profile) return state.profile;
     const first = state.monsters.find(monster => monster.id === state.starter) || state.monsters[0];
@@ -120,8 +184,11 @@
     if (!mine?.count || !theirs?.count) return 0;
     const day = date => Date.parse(`${date}T12:00:00Z`) / 86400000;
     const end = Math.min(day(mine.lastDate), day(theirs.lastDate));
-    const start = Math.max(day(mine.lastDate) - mine.count + 1, day(theirs.lastDate) - theirs.count + 1);
-    return end >= day(yesterday) ? Math.max(0, end - start + 1) : 0;
+    // Um dia protegido não conta, mas também não separa o período.
+    const first = streak => day(streak.lastDate) - streak.count - (streak.frozen?.length || 0) + 1;
+    const start = Math.max(first(mine), first(theirs));
+    const frozen = new Set([...(mine.frozen || []), ...(theirs.frozen || [])].map(day).filter(date => date >= start && date <= end));
+    return end >= day(yesterday) ? Math.max(0, end - start + 1 - frozen.size) : 0;
   }
 
   // Lutas de uma parada: as três normais (ou o chefe) e, depois delas, a de platina.
@@ -142,7 +209,61 @@
     return (blocks(before + minutes) - blocks(before)) * N.focus.coins;
   }
 
+  // Brilhos do foco: a mesma conta, em blocos maiores.
+  function focusBrilhos(minutes, before) {
+    const blocks = total => Math.floor(Math.min(total, N.focus.coinLimit) / N.focus.brilhoMinutes);
+    return (blocks(before + minutes) - blocks(before)) * N.focus.brilhos;
+  }
+
   // ---------- mudanças ----------
+
+  const count = (state, name, amount = 1) => { state.stats[name] = (state.stats[name] || 0) + amount; };
+  const best = (state, name, value) => { state.stats[name] = Math.max(state.stats[name] || 0, value); };
+
+  // Entrega um prêmio ({ brilhos, gold, item, egg, chest, frame }) e devolve o que saiu, para a tela mostrar.
+  function givePrize(state, ctx, prize) {
+    const given = { gold: prize.gold || 0, brilhos: prize.brilhos || 0 };
+    state.gold += given.gold;
+    state.brilhos += given.brilhos;
+    if (prize.item) { giveItem(state, prize.item); given.item = prize.item; }
+    if (prize.egg) { state.freeEggs++; given.egg = true; }
+    if (prize.chest) given.chest = openChest(state, ctx, bestLevel(state, ctx));
+    if (prize.frame && !state.frames.includes(prize.frame)) { state.frames.push(prize.frame); given.frame = prize.frame; }
+    return given;
+  }
+  // Soma nas missões; as cumpridas são pagas na hora e aparecem no aviso (`inbox`).
+  function advance(state, ctx, metric, amount, date) {
+    for (const { period, id, key } of Goals.advance(state, metric, amount, date)) {
+      count(state, 'missions');
+      state.inbox.push({ id: `mission:${period}:${key}`, mission: id, period, prize: givePrize(state, ctx, N.missions[period]) });
+    }
+  }
+  const bestLevel = (state, ctx) => Math.max(1, ...ctx.data.region.stops.filter(stop => progressOf(state, stop.id).done).map(stop => stop.level || 1));
+  // Baú do mapa, da sequência ou de missão.
+  function openChest(state, ctx, level) {
+    const [low, high] = N.chest.gold;
+    const gold = low + ctx.randomInt(high - low + 1);
+    state.gold += gold;
+    const cards = [giveCard(state, ctx, pickWeighted(ctx, N.chest.rarity))];
+    const species = missingSpecies(state, ctx);
+    const monster = species.length && ctx.randomInt(100) < N.chest.monsterChance
+      ? addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, { level })) : null;
+    const item = ctx.randomInt(100) < N.chest.itemChance ? N.items[ctx.randomInt(N.items.length)].id : null;
+    if (item) giveItem(state, item);
+    count(state, 'chests');
+    return { gold, cards, monster, item };
+  }
+  // Conta uma luta do mapa para as conquistas e as missões.
+  function countFight(state, ctx, result) {
+    if (result.winner !== 0) { state.stats.run = 0; return; }
+    count(state, 'run');
+    best(state, 'bestRun', state.stats.run);
+    const [mine, foes] = result.teams;
+    const average = team => team.reduce((sum, monster) => sum + monster.level, 0) / team.length;
+    if (mine.length > 1 && mine.filter(monster => monster.remainingHp > 0).length === 1) count(state, 'narrow');
+    if (average(foes) > average(mine)) count(state, 'giants');
+    advance(state, ctx, 'wins', 1, ctx.today);
+  }
 
 
   function addMonster(state, ctx, monsterId, level) {
@@ -154,6 +275,7 @@
       variant: variants.length ? variants[ctx.randomInt(variants.length)].id : null, equipment: []
     };
     state.monsters.push(monster);
+    openCoverOf(state.covers, monster);
     fillTeam(state);
     return monster;
   }
@@ -319,7 +441,10 @@
       if (state.starter) fail('Você já escolheu seu primeiro monstro.');
       if (!N.starters.includes(id)) fail('Escolha um dos monstros iniciais.');
       state.starter = id;
-      return { monster: addMonster(state, ctx, id, 1) };
+      const monster = addMonster(state, ctx, id, 1);
+      state.profile = { monster: id, variant: monster.variant || '1' };
+      state.covers = { owned: [coverOf(id, monster.variant)], open: [] };
+      return { monster };
     },
 
     'demo.start'(state, _, ctx) {
@@ -362,18 +487,23 @@
       if (done !== undefined && (!Number.isInteger(done) || done < 0)) fail('Tempo de foco inválido.');
       const minutes = Math.max(0, Math.min(state.focus.minutes, done ?? Infinity, Math.floor((ctx.now - state.focus.startedAt) / 60000)));
       const complete = minutes >= state.focus.minutes;
+      const { startedAt: began } = state.focus;
       const rest = state.focus.rest || [];
       state.focus = null;
       const energyBefore = energyOf(state);
       // Os minutos contam no dia em que o foco começou.
       state.energyPoints += pointsFor(minutes, state.day.minutes);
       const gold = focusCoins(minutes, state.day.minutes);
+      const brilhos = focusBrilhos(minutes, state.day.minutes);
       state.gold += gold;
+      state.brilhos += brilhos;
+      const reached = state.day.minutes < N.focus.streakMinutes && state.day.minutes + minutes >= N.focus.streakMinutes;
       state.day.minutes += minutes;
       state.totalMinutes += minutes;
       const week = weekStart(state.day.date);
       if (state.week?.start !== week) state.week = { start: week, minutes: 0 };
       state.week.minutes += minutes;
+      if (reached) { state.week.days = (state.week.days || 0) + 1; if (state.week.days === 7) count(state, 'fullWeeks'); }
       const xp = minutes * N.focus.xpPerMinute;
       const trained = activeMonsters(state).filter(monster => !rest.includes(monster.instanceId));
       const levelUps = xp ? trained.map(monster => addMonsterXp(monster, xp)).filter(Boolean) : [];
@@ -386,14 +516,33 @@
         const after = state.team.includes(monster.instanceId) ? Math.floor(minutes - plan[index].rested + 1e-6) * N.focus.xpPerMinute : 0;
         const levelUp = after ? addMonsterXp(monster, after) : null;
         if (levelUp) levelUps.push(levelUp);
+        if (lifeOf(monster) > from) count(state, 'cared');
         return { id: monster.id, from, to: lifeOf(monster), xp: after };
       });
       let streakGrew = false;
       if (state.day.minutes >= N.focus.streakMinutes && state.streak.lastDate !== state.day.date) {
-        state.streak = { count: state.streak.lastDate === dayBefore(state.day.date) ? state.streak.count + 1 : 1, lastDate: state.day.date };
+        const goes = state.streak.lastDate === dayBefore(state.day.date);
+        if (!goes && state.streak.count >= 7) state.stats.lostStreak = true;
+        state.streak = goes ? { ...state.streak, count: state.streak.count + 1, lastDate: state.day.date } : { count: 1, lastDate: state.day.date };
         streakGrew = true;
+        best(state, 'bestStreak', state.streak.count);
+        if (state.streak.count === 7 && state.stats.lostStreak) state.stats.comeback = 1;
+        const prize = Goals.streakPrize(state.streak.count);
+        if (prize) state.inbox.push({ id: `streak:${state.day.date}`, days: state.streak.count, prize: givePrize(state, ctx, prize) });
       }
-      return { minutes, complete, energy: energyOf(state) - energyBefore, gold, xp, trained: trained.length, rested, levelUps, streakGrew, streak: state.streak.count };
+      best(state, 'maxDay', state.day.minutes);
+      if (complete && minutes >= 60) count(state, 'longFocus');
+      if (minutes >= N.focus.minMinutes) {
+        const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: state.timeZone || 'UTC', hour: '2-digit', hourCycle: 'h23' }).format(new Date(began)));
+        const time = hour >= 4 && hour < 7 ? 'early' : hour >= 21 || hour < 4 ? 'late' : null;
+        if (time && state.stats[`${time}Day`] !== state.day.date) { state.stats[`${time}Day`] = state.day.date; count(state, time); }
+        advance(state, ctx, 'sessions', 1, state.day.date);
+      }
+      if (minutes) advance(state, ctx, 'minutes', minutes, state.day.date);
+      if (reached) advance(state, ctx, 'days', 1, state.day.date);
+      // O foco atravessou a meia-noite: agora sim o dia vira.
+      newDay(state, ctx.today, ctx.data);
+      return { minutes, complete, energy: energyOf(state) - energyBefore, gold, brilhos, xp, trained: trained.length, rested, levelUps, streakGrew, streak: state.streak.count };
     },
 
     'team.set'(state, { ids }) {
@@ -406,10 +555,36 @@
       return {};
     },
 
-    'profile.set'(state, { monster, variant }, ctx) {
-      if (!state.monsters.some(owned => owned.id === monster)) fail('Você ainda não tem este monstro.');
-      if (!ctx.data.monsters.find(item => item.id === monster).variants?.some(item => item.id === variant)) fail('Escolha uma das cartas deste monstro.');
+    'profile.set'(state, { monster, variant }) {
+      if (!state.covers.owned.includes(coverOf(monster, variant))) fail('Você ainda não tem esta capa.');
       state.profile = { monster, variant };
+      return {};
+    },
+
+    'cover.buy'(state, { cover }) {
+      if (!unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
+      if (state.covers.owned.includes(cover)) fail('Você já tem esta capa.');
+      if (!state.covers.open.includes(cover)) fail('Esta capa ainda não foi liberada.');
+      if (state.brilhos < N.covers.price) fail(`Faltam ${N.covers.price - state.brilhos} Brilhos para comprar esta capa.`);
+      state.brilhos -= N.covers.price;
+      state.covers.open = state.covers.open.filter(item => item !== cover);
+      state.covers.owned.push(cover);
+      return { cover };
+    },
+
+    'shop.freeze'(state) {
+      if (!unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
+      if (state.freezes >= N.freeze.max) fail(`Você já tem ${N.freeze.max}, o máximo.`);
+      if (state.gold < N.freeze.price) fail(`Faltam ${N.freeze.price - state.gold} de ouro para comprar este item.`);
+      state.gold -= N.freeze.price;
+      state.freezes++;
+      return {};
+    },
+
+    // Avisos já mostrados (Protetor usado, prêmios da sequência, missões e conquistas).
+    'inbox.clear'(state, { ids }) {
+      if (!Array.isArray(ids)) fail('Aviso não encontrado.');
+      state.inbox = state.inbox.filter(news => !ids.includes(news.id));
       return {};
     },
 
@@ -453,13 +628,15 @@
 
     // Ovo da loja: qualquer monstro Comum, com a mesma chance, mesmo que a pessoa já tenha. Nasce no nível da parada mais avançada que ela já concluiu (1 a mais ou a menos).
     'shop.egg'(state, _, ctx) {
-      if (!unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
+      // O ovo ganho de presente abre em qualquer nível.
+      if (!state.freeEggs && !unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
       if (state.freeEggs > 0) state.freeEggs--;
       else {
         if (state.gold < N.shopEgg.price) fail(`Faltam ${N.shopEgg.price - state.gold} de ouro para comprar este ovo.`);
         state.gold -= N.shopEgg.price;
       }
-      const level = Math.max(1, ...ctx.data.region.stops.filter(stop => progressOf(state, stop.id).done).map(stop => stop.level || 1));
+      const level = bestLevel(state, ctx);
+      count(state, 'eggs');
       const species = eggSpecies(ctx);
       return { monster: addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, { level })) };
     },
@@ -549,17 +726,8 @@
       const { stop, progress } = openStop(state, ctx, id, ['chest']);
       if (progress.done) fail('Este baú já foi aberto.');
       pay(state, stop.cost);
-      const [low, high] = N.chest.gold;
-      const gold = low + ctx.randomInt(high - low + 1);
-      state.gold += gold;
-      const cards = [giveCard(state, ctx, pickWeighted(ctx, N.chest.rarity))];
-      const species = missingSpecies(state, ctx);
-      const monster = species.length && ctx.randomInt(100) < N.chest.monsterChance
-        ? addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, stop)) : null;
-      const item = ctx.randomInt(100) < N.chest.itemChance ? N.items[ctx.randomInt(N.items.length)].id : null;
-      if (item) giveItem(state, item);
       progress.done = true;
-      return { gold, cards, monster, item };
+      return openChest(state, ctx, stop.level);
     },
 
     'stop.egg'(state, { stop: id }, ctx) {
@@ -571,6 +739,7 @@
       const missing = missingSpecies(state, ctx);
       const species = missing.length ? missing : eggSpecies(ctx);
       const chosen = species.includes(partner) ? partner : species[ctx.randomInt(species.length)];
+      count(state, 'eggs');
       progress.done = true;
       return { monster: addMonster(state, ctx, chosen, bornLevel(ctx, stop)) };
     },
@@ -583,6 +752,7 @@
       const result = battle(state, ctx, fightsOf(stop)[index].foes, item);
       if (!progress.seen.includes(index)) progress.seen.push(index);
       record(progress, index, result);
+      countFight(state, ctx, result);
       const won = result.winner === 0;
       let rewards = null;
       let levelUp = null;
@@ -592,7 +762,14 @@
         // Chefe e torneio têm prêmio próprio, entregue de uma vez ao terminar.
         rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
         if (progress.done && stop.reward?.card) rewards.cards = [giveCard(state, ctx, stop.reward.card)];
+        // Lutas normais: 1 Brilho a cada duas vitórias.
+        if (!stop.reward) {
+          state.winRest = (state.winRest + 1) % N.rewards.winsPerBrilho;
+          rewards.brilhos = state.winRest ? 0 : 1;
+        }
+        Object.assign(rewards, winCover(state, ctx, Boolean(progress.done && stop.reward)));
         state.gold += rewards.gold;
+        state.brilhos += rewards.brilhos || 0;
         levelUp = addPlayerXp(state, rewards.xp);
       }
       return { battle: result, won, index, done: progress.done, rewards, levelUp };
@@ -607,13 +784,15 @@
       const result = battle(state, ctx, stop.platinum.foes, item);
       progress.platinumSeen = true;
       record(progress, 'platinum', result);
+      countFight(state, ctx, result);
       const won = result.winner === 0;
       let rewards = null;
       let levelUp = null;
       if (won) {
         progress.platinum = true;
-        rewards = { ...N.rewards.platinum, cards: [giveCard(state, ctx, pickWeighted(ctx, N.platinumRarity))] };
+        rewards = { ...N.rewards.platinum, cards: [giveCard(state, ctx, pickWeighted(ctx, N.platinumRarity))], ...winCover(state, ctx, false) };
         state.gold += rewards.gold;
+        state.brilhos += rewards.brilhos;
         levelUp = addPlayerXp(state, rewards.xp);
       }
       return { battle: result, won, platinum: true, rewards, levelUp };
@@ -623,16 +802,15 @@
   // Devolve um estado novo; o recebido nunca é alterado (se a ação falhar, nada muda).
   function applyAction(state, action, payload, ctx) {
     if (!Object.hasOwn(actions, action)) fail('Ação desconhecida.');
-    const next = clone(state);
-    next.items ||= {};
-    next.talks ||= [];
-    newDay(next, ctx.today);
+    const next = clone(upgradeState(state, ctx.data));
+    newDay(next, ctx.today, ctx.data);
     const result = actions[action](next, payload || {}, ctx);
+    Goals.award(next, ctx.data);
     return { state: next, result };
   }
 
   const api = {
-    SCHEMA, TALKS, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
+    SCHEMA, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
     isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf
   };

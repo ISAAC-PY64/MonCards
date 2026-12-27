@@ -15,7 +15,9 @@
     }),
     focus: Object.freeze({ minMinutes: 10, maxMinutes: 120, stepMinutes: 5, streakMinutes: 20, xpPerMinute: 1,
       // Ouro: `coins` a cada `coinMinutes` minutos somados no dia, só até `coinLimit` minutos.
-      coins: 5, coinMinutes: 10, coinLimit: 120 }),
+      coins: 5, coinMinutes: 10, coinLimit: 120,
+      // Brilhos: do mesmo jeito, 1 a cada 20 minutos somados no dia.
+      brilhos: 1, brilhoMinutes: 20 }),
     demo: Object.freeze({ seconds: 10, energy: 3, xp: 10 }),
     // Treino antes da primeira luta: leva o monstro do nível 1 ao 2 (precisa de 36 XP). Uma vez só, grátis.
     training: Object.freeze({ seconds: 6, xp: 36 }),
@@ -24,7 +26,9 @@
       levels: Object.freeze([0, 30, 90, 140, 250, 350]),
       unlocks: Object.freeze({ effectCards: 2, secondSlot: 3, shop: 2, platinum: 4, thirdSlot: 5, freeEgg: 6 })
     }),
-    rewards: Object.freeze({ fight: Object.freeze({ xp: 10 }), platinum: Object.freeze({ xp: 20, gold: 30 }) }),
+    rewards: Object.freeze({ fight: Object.freeze({ xp: 10 }), platinum: Object.freeze({ xp: 20, gold: 30, brilhos: 3 }),
+      // 1 Brilho a cada 2 lutas normais vencidas. Torneio e chefes: `reward.brilhos` em data/region-1.json.
+      winsPerBrilho: 2 }),
     // Prêmio surpresa de cada luta normal vencida: sai um só (pesos em 100).
     prize: Object.freeze({ weights: Object.freeze({ gold: 60, curativo: 25, reviver: 10, card: 5 }), gold: Object.freeze([5, 15]) }),
     // Baú: ouro e uma carta de efeito; com pouca chance, também um monstro.
@@ -50,6 +54,26 @@
     shopEgg: Object.freeze({ price: 100 }),
     // Repetidos, como no MonCards: vender rende ouro; usar como XP dá `baseXp` e parte do XP que a carta usada já tinha.
     repeated: Object.freeze({ gold: 50, baseXp: 400, refundShare: .5 }),
+    // Brilhos só compram aparência: nada aqui muda as lutas.
+    // Capas do perfil (monstro:carta). A do primeiro monstro é grátis; as outras são compradas depois de liberadas: ao ganhar o
+    // monstro ou, com `winChance`% por vitória no mapa, sorteadas entre as que faltam (sempre no chefe e na final do torneio).
+    covers: Object.freeze({ price: 20, winChance: 15, list: Object.freeze([
+      'Ignis:1', 'Ignis:2', 'Ignis:3', 'Aquilo:1', 'Aquilo:2', 'Aquilo:3', 'Sylvi:1', 'Sylvi:2', 'Sylvi:3',
+      'Magmor:2', 'Nébulo:3', 'Bronti:3', 'Voltik:3', 'Zaptor:2', 'Terrak:1', 'Granito:2', 'Glacius:2', 'Cryon:3', 'Polektor:2'
+    ]) }),
+    // Protetor de Sequência: gasto sozinho num dia sem foco. O dia não conta, mas a sequência continua.
+    freeze: Object.freeze({ price: 50, max: 2, start: 1 }),
+    // Prêmios da sequência; depois do último marco, `after.prize` a cada `after.every` dias. Molduras: uma vez por conta.
+    streak: Object.freeze({
+      milestones: Object.freeze({
+        3: Object.freeze({ brilhos: 3, item: 'curativo' }), 7: Object.freeze({ brilhos: 20, gold: 50 }), 14: Object.freeze({ egg: true }),
+        21: Object.freeze({ brilhos: 10, chest: true }), 30: Object.freeze({ brilhos: 30, egg: true, frame: 'prata' }),
+        60: Object.freeze({ brilhos: 40, egg: true, chest: true }), 100: Object.freeze({ brilhos: 100, frame: 'ouro' })
+      }),
+      after: Object.freeze({ every: 30, prize: Object.freeze({ brilhos: 40, egg: true }) })
+    }),
+    // Prêmios das missões (rules/goals.js).
+    missions: Object.freeze({ day: Object.freeze({ gold: 10, brilhos: 1 }), week: Object.freeze({ brilhos: 5 }), month: Object.freeze({ brilhos: 15, chest: true }) }),
     platinumRarity: Object.freeze({ Prata: 80, Ouro: 20 }),
     // Níveis do monstro que abrem cada espaço de carta de efeito.
     cardSlotLevels: Object.freeze([5, 15, 30]),

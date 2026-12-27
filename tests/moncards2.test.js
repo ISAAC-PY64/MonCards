@@ -259,19 +259,23 @@ test('MonCards2, servidor: amigos do MonCards aparecem sozinhos; torcida e duelo
   assert.deepEqual(social.incoming.map(person => person.username), ['duda']);
   await assert.rejects(w.act('ana', 'friend.duel', { username: 'bia' }), /ainda não começou/);
   for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
-  await w.act('ana', 'profile.set', { monster: 'Ignis', variant: '3' });
+  const mine = w.store.db.states.ana.state.profile;
+  const other = ['1', '2', '3'].find(variant => variant !== mine.variant);
+  await assert.rejects(w.act('ana', 'profile.set', { monster: 'Ignis', variant: other }), /ainda não tem esta capa/);
+  await w.act('ana', 'profile.set', mine);
   await assert.rejects(w.act('ana', 'profile.set', { monster: 'Sylvi', variant: '1' }), Server.ServerError);
   await assert.rejects(w.act('ana', 'friend.duel', { username: 'caio' }), /precisam ser amigos/);
   await w.act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
   await assert.rejects(w.act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' }), /já torceu/);
   ({ social } = await w.act('bia', 'social'));
   assert.deepEqual(social.received, [{ username: 'ana', cheer: 'foco' }]);
-  assert.equal(social.friends.find(person => person.username === 'ana').profile.variant, '3');
-  const before = JSON.stringify(w.store.db.states.ana);
+  assert.equal(social.friends.find(person => person.username === 'ana').profile.variant, mine.variant);
+  const kept = () => { const { stats, badges, inbox, ...rest } = w.store.db.states.ana.state; return JSON.stringify(rest); };
+  const before = kept();
   const { result } = await w.act('ana', 'friend.duel', { username: 'bia' });
   assert.equal(result.size, 1);
   assert.equal(result.score.wins + result.score.losses, 1);
-  assert.equal(JSON.stringify(w.store.db.states.ana), before, 'o duelo não gasta nem dá nada');
+  assert.equal(kept(), before, 'o duelo não gasta nem dá nada: só conta para a conquista');
   const seen = (await w.act('bia', 'social')).social.duels.ana;
   assert.deepEqual(seen, { wins: result.score.losses, losses: result.score.wins }, 'o placar é o mesmo dos dois lados');
 });
@@ -409,18 +413,20 @@ test('MonCards2: foco encerrado sem conexão entra depois, só com o tempo que f
   assert.equal(p.act('focus.finish', { minutes: 30 }).minutes, 12, 'o aparelho nunca aumenta o tempo');
 });
 
-test('MonCards2, notificações: hora certa, silêncio à noite e sem repetir o lembrete do MonCards', () => {
+test('MonCards2, notificações: hora certa, silêncio à noite e sem susto para quem tem Protetor', () => {
   const at = (hour, minute = 0) => Date.UTC(2027, 0, 10, hour, minute);
-  const base = { timeZone: 'UTC', settings: {}, started: true, streak: { count: 0, lastDate: null }, day: { date: '2027-01-09', minutes: 50 }, focus: null, otherApp: false };
+  const base = { timeZone: 'UTC', settings: {}, started: true, streak: { count: 0, lastDate: null }, day: { date: '2027-01-09', minutes: 50 }, focus: null, freezes: 0 };
   const due = (change, now) => Notices.dueReminder({ ...base, ...change }, now);
   assert.equal(due({}, at(17, 59)), null);
   assert.deepEqual([due({}, at(18)).kind, due({}, at(18)).app], ['study', 2]);
   assert.equal(due({}, at(20)), null, 'só até 2 horas depois do horário');
-  for (const change of [{ otherApp: true }, { started: false }, { day: { date: '2027-01-10', minutes: 5 } }, { settings: { notifications: { study: false } } }]) assert.equal(due(change, at(18)), null);
+  for (const change of [{ started: false }, { day: { date: '2027-01-10', minutes: 5 } }, { settings: { notifications: { study: false } } }]) assert.equal(due(change, at(18)), null);
   const streak = { streak: { count: 4, lastDate: '2027-01-09' }, day: { date: '2027-01-10', minutes: 12 } };
   assert.match(due(streak, at(20)).body, /Foque 8 min/);
   assert.match(due({ ...streak, settings: { language: 'en' } }, at(20)).title, /4-day streak/);
   assert.equal(due(streak, at(22)), null);
+  assert.equal(due({ ...streak, freezes: 1 }, at(20)), null, 'com Protetor, a sequência não acaba hoje');
+  assert.match(due({ ...streak, freezes: 1, streak: { count: 4, lastDate: '2027-01-08' } }, at(20)).title, /4/, 'o último Protetor já cobre ontem: hoje corre risco');
   const focus = { focus: { minutes: 30, startedAt: at(15) } };
   assert.equal(due(focus, at(15, 30)), null, 'espera o app aberto encerrar sozinho');
   assert.equal(due(focus, at(15, 31)).tag, 'mc2-focus');
@@ -492,7 +498,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/avisos', 'js/arena', 'js/map', 'rules/game', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/map', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -748,4 +754,183 @@ test('MonCards2: o replay refaz a luta igual, e nunca mostra outra no lugar', ()
     assert.ok(JSON.stringify(p.state.stops[stop.id].replays).length < 2200, 'o progresso não pode pesar');
   }
   assert.ok(lost > 5 && count - lost > 20, `${count} lutas, ${lost} perdidas`);
+});
+
+// ---------- Brilhos, capas, Protetor, prêmios da sequência, missões e conquistas ----------
+
+const Goals = require('../MonCards2/rules/goals.js');
+const fights = data.region.stops.filter(stop => stop.kind === 'fight');
+// Equipe muito forte, para as lutas serem sempre vencidas.
+function strong(p) {
+  p.state.monsters[0].level = N.maxMonsterLevel;
+  p.state.energyPoints = 1e9;
+  return p;
+}
+
+test('MonCards2: Brilhos do foco contam os minutos do dia, até 120', () => {
+  assert.equal(G.focusBrilhos(20, 0), 1);
+  assert.equal(G.focusBrilhos(10, 10), 1, 'dois focos curtos valem o mesmo que um longo');
+  assert.equal(G.focusBrilhos(240, 0), 6);
+  assert.equal(G.focusBrilhos(60, 120), 0);
+  const p = player().start();
+  p.state.missions = {};
+  const { brilhos } = p.focus(40);
+  assert.equal(brilhos, 2);
+});
+
+test('MonCards2: 1 Brilho a cada 2 vitórias normais, e a capa surpresa só entra na loja', () => {
+  const p = strong(player().start());
+  const got = [];
+  const [stop] = fights;
+  for (const id of stop.after) p.state.stops[id] = { wins: 0, seen: [], done: true, platinum: false, platinumSeen: false };
+  for (const _ of stop.fights) {
+    p.state.missions = {};
+    const { won, rewards } = p.act('stop.fight', { stop: stop.id });
+    assert.ok(won);
+    got.push(rewards.brilhos || 0);
+    if (rewards.cover) assert.ok(p.state.covers.open.includes(rewards.cover) && !p.state.covers.owned.includes(rewards.cover));
+  }
+  assert.deepEqual(got.slice(0, 3), [0, 1, 0]);
+  const [first, second] = [data.region.stops.find(item => item.id === 20), data.region.stops.find(item => item.id === 33)];
+  assert.deepEqual([first.reward.brilhos, second.reward.brilhos, N.rewards.platinum.brilhos], [8, 10, 3]);
+});
+
+test('MonCards2: a capa do primeiro monstro é grátis; as outras são liberadas e custam Brilhos', () => {
+  const p = player().start();
+  const own = G.coverOf('Ignis', p.state.monsters[0].variant);
+  assert.deepEqual(p.state.covers, { owned: [own], open: [] });
+  assert.ok(N.covers.list.length === 19 && !N.covers.list.some(cover => cover.startsWith('GranitoNormal') || cover === 'Costantheon:3'));
+  p.state.xp = N.player.levels[5];
+  p.state.freeEggs = 1;
+  const { monster } = p.act('shop.egg');
+  const cover = p.state.covers.open[0] || own;
+  assert.equal(cover.split(':')[0], monster.id);
+  p.state.covers.open = ['Sylvi:1'];
+  p.state.brilhos = 19;
+  assert.throws(() => p.act('cover.buy', { cover: 'Sylvi:1' }), /Faltam 1 Brilhos/);
+  assert.throws(() => p.act('cover.buy', { cover: 'Magmor:1' }), /não foi liberada/);
+  assert.throws(() => p.act('profile.set', { monster: 'Sylvi', variant: '1' }), /ainda não tem esta capa/);
+  p.state.brilhos = 20;
+  p.act('cover.buy', { cover: 'Sylvi:1' });
+  p.act('profile.set', { monster: 'Sylvi', variant: '1' });
+  assert.equal(p.state.brilhos, 0);
+  assert.throws(() => p.act('cover.buy', { cover: 'Sylvi:1' }), /já tem esta capa/);
+});
+
+test('MonCards2: o Protetor salva a sequência, só é gasto quando cobre a falta inteira e vai até 2', () => {
+  const p = player().start();
+  assert.equal(p.state.freezes, 1);
+  p.focus(20);
+  p.nextDay(); p.nextDay();
+  assert.equal(G.streakNow(p.state, p.ctx()), 1, 'a tela já mostra a sequência salva');
+  const { result } = G.applyAction(p.state, 'talk.seen', { id: 'boas-vindas' }, p.ctx());
+  assert.ok(result);
+  assert.equal(p.focus(20).streak, 2, 'o dia protegido não soma');
+  assert.equal(p.state.freezes, 0);
+  assert.equal(p.state.inbox.filter(news => news.freeze).length, 1);
+  p.nextDay(); p.nextDay();
+  assert.equal(p.focus(20).streak, 1, 'sem Protetor, quebra');
+  Object.assign(p.state, { freezes: 1, xp: N.player.levels[1], gold: 100 });
+  p.act('shop.freeze');
+  assert.equal(p.state.gold, 100 - 50);
+  p.state.gold = 100;
+  assert.throws(() => p.act('shop.freeze'), /máximo/);
+  for (let day = 0; day < 4; day++) p.nextDay();
+  assert.equal(p.focus(20).streak, 1);
+  assert.equal(p.state.freezes, 2, 'três dias parados: nenhum é gasto à toa');
+  const mine = { count: 5, lastDate: '2027-01-10', frozen: ['2027-01-08'] };
+  assert.equal(G.duoStreak(mine, { count: 6, lastDate: '2027-01-10' }, '2027-01-09'), 5, 'o dia protegido não conta para a dupla nem a separa');
+});
+
+test('MonCards2, servidor: abrir o jogo grava o uso do Protetor uma vez só', async () => {
+  const w = world(['ana']);
+  await w.begin('ana');
+  await w.focus('ana', 20);
+  w.now += 2 * 86400000;
+  for (let i = 0; i < 2; i++) {
+    const { state } = await w.act('ana', 'load', { timeZone: 'America/Sao_Paulo' });
+    assert.deepEqual([state.freezes, state.streak.count, state.inbox.filter(news => news.freeze).length], [0, 1, 1]);
+  }
+  assert.equal(w.store.db.states.ana.state.freezes, 0);
+});
+
+test('MonCards2: prêmios da sequência nos dias combinados, sem repetir moldura', () => {
+  assert.deepEqual([3, 7, 14, 21, 30, 60, 100].map(days => Goals.streakPrize(days)), [
+    { brilhos: 3, item: 'curativo' }, { brilhos: 20, gold: 50 }, { egg: true }, { brilhos: 10, chest: true },
+    { brilhos: 30, egg: true, frame: 'prata' }, { brilhos: 40, egg: true, chest: true }, { brilhos: 100, frame: 'ouro' }]);
+  assert.deepEqual([4, 101, 129, 131].map(Goals.streakPrize), [null, null, null, null]);
+  assert.deepEqual([130, 160].map(Goals.streakPrize), Array(2).fill({ brilhos: 40, egg: true }));
+  const p = player().start();
+  for (const _ of [1, 2]) {
+    p.state.streak = { count: 29, lastDate: p.yesterday };
+    p.state.missions = {};
+    const brilhos = p.state.brilhos;
+    p.focus(20);
+    assert.equal(p.state.brilhos, brilhos + 1 + 30);
+    p.nextDay();
+  }
+  assert.deepEqual(p.state.frames, ['prata']);
+  assert.equal(p.state.freeEggs, 2);
+});
+
+test('MonCards2: missões iguais no servidor e na tela, justas com o prazo e pagas uma vez', () => {
+  const p = player().start();
+  p.act('talk.seen', { id: 'boas-vindas' });
+  const again = G.newDay({ ...structuredClone(p.state), missions: {} }, p.today, data);
+  assert.deepEqual(again.missions, p.state.missions);
+  for (const [period, days] of [['week', 7], ['month', 31]]) assert.ok(Goals.MISSIONS[period].every(item => item.days <= days));
+  const seen = new Set();
+  for (let account = 0; account < 300; account++) for (const today of ['2027-01-04', '2027-01-10', '2027-01-31']) {
+    const state = Goals.refreshMissions({ ...structuredClone(p.state), createdAt: account * 977, missions: {} }, today, data, false);
+    for (const period of Goals.PERIODS) {
+      const { id } = state.missions[period];
+      if (!id) { assert.notEqual(period, 'day'); continue; }
+      seen.add(id);
+      assert.ok(Goals.missionById(period, id).days <= Goals.daysLeft(period, today), `${id} em ${today}`);
+      assert.notEqual(id, 'd-torcida', 'sem amigos, nada de torcida');
+    }
+  }
+  assert.ok(seen.size >= 10, 'todas aparecem para alguém');
+  const done = structuredClone(p.state);
+  for (const stop of data.region.stops) done.stops[stop.id] = { wins: 9, seen: [], done: true, platinum: true, platinumSeen: true };
+  for (let account = 0; account < 200; account++) {
+    const { missions } = Goals.refreshMissions({ ...structuredClone(done), createdAt: account, missions: {} }, '2027-02-01', data, true);
+    for (const period of Goals.PERIODS) assert.notEqual(Goals.missionById(period, missions[period].id).metric, 'wins', 'mapa vencido: nada de missão de luta');
+  }
+  p.state.missions = { day: { key: p.today, id: 'd-foco30', value: 0, done: false } };
+  const { gold, brilhos } = p.state;
+  p.focus(30);
+  assert.ok(p.state.missions.day.done);
+  assert.deepEqual([p.state.gold - gold, p.state.brilhos - brilhos], [15 + 10, 1 + 1]);
+  p.focus(30);
+  assert.equal(p.state.inbox.filter(news => news.mission === 'd-foco30').length, 1);
+  assert.equal(p.state.stats.missions, 1);
+});
+
+test('MonCards2: 30 conquistas; quem ganhou não perde, e o aviso some depois de visto', () => {
+  assert.equal(Goals.BADGES.length, 30);
+  assert.equal(new Set(Goals.BADGES.map(item => item.id)).size, 30);
+  const p = player().start();
+  p.focus(60);
+  assert.equal(p.state.badges.maratona, 1);
+  p.state.stats.maxDay = 0;
+  const ids = p.state.inbox.map(news => news.id);
+  assert.ok(ids.includes('badge:maratona:1'));
+  p.act('inbox.clear', { ids });
+  assert.deepEqual([p.state.inbox.length, p.state.badges.maratona], [0, 1]);
+});
+
+test('MonCards2: contas de antes abrem com tudo, e quem usava uma capa fica com ela', () => {
+  const p = player().start();
+  const old = structuredClone(p.state);
+  for (const key of ['brilhos', 'winRest', 'covers', 'freezes', 'frames', 'stats', 'badges', 'missions', 'inbox']) delete old[key];
+  Object.assign(old, { profile: { monster: 'Magmor', variant: '1' }, totalMinutes: 700, streak: { count: 8, lastDate: p.today } });
+  old.monsters.push({ instanceId: 'x', id: 'Sylvi', level: 3, xp: 0, variant: '2', equipment: [] });
+  const next = G.upgradeState(old, data);
+  assert.deepEqual([next.brilhos, next.freezes, next.frames], [0, 1, []]);
+  assert.deepEqual(next.covers, { owned: [G.coverOf('Ignis', old.monsters[0].variant), 'Magmor:1'], open: ['Sylvi:2'] });
+  assert.deepEqual([next.badges.foco, next.badges.chama], [1, 1]);
+  assert.deepEqual(G.upgradeState(next, data), next, 'abrir de novo não muda nada');
+  p.state = old;
+  p.act('profile.set', { monster: 'Magmor', variant: '1' });
 });

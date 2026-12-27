@@ -343,7 +343,8 @@
    "reward": {
     "xp": 30,
     "gold": 50,
-    "card": "Prata"
+    "card": "Prata",
+    "brilhos": 5
    },
    "part": 1,
    "cost": 1,
@@ -957,7 +958,8 @@
    ],
    "reward": {
     "xp": 40,
-    "gold": 75
+    "gold": 75,
+    "brilhos": 8
    },
    "part": 2,
    "cost": 3,
@@ -1648,7 +1650,8 @@
    ],
    "reward": {
     "xp": 60,
-    "gold": 100
+    "gold": 100,
+    "brilhos": 10
    },
    "part": 3,
    "cost": 5,

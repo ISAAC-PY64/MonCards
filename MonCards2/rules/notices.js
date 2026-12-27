@@ -18,15 +18,15 @@
     pt: {
       focus: ['Foco concluído!', 'Volte para receber a energia e o XP dos seus monstros.'],
       study: ['Hora de focar', 'Seus monstros estão prontos para treinar com você.'],
-      streak: (count, missing) => [`Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`, `Foque ${missing} min no MonCards2 para não perder a sequência.`],
-      message: name => ['Mensagem nova', `${name} mandou uma mensagem no MonCards2.`],
+      streak: (count, missing) => [`Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`, `Foque ${missing} min no MonCards para não perder a sequência.`],
+      message: name => ['Mensagem nova', `${name} mandou uma mensagem no MonCards.`],
       cheer: (name, cheer) => [`${name} torceu por você`, cheer.text]
     },
     en: {
       focus: ['Focus complete!', 'Come back to collect the energy and your monsters’ XP.'],
       study: ['Time to focus', 'Your monsters are ready to train with you.'],
-      streak: (count, missing) => [`Your ${count}-day streak ends today`, `Focus ${missing} min on MonCards2 to keep your streak.`],
-      message: name => ['New message', `${name} sent you a message on MonCards2.`],
+      streak: (count, missing) => [`Your ${count}-day streak ends today`, `Focus ${missing} min on MonCards to keep your streak.`],
+      message: name => ['New message', `${name} sent you a message on MonCards.`],
       cheer: (name, cheer) => [`${name} cheered for you`, cheer.en]
     }
   };
@@ -42,8 +42,7 @@
   const isQuiet = (now, timeZone) => { const hour = localHour(now, timeZone); return hour >= QUIET_START || hour < QUIET_END; };
   const notice = (day, kind, limit, section, [title, body], tag = kind) => ({ app: 2, kind, day, limit, tag, section, title, body });
 
-  // player: { timeZone, settings, started, streak, day, focus, otherApp }
-  // otherApp: o MonCards foi usado por último; então é ele quem manda o lembrete de estudo.
+  // player: { timeZone, settings, started, streak, freezes, day, focus }
   function dueReminder(player, now) {
     if (!player.started || isQuiet(now, player.timeZone)) return null;
     const { today, yesterday } = G.daysIn(now, player.timeZone);
@@ -57,12 +56,15 @@
     }
     const hour = localHour(now, player.timeZone);
     const minutes = player.day?.date === today ? player.day.minutes : 0;
-    const count = player.streak?.count || 0;
-    if (settings.streak && count > 0 && player.streak.lastDate === yesterday && hour >= STREAK_HOUR) {
+    // Com um Protetor já cobrindo os dias parados, a sequência também está valendo.
+    const { streak } = G.coveredStreak(player, yesterday);
+    const count = streak?.count || 0;
+    // Quem ainda tem Protetor para amanhã não perde a sequência hoje: o aviso não sai, para nunca dizer o que não é verdade.
+    const spare = (player.freezes || 0) - G.coveredStreak(player, yesterday).used;
+    if (settings.streak && count > 0 && spare < 1 && streak.lastDate === yesterday && hour >= STREAK_HOUR) {
       return notice(today, 'mc2-streak', 1, 'focar', texts.streak(count, Math.max(1, N.focus.streakMinutes - minutes)));
     }
-    // O tipo "study" é o mesmo do MonCards: juntos, os dois apps mandam no máximo um lembrete por dia.
-    if (settings.study && !player.otherApp && !minutes && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) return notice(today, 'study', 1, 'focar', texts.study);
+    if (settings.study && !minutes && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) return notice(today, 'study', 1, 'focar', texts.study);
     return null;
   }
 

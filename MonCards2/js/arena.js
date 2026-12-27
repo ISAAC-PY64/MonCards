@@ -4,7 +4,7 @@
 // Cópia adaptada de MonCards/js/battle.js; os efeitos e as animações são os mesmos arquivos do MonCards.
 
 const Battle = { replay: null, playback: 0, speed: 1, stage: null };
-const BOSS_SCALE = 2;
+const BOSS_SCALE = 3;
 
 const Anim = MonCardsAnimator;
 const Fx = MonCardsBattleFx;
@@ -230,8 +230,8 @@ function buildStage() {
     element.innerHTML = plateHtml(monster);
     const sprite = Anim.createSprite({ image, alt: '', element: monster.element });
     // Tamanho da arte na arena, por espécie (só aparência; escala uniforme, entre 0,5 e 1,6).
-    // O chefe fica bem maior, sempre com escala uniforme.
-    const scale = (Number(definition?.battleScale) || 1) * (monster.boss ? BOSS_SCALE : 1);
+    // O chefe fica bem maior, sempre com escala uniforme, e não usa o tamanho da espécie: todos têm o mesmo.
+    const scale = monster.boss ? BOSS_SCALE : Number(definition?.battleScale) || 1;
     if (scale !== 1) sprite.style.setProperty('--art-scale', String(scale));
     element.append(sprite);
     stage.unitsBox.append(element);
@@ -270,11 +270,13 @@ function layoutStage() {
   }
   for (const unit of stage.units.values()) fitPlateName(unit.element.querySelector('.bf-name'));
   // Monstro grande no fundo da arena: a plaquinha desce até caber, para o nome não ser cortado no alto.
-  for (const { element } of stage.units.values()) {
+  for (const { element, monster } of stage.units.values()) {
     const plate = element.querySelector('.bf-plate');
     plate.style.top = plate.style.left = plate.style.zIndex = '';
     const above = 4 - (element.offsetTop - element.offsetHeight + plate.offsetTop);
     if (above > 0) { plate.style.top = `${Math.ceil(above)}px`; plate.style.zIndex = '1'; }
+    // O chefe olha para a esquerda: sem espaço em cima, a plaquinha vai para o canto direito e não cobre a cabeça.
+    if (above > 0 && monster.boss) plate.style.left = `${Math.max(0, Math.floor(rect.right - plate.getBoundingClientRect().right - 6))}px`;
   }
   // Em tela pequena, as plaquinhas de quem espera se afastam para os lados se a do ativo encostar nelas.
   if (kind === 'tall') {

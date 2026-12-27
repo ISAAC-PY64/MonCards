@@ -58,7 +58,7 @@ const PushNotices = {
       if (this.mark().split('|')[0] !== Net.userId) { if (subscription) await subscription.unsubscribe(); return; }
       if (subscription && this.mark() === `${Net.userId}|${subscription.endpoint}`) this.subscribed = true;
       else await this.register();
-    } catch (error) { console.warn('MonCards2: notificações', error); }
+    } catch (error) { console.warn('MonCards: notificações', error); }
   },
 
   async enable() {
@@ -76,7 +76,7 @@ const PushNotices = {
         await Net.game('push.unsubscribe', { endpoint: subscription.endpoint }).catch(() => {});
         await subscription.unsubscribe();
       }
-    } catch (error) { console.warn('MonCards2: notificações', error); }
+    } catch (error) { console.warn('MonCards: notificações', error); }
     this.subscribed = false;
     this.setMark('');
   }
@@ -96,7 +96,7 @@ function noticesHtml() {
   const settings = MC2Notices.settingsOf(App.state.settings);
   const check = (key, label) => `<label class="check"><input type="checkbox" data-notice="${key}" ${settings[key] ? 'checked' : ''}> ${label}</label>`;
   return `<section class="notices"><h3>Notificações</h3><p class="muted">${text}</p>
-    ${on ? `${check('focus', 'Avisar quando o foco terminar')}${check('friends', 'Avisar sobre mensagens e torcida dos amigos')}${check('streak', 'Avisar à noite quando a sequência for acabar')}${check('study', 'Lembrar de focar, se eu ainda não foquei no dia')}
+    ${on ? `${check('focus', 'Avisar quando o foco terminar')}${check('friends', 'Avisar sobre convites, mensagens e torcida dos amigos')}${check('streak', 'Avisar à noite quando a sequência for acabar')}${check('study', 'Lembrar de focar, se eu ainda não foquei no dia')}
       <label class="notice-hour">Horário do lembrete <select data-notice="hour" ${settings.study ? '' : 'disabled'}>${MC2Notices.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${MonCardsI18n.lang === 'en' ? `${hour}:00` : `${hour} h`}</option>`).join('')}</select></label>
       <p class="muted">Nada é enviado das 22 h às 8 h.</p><button class="btn alt" type="button" data-act="notices-off">Desativar neste aparelho</button>`
     : ['default', 'granted'].includes(permission) ? '<button class="btn" type="button" data-act="notices-on">Ativar notificações</button>' : ''}</section>`;
@@ -105,7 +105,7 @@ const redrawAccount = () => { if (App.sheet?.kind === 'conta') drawSheet(); };
 
 const noticeHandlers = {
   async 'notices-on'() {
-    try { await PushNotices.enable(); } catch (error) { console.warn('MonCards2: notificações', error); toast('Não foi possível ativar as notificações neste aparelho.'); }
+    try { await PushNotices.enable(); } catch (error) { console.warn('MonCards: notificações', error); toast('Não foi possível ativar as notificações neste aparelho.'); }
     redrawAccount();
   },
   async 'notices-off'() { await PushNotices.disable(); toast('Notificações desativadas neste aparelho.'); redrawAccount(); }
@@ -116,6 +116,8 @@ document.addEventListener('change', async event => {
   const key = target.dataset?.notice;
   if (!key) return;
   if (await act('settings.notifications', { [key]: key === 'hour' ? Number(target.value) : target.checked })) toast('Preferência salva.');
+  // Os convites de amizade saem da função "game", que tem a própria preferência.
+  if (key === 'friends' && Net.mode === 'online') Net.game('settings.notifications', { battle: target.checked }).catch(() => {});
   redrawAccount();
 });
 

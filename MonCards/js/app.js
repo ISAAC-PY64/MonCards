@@ -21,8 +21,6 @@ const App = {
   activity: null,
   view: 'inicio',
   authView: 'login',
-  // Escolha entre MonCards e MonCards2 depois de entrar; toApp2: veio do MonCards2 para fazer login.
-  chooseApp: false, toApp2: false,
   authNotice: '',
   recovery: false,
   loadingUser: null,
@@ -41,8 +39,6 @@ const App = {
   cardReveal: null,
   // Prêmio de sequência recém-ganho, para o aviso na tela: { days, coins, cards, cosmetic, egg }.
   streakReward: null,
-  // Convite para o MonCards2, mostrado uma vez por aparelho ao abrir o MonCards.
-  app2Notice: false,
   selectedMonster: null,
   evolutions: [],
   // Ovo que acabou de ser aberto ({ type }): mostra a animação antes da carta.
@@ -771,7 +767,20 @@ async function claimStreakEggs() {
   if (result?.eggs?.length) { App.streakReward = { egg: result.eggs[0] }; render(); }
 }
 
-const APP2_URL = '../MonCards2/index.html';
+// O jogo é só o de MonCards2/ (27/12/2026). Esta página cuida do acesso (entrar, criar conta, nova senha, perfil) e manda
+// para lá. As telas antigas só abrem no modo local, para desenvolvimento.
+const GAME_URL = '../MonCards2/index.html';
+const GAME_TRIES = 'moncards-entrada';
+// Devolve false se a pessoa está indo e voltando entre as duas páginas (a conta abre aqui, mas não lá).
+function openGame() {
+  try {
+    const recent = JSON.parse(sessionStorage.getItem(GAME_TRIES) || '[]').filter(at => Date.now() - at < 30000);
+    if (recent.length >= 3) { sessionStorage.removeItem(GAME_TRIES); return false; }
+    sessionStorage.setItem(GAME_TRIES, JSON.stringify([...recent, Date.now()]));
+  } catch { /* sem armazenamento, segue sem a contagem */ }
+  location.replace(GAME_URL + (App.gameSection ? `?secao=${encodeURIComponent(App.gameSection)}` : ''));
+  return true;
+}
 
 async function enterGame(session) {
   if (App.loadingUser === session.user.id) return;
@@ -781,6 +790,12 @@ async function enterGame(session) {
   renderMessage('Carregando seu perfil…');
   try {
     const player = await Backend.loadPlayer();
+    if (player && Backend.mode !== 'local') {
+      if (openGame()) return;
+      App.loadingUser = null;
+      renderMessage('Não foi possível abrir o jogo agora. Tente de novo em alguns minutos.', true);
+      return;
+    }
     if (player) {
       App.profile = player.profile;
       App.state = upgradedState(player.state);
@@ -806,10 +821,6 @@ async function enterGame(session) {
       App.profile = null;
       App.state = null;
     }
-    if (App.toApp2 && App.chooseApp && App.state) { location.replace(APP2_URL); return; }
-    // Quem está na tela de escolha já vê o MonCards2 ali.
-    if (App.chooseApp) app2NoticeSeen();
-    else if (App.state && !wasApp2NoticeSeen()) App.app2Notice = true;
     if (EndedStudy.saved && App.state && !App.studySummary) App.studySummary = { saved: true, elapsedMinutes: EndedStudy.saved.minutes, complete: EndedStudy.saved.complete };
     render();
     startTimerTick();
@@ -828,7 +839,7 @@ function leaveGame() {
     session: null, profile: null, state: null, version: null, stale: false, decks: [], flashcards: [], challenges: [],
     activity: null, view: 'inicio', authView: 'login', loadingUser: null, selectedMonster: null, evolutions: [],
     review: { queue: [], current: null, revealed: false, active: false, done: 0 },
-    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null, app2Notice: false,
+    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null,
     cardList: { query: '', deck: '', limit: 50 }, editing: null
   });
   clearInterval(App.timerTick);
@@ -882,7 +893,7 @@ function recoveryScreen() {
 function onboardingScreen() {
   const suggestion = (App.session.user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
   return `<section class="auth-card panel"><h1>Crie seu perfil de treinador</h1>
-    <p>O nome de usuário identifica você nas batalhas e não pode ser alterado depois.</p>
+    <p>O nome de usuário identifica você para os amigos e não pode ser alterado depois.</p>
     <form id="onboardingForm" class="auth-form">
       <label for="username">Nome de usuário</label>
       <input id="username" name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="De 3 a 20 letras sem acento, números ou _" value="${esc(suggestion)}" autocapitalize="none" autocomplete="username" spellcheck="false">
@@ -893,33 +904,6 @@ function onboardingScreen() {
     </form>
     <button class="link" type="button" data-sign-out>Sair</button><div class="auth-language">${languageSelect('authLanguage')}</div></section>`;
 }
-
-// Mesma conta e mesmos amigos nos dois apps; o progresso de cada um é separado.
-function chooseAppScreen() {
-  return `<section class="choose-app"><h1>Por onde você quer começar?</h1><div class="choose-app-grid">
-    <button class="choose-app-card" type="button" data-app="1"><img src="./Assets/Backgrounds/santuario.webp" alt=""><span><b translate="no">MonCards</b><small>Estude com cronômetro e flashcards, cuide do santuário e batalhe com outros jogadores.</small></span></button>
-    <a class="choose-app-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.</small></span></a></div>
-    <p>A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.</p></section>`;
-}
-// O convite só conta como visto quando a pessoa responde: se o site recarregar sozinho antes, ele volta.
-const APP2_NOTICE_KEY = 'moncards-app2-aviso';
-function wasApp2NoticeSeen() {
-  try { return localStorage.getItem(APP2_NOTICE_KEY) === '1'; } catch { return true; }
-}
-function app2NoticeSeen() {
-  App.app2Notice = false;
-  try { localStorage.setItem(APP2_NOTICE_KEY, '1'); } catch { /* sem armazenamento, o convite não aparece */ }
-}
-function app2NoticeDialog() {
-  return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog app2-notice" role="dialog" aria-modal="true" aria-labelledby="app2NoticeTitle" aria-describedby="app2NoticeText">
-    <img src="../MonCards2/art/capa.webp" alt="">
-    <h2 class="monster-reveal-heading" id="app2NoticeTitle">Conheça o MonCards2!</h2>
-    <div id="app2NoticeText"><p>Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.</p>
-    <p class="muted">A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.</p></div>
-    <a class="btn gold btn-block" href="${APP2_URL}" data-app2-open>Abrir o MonCards2</a>
-    <button class="btn alt btn-block" type="button" data-dismiss-app2>Continuar no MonCards</button></section></div>`;
-}
-const app2CardHtml = () => `<a class="app2-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Um mapa de aventuras movido pelo seu foco</small></span><strong>Jogar</strong></a>`;
 
 // ---------- telas do jogo ----------
 
@@ -1119,7 +1103,7 @@ function homeView() {
   const notice = incoming ? `<div class="panel notice notice-action"><b>${incoming === 1 ? 'Você tem 1 desafio de batalha aguardando.' : `Você tem ${incoming} desafios de batalha aguardando.`}</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : '';
   return `<div class="hm"><div class="hm-left">${safeHtml('a equipe', teamSceneHtml, '<div class="hm-stage is-empty"></div>')}</div>
     <div class="hm-right"><div class="hm-day">${safeHtml('o presente', giftHtml, '')}${notice}${safeHtml('os botões do Início', () => homeActionsHtml(isNew), '<button class="btn btn-block" type="button" data-view="estudar">Começar a estudar</button>')}
-      ${isNew ? safeHtml('os primeiros passos', firstStepsHtml, '') : ''}${app2CardHtml()}</div>
+      ${isNew ? safeHtml('os primeiros passos', firstStepsHtml, '') : ''}</div>
     ${side ? `<aside class="home-side" aria-label="${isNew ? 'Missões' : 'Missões e sequência'}">${side}</aside>` : ''}</div></div>`;
 }
 
@@ -1531,7 +1515,6 @@ function accountView() {
     <div class="panel"><div class="account-id"><span class="account-avatar" aria-hidden="true" translate="no">${esc(initialOf(App.profile.display_name))}</span>
         <div><h2 translate="no">${esc(App.profile.display_name)}</h2><small translate="no">@${esc(App.profile.username)} · ${esc(App.session.user.email || '—')}</small></div></div>
       <form id="renameForm"><label for="profileName">Nome de exibição</label><div class="field-row"><input id="profileName" name="displayName" maxlength="30" required value="${esc(App.profile.display_name)}"><button class="btn">Salvar</button></div></form>
-      <a class="btn alt btn-block" href="${APP2_URL}">Ir para o MonCards2</a>
       <button class="btn alt btn-block" data-sign-out>Sair desta conta</button>
       <p class="muted">Seu progresso fica salvo na conta e pode ser usado em qualquer aparelho.</p></div>
     ${safeHtml('as notificações', () => PushNotices.panelHtml(), '')}
@@ -1749,10 +1732,9 @@ function renderOverlay() {
   const discovery = App.state?.pendingDiscovery;
   const evolution = !discovery ? currentEvolution() : null;
   const streakReward = !discovery && !evolution ? App.streakReward : null;
-  const app2 = !discovery && !evolution && !streakReward && App.app2Notice && !studyFocusActive();
-  const cards = !discovery && !evolution && !streakReward && !app2 ? App.cardReveal : null;
-  const monster = !discovery && !evolution && !streakReward && !app2 && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
-  if (!discovery && !evolution && !streakReward && !app2 && !cards && !monster) {
+  const cards = !discovery && !evolution && !streakReward ? App.cardReveal : null;
+  const monster = !discovery && !evolution && !streakReward && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
+  if (!discovery && !evolution && !streakReward && !cards && !monster) {
     App.selectedMonster = null;
     if (renderedOverlayKey !== null) {
       root.innerHTML = '';
@@ -1775,7 +1757,6 @@ function renderOverlay() {
     ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
     : evolution ? `evolution:${evolution.instanceId}:${evolution.to}`
     : streakReward ? `streak:${JSON.stringify(streakReward)}`
-    : app2 ? 'app2'
     : cards ? `cards:${cards.cards.join(',')}`
     : `card:${monster.instanceId}:${JSON.stringify([monster.shine, brilhosNow(), monster.equipment, App.state.collection, monster.level, monster.xp, App.state.monsters.length])}`;
   if (key === renderedOverlayKey) return;
@@ -1808,11 +1789,6 @@ function renderOverlay() {
     requestAnimationFrame(() => root.querySelector('.streak-reward-dialog .btn')?.focus({ preventScroll: true }));
     return;
   }
-  if (app2) {
-    root.innerHTML = app2NoticeDialog();
-    requestAnimationFrame(() => root.querySelector('[data-app2-open]')?.focus({ preventScroll: true }));
-    return;
-  }
   if (cards) {
     root.innerHTML = cardRevealDialog(cards);
     requestAnimationFrame(() => root.querySelector('[data-dismiss-cards]')?.focus());
@@ -1837,7 +1813,6 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Escape' && App.streakReward && !App.state?.pendingDiscovery) { App.streakReward = null; render(); return; }
-  if (event.key === 'Escape' && App.app2Notice && $('#app2NoticeTitle')) { app2NoticeSeen(); render(); return; }
   if (event.key === 'Escape' && App.cardReveal && !App.state?.pendingDiscovery) { closeCardReveal(); return; }
   if (event.key === 'Escape' && App.selectedMonster && !App.state?.pendingDiscovery) {
     App.selectedMonster = null;
@@ -1947,7 +1922,6 @@ function render() {
   if (App.recovery) { nav.innerHTML = ''; paint(app, recoveryScreen(), 'recovery'); return; }
   if (!App.session) { nav.innerHTML = ''; paint(app, authScreen(), `auth:${App.authView}`); renderOverlaySafely(); return; }
   if (waiting) { nav.innerHTML = ''; paint(app, onboardingScreen(), 'onboarding'); return; }
-  if (App.chooseApp) { nav.innerHTML = ''; renderTabbar(); document.body.classList.remove('has-siblings'); paint(app, chooseAppScreen(), 'choose-app'); renderOverlaySafely(); return; }
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
   const invites = friendRequests().length;
   // A aba "Testes" só existe no modo local (Backend.devTools).
@@ -2016,7 +1990,6 @@ function renderOverlaySafely() {
     App.evolutions = [];
     App.cardReveal = null;
     App.streakReward = null;
-    App.app2Notice = false;
     App.selectedMonster = null;
     renderedOverlayKey = null;
     root.innerHTML = '';
@@ -2073,12 +2046,9 @@ async function rateCurrent(rating) {
 // ---------- eventos ----------
 
 document.addEventListener('click', async event => {
-  if (event.target.closest('[data-app2-open]')) { app2NoticeSeen(); return; }
   const target = event.target.closest('button, [data-monster-select], [data-close-backdrop], [data-hatch-tap]');
   if (!target) return;
   if (target.hasAttribute('data-hatch-tap')) { tapEgg(); return; }
-  if (target.hasAttribute('data-dismiss-app2')) { app2NoticeSeen(); render(); return; }
-  if (target.dataset.app === '1') { App.chooseApp = false; render(); return; }
   if (target.id === 'retryBoot') { location.reload(); return; }
   if (target.matches('[data-close-backdrop]') && event.target !== target) return;
   if (App.busy && target.tagName === 'BUTTON' && !target.matches('[data-view], [data-auth-view]')) return;
@@ -2313,7 +2283,6 @@ document.addEventListener('submit', async event => {
   if (form.id === 'loginForm') {
     if (submit) submit.disabled = true;
     try {
-      App.chooseApp = !App.invited;
       await Backend.auth.signIn(fields.email.trim(), fields.password);
       App.pendingEmail = null;
       App.authNotice = '';
@@ -2368,7 +2337,6 @@ document.addEventListener('submit', async event => {
     });
     if (App.state) {
       App.loadingUser = null;
-      App.chooseApp = !App.invited;
       await enterGame(App.session);
       toast('Perfil criado! Bem-vindo ao MonCards.');
     }
@@ -2725,9 +2693,7 @@ async function loadCatalogs() {
   // ?amigo=ana: link de convite de um jogador (js/amigos.js).
   const friendCode = params.get('amigo');
   if (friendCode) saveFriendLink(friendCode);
-  // Quem chega por um convite ou por uma notificação vai direto ao que tocou, sem a escolha do app.
-  App.invited = Boolean(friendCode || section);
-  App.toApp2 = params.get('app') === '2';
+  App.gameSection = section;
   if (section && (section in VIEWS || section in VIEW_ALIASES)) App.view = VIEW_ALIASES[section] || section;
 
   Backend.auth.onChange((event, session) => {
@@ -2760,15 +2726,13 @@ async function loadCatalogs() {
   }
   if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;
   else if (cameFromEmail && !session) App.authNotice = 'Seu e-mail foi confirmado. Entre com seu e-mail e senha.';
-  if (params.has('code') || tokenHash || params.has('error_description') || section || friendCode !== null || App.toApp2 || location.hash) {
+  if (params.has('code') || tokenHash || params.has('error_description') || section || friendCode !== null || params.has('app') || location.hash) {
     // Tira da barra de endereço só o que veio do link (e-mail ou notificação); o resto fica.
     const clean = new URLSearchParams(location.search);
     for (const key of ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description', 'secao', 'amigo', 'app']) clean.delete(key);
     history.replaceState(null, '', location.pathname + (clean.toString() ? `?${clean}` : ''));
   }
 
-  // Já estava logado e o MonCards2 mandou de volta: mostra a escolha, para nunca ficar indo e voltando.
-  if (session && App.toApp2) { App.toApp2 = false; App.chooseApp = true; }
   if (session && !App.recovery) await enterGame(session);
   else render();
 })();

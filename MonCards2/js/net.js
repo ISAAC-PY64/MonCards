@@ -5,7 +5,7 @@
 // - Local (localhost sem config.js): as mesmas regras (rules/server.js) no navegador, com pessoas de exemplo.
 //
 // Interface: mode, act(action, payload) -> { state, result?, social?, person?, now }, friend(action, { username, userId }),
-//   signOut(), name()   (erros: Error com .code)
+//   rename(nome), password(senha), deleteAccount(), signOut()   (erros: Error com .code)
 const MC2Net = (() => {
   const LOGIN = '../MonCards/index.html?app=2';
   const SAVE_KEY = 'moncards2-teste';
@@ -27,6 +27,9 @@ const MC2Net = (() => {
       // Ações do MonCards usadas daqui (inscrição do aparelho nas notificações).
       game: (action, payload) => backend.act(action, payload).then(answer => answer.result || {}),
       friend: (action, payload) => backend.act(`friend.${action}`, payload).then(answer => answer.result || {}),
+      async rename(displayName) { return (await this.game('player.rename', { displayName })).displayName; },
+      password: value => backend.auth.updatePassword(value),
+      deleteAccount() { return this.game('account.delete', { confirm: 'EXCLUIR' }); },
       signOut: () => backend.auth.signOut()
     };
   }
@@ -50,6 +53,7 @@ const MC2Net = (() => {
       },
       async friend(action, payload) { const answer = await store.friend(MC2Local.ME, action, payload); net.persist(); return answer; },
       async signOut() {},
+      async rename(displayName) { store.db.people[MC2Local.ME].displayName = displayName; net.persist(); return displayName; },
       // Só as ferramentas de teste escrevem o estado direto.
       put(state) { const row = store.db.states[MC2Local.ME]; store.db.states[MC2Local.ME] = { state: JSON.parse(JSON.stringify(state)), version: (row?.version || 0) + 1 }; net.persist(); }
     };

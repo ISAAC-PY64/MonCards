@@ -72,7 +72,7 @@ async function ask(request, onError = null) {
     // Sem resposta, o servidor pode ter feito o pedido: a tela é atualizada quando a conexão voltar.
     if (error.code === 'network') App.stale = true;
     else if (error.code !== 'wait') await reload().catch(() => {});
-    if (!error.code) console.error('MonCards2:', error);
+    if (!error.code) console.error('MonCards:', error);
     const message = error.message && (error.code || error instanceof MC2Server.ServerError || Net.mode === 'local') ? error.message : 'Algo deu errado aqui. Tente de novo.';
     if (onError && !['network', 'wait'].includes(error.code)) onError(message); else toast(message);
     return null;
@@ -134,12 +134,20 @@ setInterval(reconnect, 10000);
 function receive(answer) {
   if (answer?.now) App.clockOffset = answer.now - Date.now();
   // Uma resposta atrasada não pode apagar uma mudança mais nova.
-  if (answer?.state && !(answer.version < App.version)) { App.state = G.upgradeState(answer.state); App.version = answer.version; }
+  if (answer?.state && !(answer.version < App.version)) { App.state = G.upgradeState(answer.state, C); App.version = answer.version; }
   if (ended.saved && App.state?.focus?.startedAt === ended.saved.startedAt) App.state.focus = null;
   if (answer?.social) App.social = answer.social;
 }
 
 // Busca de novo o progresso e os amigos (outro aparelho pode ter mudado).
+// Os convites de amizade saem da função "game", que guarda o próprio idioma e fuso: manda só quando mudam.
+function syncAccount() {
+  if (Net.mode !== 'online') return;
+  const language = MonCardsI18n.lang, { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const key = 'moncards-conta', value = [Net.userId, language, timeZone].join('|');
+  try { if (localStorage.getItem(key) === value) return; } catch { return; }
+  Net.game('settings.language', { language }).then(() => Net.game('settings.timeZone', { timeZone })).then(() => localStorage.setItem(key, value)).catch(() => {});
+}
 async function reload() { receive(await Net.act('load', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, language: MonCardsI18n.lang })); App.loadedAt = Date.now(); }
 
 // Guardado aqui porque a janela aberta pode ser redesenhada com o aviso dentro dela.
@@ -234,7 +242,7 @@ function render() {
   if (key && (!document.activeElement || document.activeElement === document.body)) refocus(key);
 }
 function paint() {
-  const state = G.newDay(App.state, context().today);
+  const state = G.newDay(App.state, context().today, C);
   const focusing = Boolean(state.focus || state.demoStartedAt);
   const onboarding = !state.demoDone;
   document.documentElement.classList.toggle('is-focusing', focusing);
@@ -271,8 +279,8 @@ function hudHtml() {
   const streak = G.streakNow(state, context());
   return `<button class="hud-level" type="button" data-go="meunivel" aria-label="Seu nível: ${level}"><small>Nível</small><b>${level}</b><span class="hud-bar"><i style="width:${progress}%"></i></span></button>
     <div class="hud-item hud-energy" role="img" aria-label="${G.energyOf(state)} de energia">${BOLT}<b>${G.energyOf(state)}</b></div>
-    <div class="hud-item" role="img" aria-label="${state.gold} de ouro">${COIN}<b>${state.gold}</b></div>
-    <div class="hud-item" role="img" aria-label="Sequência de ${streak} dias">${FLAME}<b>${streak}</b></div>
+    <div class="hud-wallet"><span role="img" aria-label="${state.gold} de ouro">${COIN}<b>${state.gold}</b></span><span role="img" aria-label="${brilhosText(state.brilhos)}">${BRILHO}<b>${state.brilhos}</b></span></div>
+    <button class="hud-item hud-streak" type="button" data-go="sequencia" aria-label="Sequência de ${streak} dias">${FLAME}<b>${streak}</b></button>
     <button class="hud-dev" type="button" data-go="conta" aria-label="Conta e opções">${icon('menu')}</button>`;
 }
 
@@ -429,7 +437,8 @@ function focusGainHtml() {
   const points = G.pointsFor(App.minutes, G.minutesToday(App.state, context().today));
   const energy = Math.floor((App.state.energyPoints % N.energy.pointsPerEnergy + points) / N.energy.pointsPerEnergy);
   const gold = G.focusCoins(App.minutes, G.minutesToday(App.state, context().today));
-  return `${focusMainGain(energy)}${gold ? `<br>${COIN}<b>+${gold}</b> de ouro` : ''}`;
+  const brilhos = G.focusBrilhos(App.minutes, G.minutesToday(App.state, context().today));
+  return `${focusMainGain(energy)}${gold ? `<span class="gain-coins"><span>${COIN}<b>+${gold}</b> de ouro</span>${brilhos ? `<span>${BRILHO}<b>+${brilhos}</b> ${brilhos === 1 ? 'Brilho' : 'Brilhos'}</span>` : ''}</span>` : ''}`;
 }
 function focusMainGain(energy) {
   const resting = chosenRest();
@@ -494,7 +503,9 @@ function startFocusHtml() {
     <p class="focus-gain" id="focusGain">${focusGainHtml()}</p>
     <div class="start-bar"><button class="btn gold big" type="button" data-act="start-focus">Começar</button></div>${ended.saved ? `<p class="muted" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>
   <section class="panel"><h2>Hoje</h2><p><b>${formatDuration(today)}</b> de foco. ${streakLeft > 0 ? `Faltam ${streakLeft} min para a sequência de hoje.` : 'A sequência de hoje está garantida.'}</p>
-    <p class="muted">Agora, cada ${N.energy.pointsPerEnergy / tier.points} minutos dão 1 de energia. Ela vem mais devagar conforme o foco do dia aumenta; o XP dos monstros não muda.</p></section>`;
+    ${nextPrizeHtml()}
+    <p class="muted">Agora, cada ${N.energy.pointsPerEnergy / tier.points} minutos dão 1 de energia. Ela vem mais devagar conforme o foco do dia aumenta; o XP dos monstros não muda.</p></section>
+  ${missionsHtml()}`;
 }
 
 // ---------- mapa ----------
@@ -562,7 +573,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -580,7 +591,7 @@ function closeSheet() {
   sheet.close();
   sheet.innerHTML = '';
   render();
-  if (!App.pending.length) { refocus(App.opener); App.opener = null; }
+  if (!App.pending.length) { const { opener } = App; if (!showNews()) { refocus(opener); App.opener = null; } return; }
   // Prêmios em fila (ex.: subir de nível depois de vencer).
   if (App.pending.length) { const [kind, data] = App.pending.shift(); openSheet(kind, data); }
 }
@@ -640,10 +651,18 @@ function shopHtml() {
       <button class="btn gold" type="button" data-act="buy" data-item="${item.id}" ${open && state.gold >= item.price ? '' : 'disabled'} aria-label="Comprar ${esc(item.name)} por ${item.price} de ouro">${COIN}${item.price}</button></article>`).join('')}</div>`;
   return `<section class="collection"><h1>Loja</h1>    ${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
     <div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
-      ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" ${open ? '' : 'disabled'} aria-label="Abrir ovo grátis">Grátis</button>` : `<button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div>
+      ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" aria-label="Abrir ovo grátis">${state.freeEggs > 1 ? `Grátis ×${state.freeEggs}` : 'Grátis'}</button>` : `<button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div>
+    ${freezeHtml(open, missing)}
     <h2>Cura</h2><p class="muted">Use fora da luta, na aba Monstros ou antes de lutar.</p>${rows(N.care)}
     <h2>Para as lutas</h2><p class="muted">Itens de uso único: ajudam um monstro em uma luta e acabam, ganhando ou perdendo.</p>${rows(N.items)}
+    ${coversHtml(open)}
     ${repeatedHtml(open)}</section>`;
+}
+function freezeHtml(open, missing) {
+  const { freezes, gold } = App.state;
+  const full = freezes >= N.freeze.max;
+  return `<h2 id="protetor">Sequência</h2><div class="shop"><article class="shop-item">${SHIELD}<div><b>Protetor de Sequência</b><small>Se você passar um dia sem focar, ele é usado sozinho e a sequência continua</small><small class="muted">Você tem ${freezes}</small>${full ? `<small class="need">${N.freeze.max} é o máximo</small>` : missing(N.freeze.price)}</div>
+      <button class="btn gold" type="button" data-act="buy-freeze" ${open && !full && gold >= N.freeze.price ? '' : 'disabled'} aria-label="Comprar Protetor de Sequência por ${N.freeze.price} de ouro">${COIN}${N.freeze.price}</button></article></div>`;
 }
 
 // Cartas repetidas, como na Loja do MonCards: fica sempre uma de cada monstro, e as da equipe não entram.
@@ -667,7 +686,7 @@ function repeatedHtml(open) {
 }
 
 // Pergunta antes de algo que não se desfaz. `back`: janela que volta ao cancelar.
-const confirmSheet = ({ question, note, label }) => `<header class="sheet-head"><h2>${esc(question)}</h2></header><p>${esc(note)}</p>
+const confirmSheet = ({ question, note, label, image }) => `<header class="sheet-head"><h2>${esc(question)}</h2></header>${image ? `<div class="cover-show"><img src="${image}" alt=""></div>` : ''}<p>${esc(note)}</p>
   <div class="row"><button class="btn" type="button" data-act="confirm-no">Cancelar</button><button class="btn gold" type="button" data-act="confirm-yes">${esc(label)}</button></div>`;
 
 // Escolha do item da próxima luta: toca no item e depois em quem vai usar.
@@ -840,8 +859,8 @@ function tournamentSheet(stop, progress) {
     ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`)}`;
 }
 
-const championSheet = ({ gold, xp, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${mapArt('trofeu')}</div>
-    <p class="big-gain">${COIN}<b>+${gold}</b><span>de ouro</span></p>${cards.map(id => cardChip(cardDef(id))).join('')}<p>E mais <b>${xp} XP</b> de jogador.</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
+const championSheet = ({ gold, xp, brilhos, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${mapArt('trofeu')}</div>
+    <p class="big-gain">${COIN}<b>+${gold}</b><span>de ouro</span></p><p class="focus-gold">${BRILHO}<b>+${brilhos}</b> <span>Brilhos</span></p>${cards.map(id => cardChip(cardDef(id))).join('')}<p>E mais <b>${xp} XP</b> de jogador.</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
 
 const levelUpsHtml = list => (list?.length ? `<ul class="gains">${list.map(item => `<li>${esc(def(item.id).name)} subiu para o <b>nível ${item.to}</b></li>`).join('')}</ul>` : '');
 
@@ -861,13 +880,13 @@ function portalSheet() {
 function focusSheet(data) {
   return `<header class="sheet-head"><h2>${data.demo ? 'Muito bem!' : data.complete ? 'Foco concluído!' : 'Foco encerrado'}</h2></header>
     <p class="big-gain">${BOLT}<b>+${data.energy}</b><span>de energia</span></p>
-    ${data.gold ? `<p class="focus-gold">${COIN}<b>+${data.gold}</b> <span>de ouro</span></p>` : ''}
+    ${data.gold ? `<p class="focus-gold">${COIN}<b>+${data.gold}</b> <span>de ouro</span>${data.brilhos ? `${BRILHO}<b>+${data.brilhos}</b> <span>${data.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span>` : ''}</p>` : ''}
     <p>${data.demo ? '' : `${formatDuration(data.minutes)} de foco. `}${data.trained === 0 ? '' : `${data.rested?.length ? 'Cada monstro que treinou ganhou' : 'Cada monstro da equipe ganhou'} <b>${data.xp} XP</b>.`}</p>${levelUpsHtml(data.levelUps)}
     ${data.rested?.length ? `<div class="heal-now is-summary">${data.rested.map(item => { const monster = App.state.monsters.find(own => own.id === item.id && G.lifeOf(own) === item.to) || { id: item.id }; return `<figure>${healCard(monster, item.to < 1 ? 'rest' : 'full', item.to, item.from)}<figcaption><b>${esc(def(item.id).name)}</b><small>HP ${Math.round(item.from * 100)}% → ${Math.round(item.to * 100)}%</small>${item.xp ? `<small class="rest-xp">+${item.xp} XP</small>` : ''}</figcaption></figure>`; }).join('')}</div>` : ''}
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
     ${data.demo ? '<p>Agora, um treino antes da primeira luta!</p>' : ''}
-    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="to-map">Ir para o mapa</button></div>`;
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="to-map">Ir para o mapa</button>${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
 }
 
 function stopFocusSheet() {
@@ -877,7 +896,7 @@ function stopFocusSheet() {
 
 const UNLOCK_TEXT = {
   effectCards: 'Cartas de efeito para equipar nos monstros', secondSlot: '2º lugar na equipe', platinum: 'Lutas de platina nas paradas concluídas',
-  thirdSlot: '3º lugar na equipe', shop: 'Loja, com ovos, cura e itens para as lutas', freeEgg: '1 ovo grátis, esperando na Loja'
+  thirdSlot: '3º lugar na equipe', shop: 'Loja, com ovos, cura, itens para as lutas e capas', freeEgg: '1 ovo grátis, esperando na Loja'
 };
 // Aberta pelo nível, no alto da tela.
 function myLevelSheet() {
@@ -912,9 +931,9 @@ const BONUS_NAMES = { attack: 'ATQ', defense: 'DEF', hp: 'HP', speed: 'VEL', ele
 const bonusText = card => Object.entries(card.bonus).map(([key, value]) => `+${value}${['elementDamage', 'resistance'].includes(key) ? '%' : ''} ${BONUS_NAMES[key]}`).join(' · ');
 const cardChip = (card, inner = '') => `<div class="card-chip is-${RARITY_CLASS[card.rarity]}"><img src="./Assets/${esc(card.image)}" alt=""><div><b>${esc(card.name)}</b><small>${esc(bonusText(card))}</small></div>${inner}</div>`;
 
-function rewardSheet({ title, gold, cards = [], monster, item }) {
+function rewardSheet({ title, gold, brilhos, cards = [], monster, item }) {
   return `<header class="sheet-head"><h2>${esc(title)}</h2></header>
-    ${gold ? `<p class="big-gain">${COIN}<b>+${gold}</b><span>de ouro</span></p>` : ''}
+    ${gold ? `<p class="big-gain">${COIN}<b>+${gold}</b><span>de ouro</span></p>` : ''}${brilhos ? `<p class="focus-gold">${BRILHO}<b>+${brilhos}</b> <span>Brilhos</span></p>` : ''}
     ${cards.map(id => cardChip(cardDef(id))).join('')}
     ${item ? `<div class="card-chip">${itemIcon(item)}<div><b>${esc(G.itemById(item).name)}</b>${G.itemById(item).bonus ? `<small>${esc(G.itemById(item).text)}, em uma luta</small>` : `<small>${esc(G.itemById(item).text)}</small>`}</div></div>` : ''}
     ${monster ? `<div class="reveal-card">${monsterCard(monster, 'medium')}</div>` : ''}
@@ -994,7 +1013,7 @@ function feedHtml(monster) {
 
 // ---------- lutas ----------
 
-const cupSides = cup => ({ me: { icon: avatarHtml(G.profileOf(App.state)), name: social()?.me.displayName || MonCardsI18n.tr('Você') }, foe: { icon: npcFace(npcOf(cup.npc)), name: npcOf(cup.npc).name } });
+const cupSides = cup => ({ me: { icon: avatarHtml(myProfile()), name: social()?.me.displayName || MonCardsI18n.tr('Você') }, foe: { icon: npcFace(npcOf(cup.npc)), name: npcOf(cup.npc).name } });
 const fightTitle = (stop, key) => (stop.kind === 'tournament' ? stop.fights[key].round : stop.kind === 'boss' ? 'Chefe' : `Parada ${stop.id} · ${key === 'platinum' ? 'Platina' : `Luta ${key + 1}`}`);
 
 async function fight(id, platinum = false) {
@@ -1006,15 +1025,17 @@ async function fight(id, platinum = false) {
   const stop = G.stopById(C.region, id);
   const { won, rewards, done } = result;
   if (result.levelUp) App.pending.push(['nivel', result.levelUp]);
-  if (won && platinum) App.pending.push(['premio', { title: 'Platina conquistada!', gold: rewards.gold, cards: rewards.cards }]);
+  if (won && platinum) App.pending.push(['premio', { title: 'Platina conquistada!', gold: rewards.gold, brilhos: rewards.brilhos, cards: rewards.cards }]);
   const cup = stop.kind === 'tournament' ? { ...stop.fights[result.index], lines: C.tournament.fights[result.index] } : null;
   if (cup && done) {
     App.pending.unshift(['fala', { lines: C.tournament.champion, index: 0, label: 'Receber o prêmio', then: closeSheet, cup: true }], ['campeao', rewards]);
   }
+  // O presente vem por último, depois do nível e dos prêmios.
+  if (rewards?.cover) App.pending.push(['capa', { cover: rewards.cover }]);
   const cupLine = cup ? `<div class="npc-line">${npcFace(npcOf(cup.npc))}<p><b>${esc(npcOf(cup.npc).name)}:</b> ${esc(fillText(pickText(won ? cup.lines.win : cup.lines.lose)))}</p></div>` : '';
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
   const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
-    ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
+    ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   const healedHtml = won ? '<p>Sua equipe recuperou metade da vida.</p>' : '';
   const actionsHtml = won
@@ -1052,7 +1073,7 @@ function leaveBattle(nextStop) {
   closeReplay();
   render();
   if (App.view === 'mapa' && !nextStop) scrollToCurrent();
-  if (!nextStop && !App.pending.length) { refocus(App.opener); App.opener = null; }
+  if (!nextStop && !App.pending.length) { refocus(App.opener); App.opener = null; showNews(); }
   if (nextStop) App.pending.push(['parada', { id: nextStop }]);
   if (App.pending.length) { const [kind, data] = App.pending.shift(); openSheet(kind, data); }
 }
@@ -1062,27 +1083,48 @@ function leaveBattle(nextStop) {
 function accountSheet() {
   const me = App.social?.me || {};
   return `${closeButton}<header class="sheet-head"><h2>Conta</h2>${me.username ? `<small translate="no">${esc(me.displayName)} · @${esc(me.username)}</small>` : ''}</header>
-    <div class="account-links"><a class="btn gold" href="../MonCards/index.html">Ir para o MonCards</a>
-    <p class="muted">A conta e os amigos são os mesmos nos dois. O progresso de cada um é separado.</p>
+    <div class="account-links"><button class="btn alt" type="button" data-go="nome">Mudar o nome</button>${Net.mode === 'local' ? '' : '<button class="btn alt" type="button" data-go="senha">Alterar senha</button>'}
     <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
     <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
     <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
     ${noticesHtml()}
     ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
-    <button class="btn alt" type="button" data-act="reset-account">Recomeçar o MonCards2</button></div>`;
+    <button class="btn alt" type="button" data-act="reset-account">Recomeçar o jogo</button>
+    ${Net.mode === 'local' ? '' : '<button class="btn alt" type="button" data-go="excluir">Excluir conta</button>'}</div>`;
+}
+const renameSheet = () => `${closeButton}<header class="sheet-head"><h2>Mudar o nome</h2></header><form id="renameForm" class="account-form"><label for="newName">Nome que os amigos veem</label><input id="newName" name="displayName" maxlength="30" required autocomplete="off" value="${esc(App.social?.me.displayName)}"><p class="field-error" role="alert"></p><button class="btn gold big">Salvar</button></form>`;
+const passwordSheet = () => `${closeButton}<header class="sheet-head"><h2>Alterar senha</h2></header><form id="passwordForm" class="account-form"><label for="newPassword">Nova senha (mínimo 8 caracteres)</label><input id="newPassword" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><p class="field-error" role="alert"></p><button class="btn gold big">Salvar nova senha</button></form>`;
+const deleteSheet = () => `${closeButton}<header class="sheet-head"><h2>Excluir a conta?</h2></header><p>Isto apaga para sempre o seu perfil, os monstros, as capas, as conquistas, os amigos, as mensagens e tudo o que você tinha no MonCards antigo. Não dá para desfazer.</p>
+  <form id="deleteForm" class="account-form"><label for="deleteWord">Para confirmar, digite EXCLUIR</label><input id="deleteWord" name="word" autocomplete="off" autocapitalize="characters" spellcheck="false" required><p class="field-error" role="alert"></p><button class="btn alt big">Excluir minha conta</button></form>`;
+// Nome, senha e exclusão são da conta, a mesma do cadastro.
+async function submitAccount(form) {
+  const fields = Object.fromEntries(new FormData(form));
+  const problem = form.querySelector('.field-error');
+  const button = form.querySelector('.btn');
+  problem.textContent = '';
+  if (form.id === 'deleteForm' && !['EXCLUIR', MonCardsI18n.tr('EXCLUIR')].includes(fields.word.trim().toUpperCase())) { problem.textContent = 'Digite EXCLUIR para confirmar.'; return; }
+  button.disabled = true;
+  try {
+    if (form.id === 'renameForm') { App.social.me.displayName = (await Net.rename(fields.displayName.trim())) || fields.displayName.trim(); toast('Nome atualizado.'); openSheet('conta'); return; }
+    if (form.id === 'passwordForm') { await Net.password(fields.password); toast('Senha atualizada.'); openSheet('conta'); return; }
+    await Net.deleteAccount();
+    await PushNotices.disable();
+    await Net.signOut().catch(() => {});
+    location.replace(MC2Net.LOGIN);
+  } catch (error) { problem.textContent = error.code ? error.message : 'Algo deu errado aqui. Tente de novo.'; button.disabled = false; }
 }
 
 // ---------- ferramentas de teste (só no modo local) ----------
 
 function devSheet() {
   return `${closeButton}<header class="sheet-head"><small>Só nesta versão</small><h2>Testes</h2></header>
-    <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
+    <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
     <h3>Tempo</h3><button class="btn" type="button" data-dev="day">Avançar 1 dia</button><button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
     <h3>Ir para uma parada</h3><p class="muted">Monta uma equipe parecida com a de quem chega lá focando 45 minutos por dia. Troca o seu progresso atual.</p>
     <select id="devStop" aria-label="Parada">${C.region.stops.map(stop => `<option value="${stop.id}">${stop.id ? `Parada ${stop.id} · ` : ''}${KIND_NAMES[stop.kind]}${ROUTE_NAMES[stop.route] ? ` (${ROUTE_NAMES[stop.route].toLowerCase()})` : ''}</option>`).join('')}</select><button class="btn" type="button" data-dev="jump">Ir</button>
     <h3>Recomeçar</h3><button class="btn alt" type="button" data-dev="restart">Apagar tudo e recomeçar</button></div>`;
 }
-const restartSheet = () => `<header class="sheet-head"><h2>Recomeçar do zero?</h2></header><p>O progresso desta versão de teste será apagado. O MonCards normal não é afetado.</p>
+const restartSheet = () => `<header class="sheet-head"><h2>Recomeçar do zero?</h2></header><p>O progresso desta versão de teste será apagado.</p>
   <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-dev="restart-yes">Recomeçar</button></div>`;
 
 async function devAction(name) {
@@ -1090,6 +1132,13 @@ async function devAction(name) {
   const state = App.state;
   if (name === 'energy') state.energyPoints += 10 * N.energy.pointsPerEnergy;
   if (name === 'gold') state.gold += 150;
+  if (name === 'brilhos') state.brilhos += 20;
+  if (name === 'capa') {
+    const cover = N.covers.list.find(item => !state.covers.owned.includes(item) && !state.covers.open.includes(item));
+    if (!cover) return toast('Todas as capas já foram liberadas.');
+    state.covers.open.push(cover); save();
+    return openSheet('capa', { cover });
+  }
   if (name === 'hurt') G.activeMonsters(state).forEach((monster, index) => { monster.life = [.3, 0, .6][index]; });
   if (name === 'xp') for (const monster of G.activeMonsters(state)) { monster.xp += 60; while (monster.xp >= MC2Engine.xpForNext(monster.level)) { monster.xp -= MC2Engine.xpForNext(monster.level); monster.level++; } }
   if (name === 'card') { const pool = C.cards.filter(card => card.compatibility === 'universal'); const card = pool[Math.floor(Math.random() * pool.length)]; state.cards[card.id] = (state.cards[card.id] || 0) + 1; toast(`Você ganhou ${card.name}.`); }
@@ -1141,9 +1190,10 @@ const handlers = {
   'skip-map'() { scrollToCurrent(false); $('.node.is-current')?.focus({ preventScroll: true }); },
   ...friendHandlers,
   ...noticeHandlers,
+  ...goalHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
-  async 'start-focus'() { G.newDay(App.state, context().today); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
+  async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
   rest(data) { const now = chosenRest(); App.rest = now.includes(data.id) ? now.filter(id => id !== data.id) : [...now, data.id]; draw($('#restBox'), restHtml()); $('#focusGain').innerHTML = focusGainHtml(); $(`#restBox [data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
   async heal(data) {
     const result = await act('item.use', { item: data.item, instanceId: data.id });
@@ -1155,8 +1205,8 @@ const handlers = {
   'confirm-yes'() { App.sheet?.yes?.(); },
   'reset-account'() {
     openSheet('confirmar', {
-      question: 'Recomeçar o MonCards2 do zero?', label: 'Apagar e recomeçar', back: ['conta'],
-      note: 'Você perde os monstros, as cartas, o ouro, a energia, o nível, a sequência e o caminho no mapa. Não dá para desfazer. O MonCards, a sua conta e os seus amigos não mudam.',
+      question: 'Recomeçar o jogo do zero?', label: 'Apagar e recomeçar', back: ['conta'],
+      note: 'Você perde os monstros, as cartas, o ouro, os Brilhos, as capas, as conquistas, a energia, o nível, a sequência e o caminho no mapa. Não dá para desfazer. A sua conta e os seus amigos não mudam.',
       async yes() {
         if (!await act('account.reset', { confirm: 'RECOMECAR' })) return;
         heardNow.clear();
@@ -1285,7 +1335,7 @@ document.addEventListener('click', async event => {
   }
 });
 document.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-monster-select]:not(button)')) { event.preventDefault(); event.target.click(); } });
-document.addEventListener('submit', event => { event.preventDefault(); if (event.target.id === 'addFriend') addFriend(new FormData(event.target).get('username')); if (event.target.id === 'chatForm') sendChat(event.target); });
+document.addEventListener('submit', event => { event.preventDefault(); if (event.target.id === 'addFriend') addFriend(new FormData(event.target).get('username')); if (event.target.id === 'chatForm') sendChat(event.target); if (event.target.matches('.account-form')) submitAccount(event.target); });
 document.addEventListener('input', event => { if (event.target.id === 'focusMinutes') setFocusMinutes(event.target.value); });
 let dialPointer = null;
 document.addEventListener('pointerdown', event => {
@@ -1317,12 +1367,15 @@ async function boot() {
     if (['unauthorized', 'no_profile'].includes(error.code)) return location.replace(MC2Net.LOGIN);
     throw error;
   }
+  saveInvite(new URLSearchParams(location.search).get('amigo'));
   await firstImages().catch(() => {});
   render();
   PushNotices.sync();
+  syncAccount();
   retryEnded();
   openSection(new URLSearchParams(location.search).get('secao'));
   tellStory();
+  openInvite();
   // Ao voltar para o app, busca o que mudou em outro aparelho, sem atrapalhar uma luta ou uma janela aberta.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || App.busy || App.sheet || Battle.stage || Date.now() - App.loadedAt < 30000) return;
@@ -1332,4 +1385,4 @@ async function boot() {
   // Recarrega sozinho durante a construção (scripts/mc2-dev.mjs), mas nunca no meio de uma luta.
   if (location.port === '8010') new EventSource('/mc2-recarregar').onmessage = function reload() { if (Battle.stage || App.sheet) return setTimeout(reload, 1500); location.reload(); };
 }
-boot().catch(error => { console.error(error); App.offlineScreen = error.code === 'network' || error instanceof TypeError; $('#app').innerHTML = `<div class="mc2-loading" role="alert"><p>Não foi possível abrir o MonCards2: ${esc(error.message)}</p><button class="btn gold" type="button" id="retry">Tentar de novo</button> <a class="btn alt" href="../MonCards/index.html">Ir para o MonCards</a></div>`; $('#retry').onclick = () => location.reload(); });
+boot().catch(error => { console.error(error); App.offlineScreen = error.code === 'network' || error instanceof TypeError; $('#app').innerHTML = `<div class="mc2-loading" role="alert"><p>Não foi possível abrir o MonCards: ${esc(error.message)}</p><button class="btn gold" type="button" id="retry">Tentar de novo</button></div>`; $('#retry').onclick = () => location.reload(); });

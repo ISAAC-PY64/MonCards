@@ -8,17 +8,19 @@ const ELEMENT_COLORS = { Fogo: '#ff7a3c', Água: '#4bb4ff', Natureza: '#7fd257',
 const social = () => App.social;
 const cardArt = profile => MonCardsMonsterCard.cardImageFor(def(profile.monster), 'jovem', profile.variant);
 const faceUrl = (monster, variant) => `../MonCards2/art/rostos/${monster}-${variant}.webp`;
-const avatarHtml = (profile, extra = '') => (!profile || !def(profile.monster) ? `<span class="avatar is-empty ${extra}" style="--ring:#8fa6c2">${icon('friends')}</span>` : `<span class="avatar ${extra}" style="--ring:${ELEMENT_COLORS[def(profile.monster).element]}"><img src="${esc(faceUrl(profile.monster, profile.variant))}" alt="" loading="lazy"></span>`);
+// Moldura de prata ou de ouro: prêmio da sequência.
+const avatarHtml = (profile, extra = '') => (!profile || !def(profile.monster) ? `<span class="avatar is-empty ${extra}" style="--ring:#8fa6c2">${icon('friends')}</span>` : `<span class="avatar ${extra}${['prata', 'ouro'].includes(profile.frame) ? ` frame-${profile.frame}` : ''}" style="--ring:${ELEMENT_COLORS[def(profile.monster).element]}"><img src="${esc(faceUrl(profile.monster, profile.variant))}" alt="" loading="lazy"></span>`);
 const daysText = count => `${count} ${count === 1 ? 'dia' : 'dias'}`;
 
+const myProfile = () => ({ ...G.profileOf(App.state), frame: App.state.frames.at(-1) || null });
 function meAsPerson() {
   const state = App.state;
   const today = context().today;
-  const profile = G.profileOf(state);
+  const profile = myProfile();
   return {
-    username: 'você', me: true, started: true, streakDays: state.streak, focus50: state.totalMinutes >= 3000, streak: G.streakNow(state, context()), level: G.playerLevel(state.xp), totalMinutes: state.totalMinutes,
+    username: 'você', me: true, started: true, streakDays: state.streak, badges: state.badges, streak: G.streakNow(state, context()), level: G.playerLevel(state.xp), totalMinutes: state.totalMinutes,
     weekMinutes: G.minutesThisWeek(state, today), todayMinutes: G.minutesToday(state, today),
-    profile: { ...profile, level: Math.max(...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) },
+    profile: { ...profile, level: Math.max(0, ...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) || null },
     stop: Math.max(0, ...Object.entries(state.stops).filter(([, item]) => item.done).map(([id]) => Number(id))),
     platinums: Object.values(state.stops).filter(item => item.platinum).length
   };
@@ -56,11 +58,12 @@ function friendsHtml() {
   const list = [...friends].sort((a, b) => b.started - a.started || (b.todayMinutes > 0) - (a.todayMinutes > 0) || (b.streak || 0) - (a.streak || 0));
   return `<section class="friends friends-home"><h1>Amigos</h1>
     <div class="friends-me">${meStripHtml(me)}
-    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}</div>
+    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}${badgesStripHtml()}</div>
     <div class="friends-main">${incoming.length ? `<h2>Convites</h2>${incoming.map(person => `<article class="friend-row is-invite"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile)}<span>${nameHtml(person)}<small>quer fazer amizade com você</small></span></button>
       <div class="friend-answer"><button class="btn gold" type="button" data-act="answer" data-id="${esc(person.userId)}" data-accept="1">Aceitar</button><button class="btn alt" type="button" data-act="answer" data-id="${esc(person.userId)}">Recusar</button></div></article>`).join('')}` : ''}
     <h2>Seus amigos <small>${list.length}</small></h2>
-    ${list.length ? `<div class="friend-list">${list.map(friendRow).join('')}</div>` : '<p class="muted">Adicione alguém pelo nome de usuário. Quem já é seu amigo no MonCards aparece aqui sozinho.</p>'}
+    ${list.length ? `<div class="friend-list">${list.map(friendRow).join('')}</div>` : '<p class="muted">Adicione alguém pelo nome de usuário. Se preferir, mande o seu link.</p>'}
+    <div class="invite-link"><div><b>Convidar com um link</b><small>Mande pelo WhatsApp ou por onde quiser. Quem abrir pode criar a conta e adicionar você.</small></div><button class="btn gold" type="button" data-act="share-link">${icon('send')} Enviar</button></div>
     <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" aria-describedby="friendError" required><button class="btn gold">Convidar</button></div><p class="field-error" id="friendError" role="alert"></p>
       ${sent.length ? `<small>Convites enviados: <span translate="no">${sent.map(person => esc(person.displayName)).join(', ')}</span></small>` : ''}</form>
     ${Net.mode === 'local' ? '<p class="friends-note">Versão de teste: estas pessoas são exemplos.</p>' : ''}</div>
@@ -70,12 +73,12 @@ function friendsHtml() {
 // O próprio perfil: uma faixa, porque o assunto da aba são os amigos.
 function meStripHtml(me) {
   const monster = def(me.profile.monster);
-  return `<header class="me-strip"><img src="./Assets/${esc(cardArt(me.profile).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml(me.profile)}<div><h2>${nameHtml(me)}</h2><p>${FLAME}<b>${me.streak}</b> ${me.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p><small>${elementIcon(monster.element)} ${esc(monster.name)} · Nível ${me.profile.level}</small></div>
-    <button class="btn alt" type="button" data-act="edit-profile">Trocar monstro</button></header>`;
+  return `<header class="me-strip"><img src="./Assets/${esc(cardArt(me.profile).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml(me.profile)}<div><h2>${nameHtml(me)}</h2><p>${FLAME}<b>${me.streak}</b> ${me.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p><small>${elementIcon(monster.element)} ${esc(monster.name)}${me.profile.level ? ` · Nível ${me.profile.level}` : ''}</small></div>
+    <button class="btn alt" type="button" data-act="edit-profile">Trocar capa</button></header>`;
 }
 
 function friendRow(person) {
-  if (!person.started) return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml()}<span>${nameHtml(person)}<small>Ainda não começou o MonCards2</small></span></button></article>`;
+  if (!person.started) return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml()}<span>${nameHtml(person)}<small>Ainda não começou a jogar</small></span></button></article>`;
   const duo = duoWith(person);
   const waiting = social().unread[person.username];
   return `<article class="friend-row has-chat"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.todayMinutes ? 'is-active' : '')}
@@ -97,7 +100,7 @@ function podiumHtml(people) {
 function heroHtml(person) {
   const monster = def(person.profile.monster);
   return `<header class="hero" style="--ring:${ELEMENT_COLORS[monster.element]}"><div class="hero-pic"><img class="hero-art" src="./Assets/${esc(cardArt(person.profile).replace(/^\.\/Assets\//, ''))}" alt="${esc(monster.name)}"></div>
-    <span class="hero-monster">${elementIcon(monster.element)} ${esc(monster.name)} <small>Nível ${person.profile.level}</small></span>
+    <span class="hero-monster">${elementIcon(monster.element)} ${esc(monster.name)} ${person.profile.level ? `<small>Nível ${person.profile.level}</small>` : ''}</span>
     <div class="hero-id"><div><h1>${nameHtml(person)}</h1><p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p></div></div></header>`;
 }
 
@@ -112,11 +115,8 @@ function personHtml(person) {
     : `<button class="btn gold" type="button" data-act="invite" data-name="${esc(person.username)}">${icon('plus')} Convidar</button>`;
   const back = `<button class="friends-back" type="button" data-act="person-back">${icon('back')} Voltar</button>`;
   const remove = friend ? `<button class="friends-remove" type="button" data-act="ask-remove" data-name="${esc(person.username)}">Desfazer amizade</button>` : '';
-  if (!person.started) return `<section class="friends">${back}<div class="person-new">${avatarHtml(null, 'is-big')}<h1>${nameHtml(person)}</h1><p>Ainda não começou o MonCards2. Quando começar, o monstro e a sequência aparecem aqui.</p>${friend ? '' : invite}</div>${remove}</section>`;
+  if (!person.started) return `<section class="friends">${back}<div class="person-new">${avatarHtml(null, 'is-big')}<h1>${nameHtml(person)}</h1><p>Ainda não começou a jogar. Quando começar, o monstro e a sequência aparecem aqui.</p>${friend ? '' : invite}</div>${remove}</section>`;
   const part = C.region.parts.find(item => item.id === G.stopById(C.region, person.stop).part);
-  const cup = C.region.stops.find(stop => stop.kind === 'tournament').id;
-  const badges = [person.stop >= cup && ['trophy', 'Venceu o torneio da cidade'], person.streak >= 30 && ['flame', '30 dias seguidos'], person.platinums && ['gem', `${person.platinums} ${person.platinums === 1 ? 'platina' : 'platinas'}`], person.focus50 && ['clock', '50 horas de foco']].filter(Boolean);
-  const symbol = { flame: FLAME, gem: GEM };
   const actions = friend
     ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn alt" type="button" data-act="open-chat" data-name="${esc(person.username)}">${icon('chat')} Conversar${countBadge(social().unread[person.username])}</button><button class="btn alt" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
     : invite;
@@ -124,9 +124,9 @@ function personHtml(person) {
   return `<section class="friends">${back}
     ${heroHtml(person)}<div class="person-actions">${actions}</div>
     <dl class="person-stats"><div><dt>Nível</dt><dd>${person.level}</dd></div>${friend ? `<div><dt>Esta semana</dt><dd>${formatDuration(person.weekMinutes)}</dd></div><div><dt>Foco total</dt><dd>${Math.floor(person.totalMinutes / 60)} h</dd></div>` : ''}<div><dt>No mapa</dt><dd>${esc(part.name)}<small>${person.stop ? `Parada ${person.stop}` : 'No começo'}</small></dd></div></dl>
-    ${badges.length ? `<h2>Conquistas</h2><ul class="badges">${badges.map(([name, text]) => `<li>${symbol[name] || icon(name)}<span>${text}</span></li>`).join('')}</ul>` : ''}
     ${friend ? duoHtml(person) : ''}
-    ${friend ? `<h2>Duelos entre vocês</h2><div class="versus">${avatarHtml(G.profileOf(App.state))}<b>${score.wins}</b><span>×</span><b>${score.losses}</b>${avatarHtml(person.profile)}</div>` : ''}
+    ${friend ? friendBadgesHtml(person) : ''}
+    ${friend ? `<h2>Duelos entre vocês</h2><div class="versus">${avatarHtml(myProfile())}<b>${score.wins}</b><span>×</span><b>${score.losses}</b>${avatarHtml(person.profile)}</div>` : ''}
     <h2>Amigos <small>${person.friendCount}</small></h2>
     ${friend ? `<ul class="friend-grid">${others.map(other => `<li><button type="button" ${other.me ? 'disabled' : `data-person="${esc(other.username)}"`}>${avatarHtml(other.profile)}${other.me ? '<b class="name">Você</b>' : nameHtml(other)}<small>${FLAME}${other.streak || 0}</small></button></li>`).join('')}</ul>` : '<p class="muted">Vocês precisam ser amigos para ver esta lista.</p>'}
     ${remove}</section>`;
@@ -144,27 +144,60 @@ function duoHtml(person) {
     : theyDid ? `${name} já fez a parte de hoje. ${missing === 1 ? 'Falta 1 minuto seu' : `Faltam ${missing} minutos seus`}.`
     : `Foquem ${goal} minutos cada um no mesmo dia para a sequência crescer.`;
   const side = (profile, done) => `<span class="duo-side ${done ? 'is-done' : ''}">${avatarHtml(profile, 'is-big')}${done ? `<i>${icon('check')}</i>` : ''}</span>`;
-  return `<h2>Sequência em dupla</h2><div class="duo ${count ? '' : 'is-off'}"><div class="duo-pair">${side(G.profileOf(App.state), missing <= 0)}<div class="duo-count">${FLAME}<b>${count}</b><small>${count === 1 ? 'dia' : 'dias'}</small></div>${side(person.profile, theyDid)}</div><p>${text}</p></div>`;
+  return `<h2>Sequência em dupla</h2><div class="duo ${count ? '' : 'is-off'}"><div class="duo-pair">${side(myProfile(), missing <= 0)}<div class="duo-count">${FLAME}<b>${count}</b><small>${count === 1 ? 'dia' : 'dias'}</small></div>${side(person.profile, theyDid)}</div><p>${text}</p></div>`;
 }
 
 // ---------- janelas ----------
 
-function profileSheet(sheet) {
-  const owned = [...new Set(App.state.monsters.map(monster => monster.id))];
-  const { monster, variant } = sheet;
-  return `${closeButton}<header class="sheet-head"><h2>Seu monstro</h2><small>Ele aparece no seu perfil, e o rosto dele é o seu ícone.</small></header>
-    <div class="pick-preview"><img src="./Assets/${esc(cardArt({ monster, variant }).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml({ monster, variant }, 'is-big')}</div>
-    <h3>Monstro</h3><div class="pick-row">${owned.map(id => `<button type="button" data-act="pick-monster" data-id="${esc(id)}" aria-pressed="${id === monster}">${avatarHtml({ monster: id, variant: id === monster ? variant : '1' })}<small>${esc(def(id).name)}</small></button>`).join('')}</div>
-    <h3>Carta</h3><div class="pick-row is-cards">${def(monster).variants.map((item, index) => `<button type="button" data-act="pick-variant" data-id="${esc(item.id)}" aria-pressed="${item.id === variant}" aria-label="Carta ${index + 1}">${avatarHtml({ monster, variant: item.id }, 'is-big')}</button>`).join('')}</div>
-    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="save-profile">Usar este</button></div>`;
+function profileSheet({ monster, variant }) {
+  const now = G.coverOf(monster, variant);
+  return `${closeButton}<header class="sheet-head"><h2>Sua capa</h2><small>Ela aparece no seu perfil, e o rosto do monstro é a sua foto.</small></header>
+    <div class="pick-preview"><img src="${coverImage(now)}" alt="">${avatarHtml({ ...myProfile(), monster, variant }, 'is-big')}</div>
+    <div class="pick-row">${App.state.covers.owned.map(cover => `<button type="button" data-act="pick-cover" data-cover="${esc(cover)}" aria-pressed="${cover === now}">${avatarHtml(coverParts(cover))}<small>${esc(coverName(cover))}</small></button>`).join('')}</div>
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="save-profile">Usar esta</button><button class="btn alt" type="button" data-act="to-shop" data-part="capas">Mais capas na loja</button></div>`;
 }
+
+// ---------- link de convite ----------
+
+// O link abre o cadastro (MonCards/index.html?amigo=nome). O convite fica guardado neste navegador até a pessoa
+// responder, com a mesma chave e o mesmo prazo da tela de login (MonCards/js/amigos.js).
+const INVITE_KEY = 'moncards-invite';
+const INVITE_DAYS = 7;
+const validName = name => /^[a-z0-9_]{3,20}$/.test(name);
+const myLink = () => `${new URL('./index.html', document.baseURI).href}?amigo=${encodeURIComponent(social().me.username)}`;
+async function shareLink() {
+  const url = myLink();
+  if (typeof navigator.share === 'function') {
+    try { await navigator.share({ title: 'MonCards', text: MonCardsI18n.tr('Vem focar comigo no MonCards! Me adicione como amigo:'), url }); return; } catch (error) { if (error?.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copiado! Agora é só colar na conversa.'); } catch { prompt(MonCardsI18n.tr('Copie o seu link de convite:'), url); }
+}
+function saveInvite(value) {
+  const username = String(value || '').trim().replace(/^@/, '').toLowerCase();
+  if (validName(username)) try { localStorage.setItem(INVITE_KEY, JSON.stringify({ username, at: Date.now() })); } catch { /* armazenamento bloqueado */ }
+}
+function clearInvite() { try { localStorage.removeItem(INVITE_KEY); } catch { /* armazenamento bloqueado */ } }
+function invitedBy() {
+  try { const saved = JSON.parse(localStorage.getItem(INVITE_KEY)); return saved && validName(saved.username) && Date.now() - saved.at < INVITE_DAYS * 86400000 ? saved.username : null; } catch { return null; }
+}
+// Quem abriu um convite responde assim que a tela estiver livre, depois da demonstração.
+function openInvite() {
+  const name = invitedBy();
+  if (!name || !App.state?.demoDone || App.state.focus || App.sheet || App.busy || App.pending.length || Battle.stage || !social()) return;
+  if (name === social().me.username) { clearInvite(); toast('Este é o seu próprio link de convite. Mande para um amigo!'); return; }
+  if ([...social().friends, ...social().sent].some(person => person.username === name)) return clearInvite();
+  openSheet('convite', { name });
+}
+setInterval(openInvite, 1500);
+const inviteSheet = ({ name }) => `<header class="sheet-head"><h2>Convite de amizade</h2></header>${avatarHtml(null, 'is-big')}<p><b translate="no">@${esc(name)}</b> <span>quer ser seu amigo no MonCards.</span></p>
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="invite-yes">Adicionar amigo</button><button class="btn alt" type="button" data-act="invite-no">Agora não</button></div>`;
 
 const cheerSheet = ({ name }) => `${closeButton}<header class="sheet-head"><h2>Torcer</h2></header>${avatarHtml(personOf(name).profile, 'is-big')}<p>Mande uma mensagem para ${nameHtml(personOf(name))}. Dá para mandar uma por dia.</p>
     <div class="cheer-picks">${N.cheers.map(item => `<button class="btn alt" type="button" data-act="cheer" data-name="${esc(name)}" data-cheer="${item.id}">${esc(item.text)}</button>`).join('')}</div>`;
 
 function duelSheet({ name }) {
   const person = personOf(name);
-  return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header><div class="versus is-duel">${avatarHtml(G.profileOf(App.state), 'is-big')}<span>×</span>${avatarHtml(person.profile, 'is-big')}</div>
+  return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header><div class="versus is-duel">${avatarHtml(myProfile(), 'is-big')}<span>×</span>${avatarHtml(person.profile, 'is-big')}</div>
     <p>Luta contra a equipe de ${nameHtml(person)}, com o mesmo número de monstros dos dois lados. É grátis e sem prêmio: só conta no placar entre vocês.</p><p>No duelo, todos lutam com a vida cheia.</p>
     <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml({ duel: true })}<div class="sheet-foot"><button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button></div>`;
 }
@@ -235,7 +268,7 @@ setInterval(() => {
   refreshSocial();
 }, 5000);
 
-const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer amizade?</h2></header><p>${nameHtml(personOf(name))} sai da sua lista, e você sai da lista dessa pessoa. Vale também para o MonCards.</p>
+const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer amizade?</h2></header><p>${nameHtml(personOf(name))} sai da sua lista, e você sai da lista dessa pessoa. </p>
     <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-act="remove-friend" data-name="${esc(name)}">Desfazer</button></div>`;
 
 // ---------- ações ----------
@@ -267,9 +300,11 @@ const friendHandlers = {
     if (last) await openPerson(last, { keep: true });
     if (!App.person) { App.people = []; render(); }
   },
-  'edit-profile'() { openSheet('icone', { ...G.profileOf(App.state) }); },
-  'pick-monster'(data) { if (App.sheet.monster !== data.id) Object.assign(App.sheet, { monster: data.id, variant: '1' }); drawSheet(); },
-  'pick-variant'(data) { App.sheet.variant = data.id; drawSheet(); },
+  'edit-profile'() { const { monster, variant } = G.profileOf(App.state); openSheet('icone', { monster, variant }); },
+  'pick-cover'(data) { Object.assign(App.sheet, coverParts(data.cover)); drawSheet(); },
+  'share-link': () => shareLink(),
+  async 'invite-yes'() { const { name } = App.sheet; clearInvite(); App.view = 'amigos'; App.people = []; App.person = null; closeSheet(); await addFriend(name); },
+  'invite-no'() { clearInvite(); closeSheet(); },
   async 'save-profile'() { if (await act('profile.set', { monster: App.sheet.monster, variant: App.sheet.variant })) closeSheet(); },
   invite: data => addFriend(data.name),
   async answer(data) {
@@ -293,7 +328,7 @@ const friendHandlers = {
     App.sheet = null;
     openBattle({
       result: result.battle, title: `Duelo · ${personOf(data.name).displayName}`,
-      resultHtml: `<div class="versus">${avatarHtml(G.profileOf(App.state))}<b>${result.score.wins}</b><span>×</span><b>${result.score.losses}</b>${avatarHtml(personOf(data.name).profile)}</div>`,
+      resultHtml: `<div class="versus">${avatarHtml(myProfile())}<b>${result.score.wins}</b><span>×</span><b>${result.score.losses}</b>${avatarHtml(personOf(data.name).profile)}</div>`,
       actionsHtml: `<button class="btn gold" type="button" data-act="rematch" data-name="${esc(data.name)}">Revanche</button><button class="btn alt" type="button" data-act="leave">Voltar</button>`
     });
   },

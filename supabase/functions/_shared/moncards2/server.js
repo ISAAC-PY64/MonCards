@@ -43,18 +43,20 @@
 
   // O que os outros veem de uma pessoa. Os monstros da equipe nunca saem daqui, só o escolhido para o perfil.
   function personView(row, base, friend) {
-    const { username, displayName, state } = row;
-    const view = { username, displayName, started: Boolean(state?.starter) };
+    const { username, displayName } = row;
+    const view = { username, displayName, started: Boolean(row.state?.starter) };
     if (!view.started) return view;
+    const state = G.upgradeState(row.state, base.data);
     const days = G.daysIn(base.now, state.timeZone);
     const profile = G.profileOf(state);
     Object.assign(view, {
-      profile: { ...profile, level: Math.max(1, ...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) },
+      // Sem nível quando a capa é de um monstro que a pessoa ainda não tem.
+      profile: { ...profile, level: Math.max(0, ...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) || null, frame: state.frames.at(-1) || null },
       streak: G.streakNow(state, days), level: G.playerLevel(state.xp),
       stop: Math.max(0, ...Object.entries(state.stops).filter(([, item]) => item.done).map(([id]) => Number(id))),
-      platinums: Object.values(state.stops).filter(item => item.platinum).length, focus50: state.totalMinutes >= 3000
+      platinums: Object.values(state.stops).filter(item => item.platinum).length
     });
-    if (friend) Object.assign(view, { streakDays: state.streak, totalMinutes: state.totalMinutes, weekMinutes: G.minutesThisWeek(state, days.today), todayMinutes: G.minutesToday(state, days.today) });
+    if (friend) Object.assign(view, { badges: state.badges, streakDays: G.coveredStreak(state, days.yesterday).streak, totalMinutes: state.totalMinutes, weekMinutes: G.minutesThisWeek(state, days.today), todayMinutes: G.minutesToday(state, days.today) });
     return view;
   }
 
@@ -93,7 +95,7 @@
     const other = await store.personByUsername(String(username || ''));
     if (!other || !friendIds(await store.friendships(userId), userId).includes(other.userId)) fail('Vocês precisam ser amigos.');
     const [row] = await store.people([other.userId]);
-    if (!row?.state?.starter) fail('Esta pessoa ainda não começou o MonCards2.');
+    if (!row?.state?.starter) fail('Esta pessoa ainda não começou a jogar.');
     return row;
   }
 
@@ -114,7 +116,21 @@
   }
   const chatView = async (store, userId, other) => ({ chat: { username: other.username, messages: (await store.messages(userId, other.userId, N.chat.shown)).map(item => ({ id: Number(item.id), mine: item.from_id === userId, text: item.body, at: new Date(item.created_at).getTime() })) } });
 
-  // Ações que envolvem outra pessoa: não mudam o estado de quem joga.
+  // Amizades, duplas e duelos contam nas conquistas e nas missões. Devolve true se algo mudou.
+  function countSocial(state, social) {
+    const before = JSON.stringify(state.stats);
+    state.stats.friends = social.friends.length;
+    G.best(state, 'mostFriends', social.friends.length);
+    G.best(state, 'duels', Object.values(social.duels).reduce((sum, score) => sum + score.wins, 0));
+    return JSON.stringify(state.stats) !== before;
+  }
+  function countDuos(state, social, yesterday) {
+    const before = state.stats.bestDuo || 0;
+    G.best(state, 'bestDuo', Math.max(0, ...social.friends.filter(person => person.started).map(person => G.duoStreak(state.streak, person.streakDays, yesterday))));
+    return state.stats.bestDuo !== before;
+  }
+
+  // Ações que envolvem outra pessoa. `changed`: o estado de quem joga mudou (contagem de conquistas e missões) e precisa ser gravado.
   const socialActions = {
     async social(store, userId, _payload, player, ctx, base) { return { social: await socialView(store, userId, ctx, base) }; },
 
@@ -147,7 +163,10 @@
         throw error;
       }
       await notifyFriend(store, base, userId, other.userId, { kind: 'cheer', cheer });
-      return { result: {} };
+      const { state } = player;
+      if (state.stats.cheerDay !== ctx.today) { state.stats.cheerDay = ctx.today; G.count(state, 'cheerDays'); }
+      G.advance(state, ctx, 'cheers', 1, ctx.today);
+      return { changed: true, result: {} };
     },
 
     // Conversa: só entre amigos. Desfazer a amizade fecha a conversa para os dois.
@@ -183,7 +202,9 @@
       if (duel.battle.winner !== null) await store.addDuel(duel.won ? userId : other.userId, duel.won ? other.userId : userId);
       const row = (await store.duels(userId)).find(item => [item.low_id, item.high_id].includes(other.userId));
       const low = row?.low_id === userId;
-      return { repeatable: true, result: { ...duel, score: { wins: (low ? row?.low_wins : row?.high_wins) || 0, losses: (low ? row?.high_wins : row?.low_wins) || 0 } } };
+      const wins = (await store.duels(userId)).reduce((sum, item) => sum + (item.low_id === userId ? item.low_wins : item.high_wins), 0);
+      G.best(player.state, 'duels', wins);
+      return { changed: true, result: { ...duel, score: { wins: (low ? row?.low_wins : row?.high_wins) || 0, losses: (low ? row?.high_wins : row?.low_wins) || 0 } } };
     }
   };
 
@@ -211,32 +232,41 @@
         if (language) state.settings = { language };
         await store.createState(userId, state);
         player = { state, version: 1 };
-      } else {
-        const state = G.upgradeState(player.state);
+      }
+      const social = await socialView(store, userId, makeContext(base, player.state.timeZone), base);
+      {
+        const state = G.upgradeState(player.state, base.data);
         const changes = {};
         if (language && state.settings.language !== language) changes.settings = { ...state.settings, language };
         // Viagem: o fuso muda no máximo a cada 3 dias, para ninguém ganhar um dia a mais.
         if (state.timeZone !== timeZone && validTimeZone(payload.timeZone) && base.now - (state.timeZoneChangedAt || 0) >= TIME_ZONE_DAYS * 86400000) Object.assign(changes, { timeZone, timeZoneChangedAt: base.now });
-        if (Object.keys(changes).length) {
-          Object.assign(state, changes);
+        Object.assign(state, changes);
+        const ctx = makeContext(base, state.timeZone);
+        const before = state.freezes;
+        const counted = countSocial(state, social);
+        G.newDay(state, ctx.today, base.data);
+        const duo = countDuos(state, social, ctx.yesterday);
+        if (counted || duo) G.award(state, base.data);
+        // O uso do Protetor precisa ficar gravado: ele não pode voltar nem ser gasto duas vezes.
+        if (Object.keys(changes).length || counted || duo || state.freezes !== before) {
           await store.saveState(userId, state, player.version);
           player.version++;
         }
         player.state = state;
       }
-      const ctx = makeContext(base, player.state.timeZone);
-      G.newDay(player.state, ctx.today);
-      return { state: player.state, version: player.version, social: await socialView(store, userId, ctx, base) };
+      return { state: player.state, version: player.version, social };
     }
-    if (!player) fail('Abra o MonCards2 de novo para começar.', 'no_state');
-    player.state = G.upgradeState(player.state);
+    if (!player) fail('Abra o MonCards de novo para começar.', 'no_state');
+    player.state = G.upgradeState(player.state, base.data);
     const ctx = makeContext(base, player.state.timeZone);
     if (base.requestId && player.state.lastRequest?.id === base.requestId) return answerAgain(player, base);
     if (Object.hasOwn(socialActions, action)) {
-      const { repeatable, ...answer } = await socialActions[action](store, userId, payload, player, ctx, base);
-      if (repeatable && base.requestId) {
+      G.newDay(player.state, ctx.today, base.data);
+      const { changed, ...answer } = await socialActions[action](store, userId, payload, player, ctx, base);
+      if (changed) {
+        G.award(player.state, base.data);
         remember(player.state, base, answer.result);
-        // O duelo já aconteceu: se o progresso mudou neste instante, só não guarda a resposta.
+        // O duelo ou a torcida já aconteceu: se o progresso mudou neste instante, só não guarda a contagem nem a resposta.
         try { await store.saveState(userId, player.state, player.version); player.version++; } catch (error) { if (error.code !== 'conflict') throw error; }
       }
       return { state: player.state, version: player.version, ...answer };
