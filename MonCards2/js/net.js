@@ -16,11 +16,16 @@ const MC2Net = (() => {
     return {
       mode: 'online',
       async start() {
-        if (!await backend.auth.session()) return false;
+        const session = await backend.auth.session();
+        if (!session) return false;
+        this.userId = session.user.id;
         backend.auth.onChange((event, session) => { if (event === 'SIGNED_OUT' || !session) location.replace(LOGIN); });
         return true;
       },
-      act: backend.act2,
+      // Demora, repetição e pedido cuja resposta se perdeu são tratados no js/backend.js do MonCards.
+      act: (action, payload) => backend.act2(action, payload),
+      // Ações do MonCards usadas daqui (inscrição do aparelho nas notificações).
+      game: (action, payload) => backend.act(action, payload).then(answer => answer.result || {}),
       friend: (action, payload) => backend.act(`friend.${action}`, payload).then(answer => answer.result || {}),
       signOut: () => backend.auth.signOut()
     };
@@ -39,7 +44,7 @@ const MC2Net = (() => {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         MC2Local.seed(store, sample, { now, ...MC2Game.daysIn(now, timeZone) });
         const base = { now, data, uuid: () => crypto.randomUUID(), randomInt: max => Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * max) };
-        const answer = await MC2Server.handleAction(store, MC2Local.ME, action, action === 'load' ? { timeZone } : payload, base);
+        const answer = await MC2Server.handleAction(store, MC2Local.ME, action, payload, base);
         net.persist();
         return answer;
       },

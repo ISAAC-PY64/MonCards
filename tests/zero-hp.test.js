@@ -126,3 +126,21 @@ test('batalha antiga com monstro vivo em 0: o replay mostra 1, e o resultado nã
   const fresh = engine.simulateBattle({ mode: 'normal', teams: [randomTeam(makeRandom(3), 3, 20), randomTeam(makeRandom(9), 3, 20)] }, catalogs, 5);
   assert.deepEqual(engine.visibleBattle(fresh), fresh, 'as batalhas novas ficam iguais');
 });
+
+test('quem derruba o último adversário vence, mesmo sangrando', () => {
+  const catalogs = Object.fromEntries([['monsters', 'monsters'], ['abilities', 'abilities'], ['cards', 'cards']].map(([key, file]) => [key, require(`../data/${file}.json`)[key]]));
+  Object.assign(catalogs, { elements: require('../data/elements.json'), rules: require('../data/combat_rules.json'), battleEffects: require('../data/battle_effects.json') });
+  const { simulateBattle } = require('../shared/engine.js');
+  const ids = catalogs.monsters.map(monster => monster.id).filter(id => id !== 'Polektor');
+  let seed = 5;
+  const pick = max => { seed = seed * 48271 % 2147483647; return seed % max; };
+  const member = monsterId => ({ monsterId, level: 1 + pick(50), cardIds: [] });
+  for (let i = 0; i < 6000; i++) {
+    const rest = [...ids];
+    const take = () => member(rest.splice(pick(rest.length), 1)[0]);
+    const result = simulateBattle({ mode: 'normal', teams: [[take(), take()], [take(), member('Polektor')]] }, catalogs, i * 7919 + 1);
+    const alive = result.remaining.map(team => team.some(hp => hp > 0));
+    if (result.winner !== null) assert.deepEqual(alive, [result.winner === 0, result.winner === 1], `semente ${result.seed}`);
+    else assert.deepEqual(alive, [true, true]);
+  }
+});

@@ -58,7 +58,7 @@
 
   const isQuiet = hour => hour >= QUIET_START || hour < QUIET_END;
 
-  // player: { timeZone, settings, streak, daily, studying, pending: [datas dos desafios recebidos] }
+  // player: { timeZone, settings, streak, daily, studying, otherApp, pending: [datas dos desafios recebidos] }
   // Devolve o aviso que deve sair agora, ou null. No máximo um por vez.
   function dueReminder(player, now) {
     const server = root.MonCardsServer;
@@ -96,7 +96,8 @@
         title: texts.streakTitle(count), body: texts.streakBody(missing)
       };
     }
-    if (settings.study && !studied && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) {
+    // Quem usou o MonCards2 por último recebe o lembrete de lá, e não os dois.
+    if (settings.study && !player.otherApp && !studied && hour >= settings.hour && hour < settings.hour + REMINDER_WINDOW) {
       return {
         kind: 'study', day, limit: 1, tag: 'study', section: 'estudar',
         title: texts.study[0], body: texts.study[1]

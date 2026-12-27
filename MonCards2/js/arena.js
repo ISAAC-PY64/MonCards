@@ -160,9 +160,11 @@ function inspectHtml(unit) {
 }
 
 function stageHtml() {
-  const { title, result } = Battle.replay;
+  const { title, result, sides } = Battle.replay;
+  // Torneio: os ícones das duas pessoas ficam no alto, um de cada lado.
+  const side = (person, kind) => (person ? `<div class="cup-side cup-side--${kind}">${person.icon}<b translate="no">${esc(person.name)}</b></div>` : '');
   return `<div class="bf-stage" role="dialog" aria-modal="true" aria-labelledby="bfTitle">
-    <div class="bf-top">
+    <div class="bf-top${sides ? ' has-sides' : ''}">${side(sides?.me, 'me')}${side(sides?.foe, 'foe')}
       <h2 class="bf-title" id="bfTitle">${esc(title)}</h2>
       <div class="bf-controls">
         <button class="btn alt" type="button" id="bfSpeed" aria-label="Velocidade do replay">${Battle.speed}×</button>
@@ -170,7 +172,7 @@ function stageHtml() {
         <button class="btn alt" type="button" id="bfClose">Fechar</button>
       </div>
     </div>
-    <div class="bf-arena" id="bfArena">
+    <div class="bf-arena${Battle.replay.cup ? ' is-cup' : ''}" id="bfArena">
       <div class="bf-scene" id="bfScene">
         <div class="bf-backdrop" aria-hidden="true"></div>
         <canvas class="bf-fx bf-fx--back" aria-hidden="true"></canvas>
@@ -234,6 +236,8 @@ function buildStage() {
     stage.unitsBox.append(element);
     const remaining = monster.remainingHp ?? result.remaining?.[side]?.[index] ?? 0;
     stage.units.set(element.dataset.unit, { element, sprite, side, index, monster, hp: monster.maxHp, max: monster.maxHp, remaining, defeated: false });
+    // Quem entrou machucado já aparece com a vida que tinha.
+    setHp(stage.units.get(element.dataset.unit), monster.startHp ?? monster.maxHp, { instant: true });
   }));
 
   stage.observer = new ResizeObserver(() => layoutStage());

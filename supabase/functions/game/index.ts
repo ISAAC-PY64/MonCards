@@ -254,7 +254,7 @@ Deno.serve(async request => {
     return new Response(JSON.stringify({ ok: false, code: 'unauthorized', error: 'Sua sessão expirou. Entre novamente.' }), { status: 401, headers });
   }
 
-  let body: { action?: unknown; payload?: unknown };
+  let body: { action?: unknown; payload?: unknown; requestId?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -268,6 +268,7 @@ Deno.serve(async request => {
       random,
       randomInt,
       uuid: () => crypto.randomUUID(),
+      requestId: body.requestId,
       // deno-lint-ignore no-explicit-any
       notify: (event: any) => inBackground(push.sendBattleNotice(event, Date.now()))
     });

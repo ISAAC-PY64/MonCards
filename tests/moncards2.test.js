@@ -272,6 +272,42 @@ test('MonCards2, servidor: amigos do MonCards aparecem sozinhos; torcida e duelo
   assert.deepEqual(seen, { wins: result.score.losses, losses: result.score.wins }, 'o placar é o mesmo dos dois lados');
 });
 
+test('MonCards2, servidor: conversa só entre amigos, com lidas, limites e denúncia', async () => {
+  const w = world(['ana', 'bia', 'caio']);
+  w.friends('ana', 'bia'); w.friends('bia', 'caio');
+  for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
+  const send = (who, username, text) => w.act(who, 'chat.send', { username, text });
+  for (const action of ['chat.open', 'chat.send', 'chat.report']) await assert.rejects(w.act('ana', action, { username: 'caio', text: 'oi' }), /precisam ser amigos/);
+  const before = JSON.stringify(w.store.db.states.ana);
+  let { chat } = await send('ana', 'bia', '  Oi!\u202e\u0000\n\n\n\nTudo <b>bem</b>? 😀 ');
+  assert.deepEqual(chat.messages.map(item => [item.mine, item.text]), [[true, 'Oi!\n\nTudo <b>bem</b>? 😀']]);
+  assert.equal(JSON.stringify(w.store.db.states.ana), before, 'conversar não muda o progresso');
+  await send('caio', 'bia', 'segredo');
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { ana: 1, caio: 1 });
+  ({ chat } = await w.act('bia', 'chat.open', { username: 'ana' }));
+  assert.equal(chat.messages[0].mine, false);
+  assert.doesNotMatch(JSON.stringify(chat), /segredo/, 'uma conversa nunca mistura outra');
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 });
+  for (const text of ['', '  \n ', '\u200b', null, 5, {}, 'a'.repeat(N.chat.maxLength + 1)]) await assert.rejects(send('ana', 'bia', text), Server.ServerError);
+  await send('ana', 'bia', '😀'.repeat(N.chat.maxLength));
+  await assert.rejects(w.act('ana', 'chat.report', { username: 'bia' }), /ainda não mandou/);
+  await w.act('bia', 'chat.report', { username: 'ana' });
+  assert.deepEqual([w.store.db.reports[0].reported_id, w.store.db.reports[0].messages.length], ['ana', 2]);
+  for (let i = 2; i < N.chat.perMinute; i++) await send('ana', 'bia', `${i}`);
+  await assert.rejects(send('ana', 'bia', 'mais uma'), /Espere um minuto/);
+  w.now += 61000;
+  await send('ana', 'bia', 'agora sim');
+  w.store.db.links = w.store.db.links.filter(link => link.requester_id !== 'ana');
+  await assert.rejects(w.act('bia', 'chat.open', { username: 'ana' }), /precisam ser amigos/);
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 }, 'amizade desfeita: a conversa fecha');
+});
+
+test('MonCards2: cada pessoa do torneio com arte tem o recorte para o cenário', () => {
+  for (const npc of read('npcs').npcs.filter(item => item.image)) assert.ok(fs.existsSync(path.join(root, 'art', 'torneio', `${npc.id}.webp`)), npc.id);
+  assert.ok(fs.existsSync(path.join(root, 'art', 'torneio', 'fundo.webp')));
+  assert.ok(fs.existsSync(path.join(root, 'art', 'torneio', 'fundo-celular.webp')));
+});
+
 test('MonCards2, servidor: a equipe e os dados de foco só saem para quem pode ver', async () => {
   const w = world(['ana', 'bia', 'caio', 'eva']);
   w.friends('ana', 'bia'); w.friends('bia', 'caio');
@@ -354,4 +390,228 @@ test('MonCards2: não usa nem altera os dados do MonCards normal', () => {
   assert.match(net, /isLocal = \(\) => \['localhost'/, 'as pessoas de exemplo e os testes só existem no computador do dono');
   const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261228000000_moncards2.sql'), 'utf8');
   assert.doesNotMatch(migration, /alter table public\.(?!mc2_)|drop |public\.game_state/i, 'a migração não toca nas tabelas do MonCards');
+});
+
+const Notices = require('../MonCards2/rules/notices.js');
+test('MonCards2: foco encerrado sem conexão entra depois, só com o tempo que foi feito', () => {
+  const p = player().start();
+  p.act('focus.start', { minutes: 60 });
+  const { startedAt } = p.state.focus;
+  p.now += 5 * 3600000;
+  for (const wrong of [{ minutes: -1 }, { minutes: 2.5 }, { minutes: '20' }, { minutes: 20, startedAt: startedAt - 1 }]) assert.throws(() => p.act('focus.finish', wrong), G.GameError);
+  assert.equal(p.act('focus.finish', { minutes: 25, startedAt }).minutes, 25);
+  p.act('focus.start', { minutes: 30 });
+  p.now += 12 * 60000;
+  assert.equal(p.act('focus.finish', { minutes: 30 }).minutes, 12, 'o aparelho nunca aumenta o tempo');
+});
+
+test('MonCards2, notificações: hora certa, silêncio à noite e sem repetir o lembrete do MonCards', () => {
+  const at = (hour, minute = 0) => Date.UTC(2027, 0, 10, hour, minute);
+  const base = { timeZone: 'UTC', settings: {}, started: true, streak: { count: 0, lastDate: null }, day: { date: '2027-01-09', minutes: 50 }, focus: null, otherApp: false };
+  const due = (change, now) => Notices.dueReminder({ ...base, ...change }, now);
+  assert.equal(due({}, at(17, 59)), null);
+  assert.deepEqual([due({}, at(18)).kind, due({}, at(18)).app], ['study', 2]);
+  assert.equal(due({}, at(20)), null, 'só até 2 horas depois do horário');
+  for (const change of [{ otherApp: true }, { started: false }, { day: { date: '2027-01-10', minutes: 5 } }, { settings: { notifications: { study: false } } }]) assert.equal(due(change, at(18)), null);
+  const streak = { streak: { count: 4, lastDate: '2027-01-09' }, day: { date: '2027-01-10', minutes: 12 } };
+  assert.match(due(streak, at(20)).body, /Foque 8 min/);
+  assert.match(due({ ...streak, settings: { language: 'en' } }, at(20)).title, /4-day streak/);
+  assert.equal(due(streak, at(22)), null);
+  const focus = { focus: { minutes: 30, startedAt: at(15) } };
+  assert.equal(due(focus, at(15, 30)), null, 'espera o app aberto encerrar sozinho');
+  assert.equal(due(focus, at(15, 31)).tag, 'mc2-focus');
+  assert.equal(due(focus, at(18)), null, 'tarde demais');
+  assert.equal(due({ focus: { minutes: 30, startedAt: at(21, 45) } }, at(22, 16)), null, 'à noite, nada');
+  const message = { kind: 'message', friend: { id: 'x', name: 'Ana' } };
+  assert.match(Notices.battleNotice(message, base, at(12)).body, /^Ana mandou uma mensagem/);
+  assert.equal(Notices.battleNotice(message, { ...base, settings: { notifications: { friends: false } } }, at(12)), null);
+  assert.equal(Notices.battleNotice({ kind: 'cheer', cheer: 'foco', friend: { id: 'x', name: 'Ana' } }, base, at(23)), null);
+});
+
+test('MonCards2, servidor: avisa a primeira mensagem sem ler e a torcida, sem o texto; preferências e idioma ficam salvos', async () => {
+  const w = world(['ana', 'bia']);
+  w.friends('ana', 'bia');
+  for (const name of ['ana', 'bia']) await w.begin(name);
+  const events = [];
+  const act = (who, action, payload) => Server.handleAction(w.store, who, action, payload, { now: w.now, data, uuid: () => 'u', randomInt: () => 0, notify: event => events.push(event) });
+  await act('ana', 'chat.send', { username: 'bia', text: 'segredo' });
+  await act('ana', 'chat.send', { username: 'bia', text: 'segredo 2' });
+  await act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
+  assert.deepEqual(events.map(event => [event.kind, event.userId, event.friend]), [['message', 'bia', { id: 'ana', name: 'ANA' }], ['cheer', 'bia', { id: 'ana', name: 'ANA' }]]);
+  assert.doesNotMatch(JSON.stringify(events), /segredo/);
+  await act('bia', 'chat.open', { username: 'ana' });
+  await act('ana', 'chat.send', { username: 'bia', text: 'oi' });
+  assert.equal(events.length, 3, 'depois de ler, a próxima avisa de novo');
+  await act('bia', 'settings.notifications', { study: false, hour: 9 });
+  for (const wrong of [{ hour: 23 }, { hour: '9' }, { study: 'sim' }]) await assert.rejects(act('bia', 'settings.notifications', wrong), Server.ServerError);
+  const { state } = await act('bia', 'load', { timeZone: 'America/Sao_Paulo', language: 'en' });
+  assert.deepEqual(state.settings, { notifications: { study: false, hour: 9 }, language: 'en' });
+  assert.equal(G.upgradeState({ ...state, settings: undefined }).settings.language, undefined, 'conta antiga abre');
+});
+
+test('MonCards2: todo texto tem tradução em inglês', () => {
+  const vm = require('node:vm');
+  const { ROOT, fromCode } = require('./helpers/ui-strings.js');
+  const file = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
+  const load = () => vm.runInNewContext(`${file('MonCards/js/i18n-en.js')}\n${file('MonCards2/js/i18n-en.js')}\n${file('MonCards/js/i18n.js')}\nMonCardsI18n`, {
+    localStorage: { getItem: key => (key === 'moncards-lang' ? 'en' : null), setItem() {}, key() {}, length: 0 }, navigator: { languages: ['en'] },
+    document: { documentElement: { nodeType: 0 } }, MutationObserver: class { observe() {} }, window: { confirm() {}, prompt() {} }
+  });
+  const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
+  const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
+  const code = ['js/app', 'js/amigos', 'js/avisos', 'js/arena', 'js/map', 'rules/game', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const speeches = [];
+  const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
+  walk(read('torneio'));
+  const catalog = data.monsters.flatMap(monster => [monster.role, monster.element, monster.ability.name, ...(monster.variants || []).map(item => item.description)]).concat(data.cards.map(card => card.name));
+  const texts = [...code, ...speeches.map(text => text.replace('{monstro}', '{}').replace('{foco}', '1 h 20 min')), ...catalog].filter(Boolean);
+  assert.deepEqual([...new Set(texts)].filter(text => !ignored.has(text) && !translated(text)), [], 'traduza em MonCards2/js/i18n-en.js ou, se não for texto de tela, acrescente a tests/fixtures/i18n-ignored-mc2.json');
+});
+
+test('MonCards2: a vida continua entre as lutas do mapa, e desmaiado não luta', () => {
+  const p = player().start();
+  p.act('stop.training', { stop: 0 });
+  p.state.energyPoints = 99 * N.energy.pointsPerEnergy;
+  const { battle } = p.act('stop.fight', { stop: 1 });
+  const after = battle.teams[0][0];
+  assert.equal(after.startHp, after.maxHp, 'a primeira luta começa cheia');
+  const life = G.lifeOf(p.state.monsters[0]);
+  const expected = (unit, won) => Math.min(1, unit.remainingHp / unit.maxHp + (won ? .5 : 0));
+  assert.ok(Math.abs(life - expected(after, battle.winner === 0)) < .0001);
+  p.state.monsters[0].life = .5;
+  const next = p.act('stop.fight', { stop: 1 }).battle;
+  assert.equal(next.teams[0][0].startHp, Math.round(next.teams[0][0].maxHp / 2));
+  for (const foe of next.teams[1]) assert.equal(foe.startHp, foe.maxHp, 'o adversário sempre começa cheio');
+  p.state.monsters[0].life = 0;
+  const energy = G.energyOf(p.state);
+  assert.throws(() => p.act('stop.fight', { stop: 1 }), /desmaiada/);
+  assert.equal(G.energyOf(p.state), energy);
+  // Duelo com amigo: todos cheios, e a vida do mapa não muda.
+  const duel = G.duel(p.state, player('Aquilo').start().state, p.ctx());
+  assert.equal(duel.battle.teams[0][0].startHp, duel.battle.teams[0][0].maxHp);
+  assert.equal(p.state.monsters[0].life, 0);
+});
+
+test('MonCards2: descanso divide a cura, e quem fica com a vida cheia começa a treinar', () => {
+  const setup = (lives, minutes = 10) => {
+    const p = player().start();
+    p.state.monsters.push(...['Aquilo', 'Sylvi'].map((id, i) => ({ instanceId: `x${i}`, id, level: 5, xp: 0, variant: null, equipment: [] })));
+    p.state.xp = N.player.levels[4];
+    p.state.team = p.state.monsters.map(monster => monster.instanceId);
+    p.state.monsters.forEach((monster, i) => { monster.level = 30; monster.xp = 0; if (lives[i] !== undefined) monster.life = lives[i]; });
+    p.act('focus.start', { minutes, rest: p.state.team.slice(0, lives.length) });
+    p.now += minutes * 60000;
+    p.act('focus.finish');
+    return p.state.monsters.map(monster => [Math.round(G.lifeOf(monster) * 100), monster.xp]);
+  };
+  // Sozinho: 12% por minuto, então 8 min e 20 s até encher; o último minuto inteiro é de treino.
+  assert.deepEqual(setup([0]), [[100, 1], [100, 10], [100, 10]]);
+  assert.deepEqual(setup([0, 0]), [[60, 0], [60, 0], [100, 10]]);
+  assert.deepEqual(setup([0, 0, 0]), [[40, 0], [40, 0], [40, 0]]);
+  // Quem enche antes treina, e a cura dele passa para o outro: 5 min até o primeiro encher, mais 50% ÷ 12% = 4 min e 10 s.
+  assert.deepEqual(setup([.7, .2], 30), [[100, 25], [100, 20], [100, 30]]);
+  // Da reserva: recupera, mas não ganha XP, como toda a reserva.
+  const r = player().start();
+  r.state.monsters.push({ instanceId: 'r', id: 'Aquilo', level: 5, xp: 0, variant: null, equipment: [], life: .9 });
+  r.act('focus.start', { minutes: 30, rest: ['r'] }); r.now += 1800000; r.act('focus.finish');
+  assert.equal(G.lifeOf(r.state.monsters[1]), 1);
+  assert.equal(r.state.monsters[1].xp, 0);
+  const p = player().start();
+  const id = p.state.monsters[0].instanceId;
+  p.act('focus.start', { minutes: 10, rest: [id] });
+  assert.equal(p.state.focus.rest, undefined, 'quem está cheio treina');
+  p.state.focus = null;
+  p.state.monsters[0].life = .2;
+  for (const rest of [[id, id], ['nada'], 'x', [1, 2, 3, 4]]) assert.throws(() => p.act('focus.start', { minutes: 10, rest }), G.GameError);
+  p.focus(10);
+  assert.equal(p.state.monsters[0].life, .2, 'sem descansar, a vida não volta');
+  // Dia novo: todos acordam com a vida cheia, uma vez por dia.
+  p.nextDay();
+  p.act('focus.start', { minutes: 10 });
+  assert.equal(G.lifeOf(p.state.monsters[0]), 1);
+  p.state.monsters[0].life = .3;
+  p.now += 600000;
+  p.act('focus.finish');
+  assert.equal(G.lifeOf(p.state.monsters[0]), .3);
+});
+
+test('MonCards2: Curativo, Reviver, kit do começo e ovo da loja', () => {
+  const p = player().start();
+  assert.deepEqual(p.state.items, { curativo: 3, reviver: 1 });
+  const [monster] = p.state.monsters;
+  const use = item => p.act('item.use', { item, instanceId: monster.instanceId });
+  const life = value => { p.state.monsters[0].life = value; };
+  assert.throws(() => use('curativo'), /cheia/);
+  life(.2); use('curativo'); assert.equal(G.lifeOf(p.state.monsters[0]), .7);
+  use('curativo'); assert.equal(G.lifeOf(p.state.monsters[0]), 1);
+  life(0); assert.throws(() => use('curativo'), /desmaiado/);
+  use('reviver'); assert.equal(G.lifeOf(p.state.monsters[0]), .5);
+  assert.throws(() => use('reviver'), G.GameError);
+  assert.equal(p.state.items.curativo, 1);
+  assert.throws(() => p.act('stop.fight', { stop: 0, item: { id: 'curativo', instanceId: monster.instanceId } }), G.GameError);
+  // Conta de antes desta mudança: recebe o kit uma vez só.
+  const old = { ...p.state, items: { vida: 1 } }; delete old.kit;
+  const upgraded = G.upgradeState(old);
+  assert.deepEqual(upgraded.items, { vida: 1, curativo: 3, reviver: 1 });
+  assert.deepEqual(G.upgradeState(upgraded).items, upgraded.items);
+  // Ovo: 100 de ouro, no nível 2, sorteado entre todos os Comuns; pode repetir.
+  p.state.gold = 100;
+  assert.throws(() => p.act('shop.egg'), /nível 2/);
+  p.state.xp = N.player.levels[1];
+  p.act('shop.egg');
+  assert.equal(p.state.gold, 0);
+  assert.throws(() => p.act('shop.egg'), /Faltam 100/);
+  p.state.gold = 10000;
+  p.state.xp = N.player.levels[4];
+  for (let i = 0; i < 90; i++) p.act('shop.egg');
+  assert.ok(new Set(p.state.monsters.map(item => item.id)).size < p.state.monsters.length, 'vem repetido');
+  const team = G.activeMonsters(p.state).map(item => item.id);
+  assert.equal(team.length, 3);
+  // Dois iguais podem lutar juntos; três, não.
+  const copies = p.state.monsters.filter(item => p.state.monsters.filter(other => other.id === item.id).length > 2);
+  const [one, two, three] = copies.filter(item => item.id === copies[0].id).map(item => item.instanceId);
+  assert.throws(() => p.act('team.set', { ids: [one, two, three] }), /no máximo 2/);
+  p.act('team.set', { ids: [one, two] });
+  p.state.energyPoints = 9999;
+  const fight = p.act('stop.training', { stop: 0 }) && p.act('stop.fight', { stop: 1 }).battle;
+  assert.deepEqual(fight.teams[0].map(item => item.instanceId), [one, two]);
+  assert.equal(fight.teams[0][0].id, fight.teams[0][1].id);
+  // Cada um guarda a própria vida.
+  for (const after of fight.teams[0]) assert.ok(Math.abs(G.lifeOf(p.state.monsters.find(item => item.instanceId === after.instanceId)) - Math.min(1, after.remainingHp / after.maxHp + (fight.winner === 0 ? .5 : 0))) < .0001);
+});
+
+test('MonCards2: prêmio surpresa entra no lugar das moedas fixas, nas chances aprovadas', () => {
+  const count = { gold: 0, curativo: 0, reviver: 0, card: 0 };
+  const p = player().start();
+  p.act('stop.training', { stop: 0 });
+  const before = p.state;
+  for (let i = 0; i < 4000; i++) {
+    p.state = JSON.parse(JSON.stringify(before));
+    p.state.monsters[0].level = 20;
+    const { rewards } = p.act('stop.fight', { stop: 1 });
+    const kinds = [rewards.gold ? 'gold' : null, rewards.item, rewards.cards && 'card'].filter(Boolean);
+    assert.equal(kinds.length, 1, 'um prêmio só');
+    if (rewards.gold) assert.ok(rewards.gold >= 5 && rewards.gold <= 15);
+    assert.equal(p.state.gold - before.gold, rewards.gold);
+    count[kinds[0]]++;
+  }
+  for (const [kind, percent] of Object.entries(N.prize.weights)) assert.ok(Math.abs(count[kind] / 40 - percent) < 3, `${kind}: ${count[kind] / 40}%`);
+});
+
+test('MonCards2: vencer cura metade da vida da equipe, inclusive de quem desmaiou; perder não cura', () => {
+  const run = level => {
+    const p = player().start();
+    p.act('stop.training', { stop: 0 });
+    p.state.xp = N.player.levels[2];
+    p.state.monsters[0].level = level;
+    p.state.monsters.push({ instanceId: 'x', id: 'Aquilo', level: 1, xp: 0, variant: null, equipment: [], life: 0 }, { instanceId: 'r', id: 'Sylvi', level: 1, xp: 0, variant: null, equipment: [], life: .1 });
+    p.state.team = [p.state.monsters[0].instanceId, 'x'];
+    p.state.monsters[0].life = .4;
+    const { won } = p.act('stop.fight', { stop: 1 });
+    return [won, ...p.state.monsters.map(monster => G.lifeOf(monster))];
+  };
+  const [won, , fainted, reserve] = run(40);
+  assert.deepEqual([won, fainted, reserve], [true, .5, .1], 'a reserva não muda');
+  const lost = [1, 2, 3].map(() => run(1)).find(([win]) => !win);
+  assert.deepEqual(lost, [false, 0, 0, .1]);
 });

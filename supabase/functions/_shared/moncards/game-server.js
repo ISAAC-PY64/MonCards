@@ -95,6 +95,28 @@
   const activityFor = (userId, events) => events.map(event => ({ userId, ...event }));
   const response = (state, version, result) => ({ state, version, result });
 
+  // ---------- pedidos repetidos ----------
+
+  // Se a resposta se perde no caminho, o site repete o pedido com o mesmo número (base.requestId). O último
+  // número fica no estado, com o resultado, e o servidor devolve esse resultado sem fazer (nem cobrar) de novo.
+  // Da batalha ficam só as equipes e a semente, que a refazem igual.
+  function remember(state, base, result, battleInput = null) {
+    if (!base.requestId) return;
+    const saved = result && battleInput
+      ? { ...result, battle: { input: battleInput, seed: result.battle.seed, players: result.battle.players } }
+      : result;
+    state.lastRequest = { id: base.requestId, result: saved ?? null };
+  }
+
+  function answerAgain(player, base) {
+    let result = player.state.lastRequest.result;
+    if (result?.battle?.input) {
+      const { input, seed, players } = result.battle;
+      result = { ...result, battle: { ...root.MonCardsEngine.simulateBattle(input, base.catalogs, seed), players } };
+    }
+    return response(player.state, player.version, result);
+  }
+
   // ---------- desafios ----------
 
   function isExpired(challenge, now) {
@@ -163,6 +185,7 @@
       winner_id: null,
       result: null
     };
+    remember(state, base, { challengeId: challenge.id });
     await store.commit({
       states: [stateChange(userId, player, state)],
       activity: [{ userId, title: 'Desafio enviado', detail: `${opponent.display_name} (@${opponent.username}) · aposta ${bet} moedas` }],
@@ -243,6 +266,7 @@
         { side: 1, userId, name: challenge.opponent_name }
       ]
     };
+    remember(opponentState, base, { challengeId: challenge.id, winnerId });
     await store.commit({
       states: [
         stateChange(challenge.challenger_id, challenger, challengerState),
@@ -323,7 +347,8 @@
     }
     if (!opponent) fail('Ainda não há outro jogador com a equipe completa para enfrentar. Tente mais tarde.');
 
-    const battle = root.MonCardsEngine.simulateBattle({ mode: 'normal', teams: game().evenTeams(team, opponentTeam) }, base.catalogs, base.randomInt(0xffffffff));
+    const battleInput = { mode: 'normal', teams: game().evenTeams(team, opponentTeam) };
+    const battle = root.MonCardsEngine.simulateBattle(battleInput, base.catalogs, base.randomInt(0xffffffff));
     const outcome = battle.winner === 0 ? 'win' : battle.winner === 1 ? 'loss' : 'draw';
     const theirs = opponent.trophies;
     const { ranked, change } = ranking.applyResult(mine, outcome, theirs, opponent.id);
@@ -333,6 +358,14 @@
 
     const names = [player.profile.display_name, opponent.name];
     const signed = change > 0 ? `+${change}` : String(change);
+    const result = {
+      outcome,
+      change,
+      trophies: ranked.trophies,
+      opponent: { name: names[1], username: opponent.username || null, trophies: theirs, ...(opponent.character ? { character: opponent.character.id } : {}) },
+      battle: { ...battle, players: names.map((name, side) => ({ side, name })) }
+    };
+    remember(state, base, result, battleInput);
     await store.commit({
       states: [stateChange(userId, player, state)],
       activity: [{
@@ -343,13 +376,7 @@
       ranking: { userId, fields: ranking.rowFor(ranked) }
     });
     // O replay volta na resposta e não fica guardado no banco.
-    return response(state, player.version + 1, {
-      outcome,
-      change,
-      trophies: ranked.trophies,
-      opponent: { name: names[1], username: opponent.username || null, trophies: theirs, ...(opponent.character ? { character: opponent.character.id } : {}) },
-      battle: { ...battle, players: names.map((name, side) => ({ side, name })) }
-    });
+    return response(state, player.version + 1, result);
   }
 
   // ---------- notificações ----------
@@ -463,6 +490,7 @@
         reward = game().rewardLanguageWord(state, found.card.front, ctx, events);
       }
       events.push({ title: 'Flashcard revisado', detail: `${found.card.front} · ${payload.rating} · próxima revisão em ${schedule.interval} dia(s)` });
+      remember(state, base, { schedule, reward });
       await store.commit({
         states: [stateChange(userId, player, state)],
         activity: activityFor(userId, events),
@@ -486,6 +514,7 @@
         ...ctx, userId, challenges, dateOf: iso => localDate(Date.parse(iso), state.timeZone)
       }, events);
       if (!result.missions) return response(player.state, player.version, result);
+      remember(state, base, result);
       await store.commit({ states: [stateChange(userId, player, state)], activity: activityFor(userId, events) });
       return response(state, player.version + 1, result);
     },
@@ -527,10 +556,20 @@
     }
   };
 
+  // Estudo encerrado sem conexão (payload.late): o aviso chega depois, às vezes no dia seguinte. Vale o momento em
+  // que a sessão terminou, para o estudo contar no dia certo, a não ser que um dia novo já tenha começado no jogo.
+  function momentOf(state, action, payload, base) {
+    if (action !== 'study.finish' || payload.late !== true) return base;
+    const ended = Date.parse(state.activeStudySession?.startedAt) + Number(payload.minutes) * 60000;
+    if (!(ended < base.now) || localDate(ended, state.timeZone) < String(state.daily?.date || '')) return base;
+    return { ...base, now: ended };
+  }
+
   async function runPlayerAction(store, userId, action, payload, base) {
     const player = await requirePlayer(store, userId);
-    const ctx = makeContext(base, player.state.timeZone);
+    const ctx = makeContext(momentOf(player.state, action, payload, base), player.state.timeZone);
     const { state, events, result } = game().applyAction(player.state, action, payload, ctx);
+    remember(state, base, result);
     await store.commit({ states: [stateChange(userId, player, state)], activity: activityFor(userId, events) });
     return response(state, player.version + 1, result);
   }
@@ -547,7 +586,9 @@
     });
   }
 
-  // base: { now, catalogs, random(), randomInt(n), uuid(), notify?(event) }
+  const REQUEST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  // base: { now, catalogs, random(), randomInt(n), uuid(), notify?(event), requestId? }
   // notify recebe { userId, kind: 'incoming' | 'result' | 'declined', challenge } ou
   // { userId, kind: 'friend-request' | 'friend-accepted', friend: { id, name } }, depois de gravar.
   async function handleAction(rawStore, userId, action, payload, base, { attempts = 3 } = {}) {
@@ -557,9 +598,24 @@
     const handler = serverActions[action] ||
       (game().actionNames.includes(action) ? (s, u, p, b) => runPlayerAction(s, u, action, p, b) : null);
     if (!handler) fail('Ação desconhecida.');
+    const requestId = REQUEST_ID.test(base.requestId) ? base.requestId : null;
     for (let attempt = 1; ; attempt++) {
       try {
-        return await handler(store, userId, payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}, base);
+        let current = store;
+        if (requestId) {
+          const player = await store.getPlayer(userId);
+          if (player?.state?.lastRequest?.id === requestId) return answerAgain(player, base);
+          // A primeira leitura da ação aproveita esta, sem outra ida ao banco.
+          let fresh = true;
+          current = Object.assign(Object.create(store), {
+            getPlayer(id) {
+              if (id !== userId || !fresh) return store.getPlayer(id);
+              fresh = false;
+              return Promise.resolve(player);
+            }
+          });
+        }
+        return await handler(current, userId, payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}, { ...base, requestId });
       } catch (error) {
         if (error?.code === 'conflict' && attempt < attempts) continue;
         if (error?.code === 'conflict') throw new ServerError('Seus dados mudaram em outra janela. Tente novamente.', 'conflict', 409);

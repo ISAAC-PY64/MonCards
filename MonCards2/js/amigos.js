@@ -32,7 +32,9 @@ const duosToday = () => { const today = context().today; return (App.state.strea
 // Atualiza a lista sem bloquear a tela; se falhar, fica a última que chegou.
 async function refreshSocial() {
   if (App.busy) return;
+  lastSocial = Date.now();
   try { receive({ social: (await Net.act('social')).social }); } catch { return; }
+  paintTabs();
   if (App.view === 'amigos' && !App.person && !App.sheet && !App.state.focus && document.activeElement?.id !== 'friendName') { const y = scrollY; render(); scrollTo(0, y); }
 }
 
@@ -68,9 +70,10 @@ function friendsHtml() {
 function friendRow(person) {
   if (!person.started) return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml()}<span>${nameHtml(person)}<small>Ainda não começou o MonCards2</small></span></button></article>`;
   const duo = duoWith(person);
-  return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.todayMinutes ? 'is-active' : '')}
+  const waiting = social().unread[person.username];
+  return `<article class="friend-row has-chat"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.todayMinutes ? 'is-active' : '')}
       <span>${nameHtml(person)}<small>${person.todayMinutes ? 'Já focou hoje' : 'Ainda não focou hoje'}</small>${duo ? `<small class="duo-tag">Em dupla: ${daysText(duo)}</small>` : ''}</span>
-      <span class="friend-streak ${person.streak ? '' : 'is-off'}" aria-label="Sequência de ${daysText(person.streak)}">${FLAME}<b>${person.streak}</b></span></button></article>`;
+      <span class="friend-streak ${person.streak ? '' : 'is-off'}" aria-label="Sequência de ${daysText(person.streak)}">${FLAME}<b>${person.streak}</b></span></button><button class="friend-chat" type="button" data-act="open-chat" data-name="${esc(person.username)}" aria-label="Conversar com ${esc(person.displayName)}${waiting ? `, ${waiting} sem ler` : ''}">${icon('chat')}${countBadge(waiting)}</button></article>`;
 }
 
 // Pódio do foco da semana: os três primeiros em destaque e os outros em lista.
@@ -108,7 +111,7 @@ function personHtml(person) {
   const badges = [person.stop >= cup && ['trophy', 'Venceu o torneio da cidade'], person.streak >= 30 && ['flame', '30 dias seguidos'], person.platinums && ['gem', `${person.platinums} ${person.platinums === 1 ? 'platina' : 'platinas'}`], person.focus50 && ['clock', '50 horas de foco']].filter(Boolean);
   const symbol = { flame: FLAME, gem: GEM };
   const actions = friend
-    ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
+    ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn" type="button" data-act="open-chat" data-name="${esc(person.username)}">${icon('chat')} Conversar${countBadge(social().unread[person.username])}</button><button class="btn" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
     : invite;
   const others = person.friends;
   return `<section class="friends">${back}
@@ -159,6 +162,72 @@ function duelSheet({ name }) {
     <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}<button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button>`;
 }
 
+// Conversa. Links ficam como texto simples, sem virar atalho.
+const chatDay = at => new Date(at).toLocaleDateString(MonCardsI18n.locale, { day: 'numeric', month: 'long' });
+function chatListHtml({ name, messages }) {
+  if (!messages) return '<p class="chat-empty" role="status">Carregando…</p>';
+  if (!messages.length) return `<p class="chat-empty">Mande a primeira mensagem para ${nameHtml(personOf(name))}.</p>`;
+  let day = '';
+  return messages.map(item => {
+    const date = chatDay(item.at);
+    const head = date === day ? '' : `<p class="chat-day">${date === chatDay(nowMs()) ? 'Hoje' : date}</p>`;
+    day = date;
+    return `${head}<div class="chat-line ${item.mine ? 'is-mine' : ''}"><p translate="no">${esc(item.text)}</p><small>${new Date(item.at).toLocaleTimeString(MonCardsI18n.locale, { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+  }).join('');
+}
+function chatSheet(sheet) {
+  const person = personOf(sheet.name);
+  return `${closeButton}<header class="chat-head">${avatarHtml(person?.profile)}<h2>${person ? nameHtml(person) : 'Conversa'}</h2></header>
+    <div class="chat-list" id="chatList" role="log" aria-label="Mensagens" tabindex="0">${chatListHtml(sheet)}</div>
+    <form id="chatForm" class="chat-form" autocomplete="off"><label class="sr-only" for="chatText">Mensagem</label><input id="chatText" name="text" maxlength="${N.chat.maxLength}" placeholder="Mensagem" enterkeyhint="send" required><button class="btn gold" aria-label="Enviar">${icon('send')}</button></form>
+    <button class="friends-remove chat-report" type="button" data-act="ask-report" data-name="${esc(sheet.name)}">Denunciar conversa</button>`;
+}
+const reportSheet = ({ name }) => `<header class="sheet-head"><h2>Denunciar conversa?</h2></header><p>Uma cópia das últimas mensagens entre você e ${nameHtml(personOf(name))} vai para o responsável pelo MonCards. A outra pessoa não é avisada.</p><p class="muted">Para não receber mais mensagens, desfaça a amizade no perfil.</p>
+    <div class="row"><button class="btn" type="button" data-act="open-chat" data-name="${esc(name)}">Cancelar</button><button class="btn alt" type="button" data-act="report" data-name="${esc(name)}">Denunciar</button></div>`;
+
+// Só a lista é refeita, para não apagar o que está sendo escrito. Resposta atrasada não apaga mensagem nova.
+function paintChat(chat) {
+  const sheet = App.sheet;
+  if (sheet?.kind !== 'conversa' || sheet.name !== chat?.username) return;
+  const last = list => list?.at(-1)?.id || 0;
+  if (sheet.messages && last(chat.messages) <= last(sheet.messages)) return;
+  const box = $('#chatList');
+  const atEnd = !sheet.messages || box.scrollHeight - box.scrollTop - box.clientHeight < 80 || chat.messages.at(-1)?.mine;
+  sheet.messages = chat.messages;
+  box.innerHTML = chatListHtml(sheet);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+async function refreshChat() {
+  const { name } = App.sheet;
+  try {
+    const { chat } = await Net.act('chat.open', { username: name });
+    delete social().unread[name];
+    paintChat(chat);
+  } catch (error) {
+    if (App.sheet?.kind !== 'conversa' || App.sheet.name !== name) return;
+    if (!App.sheet.messages) { closeSheet(); toast(error.code ? error.message : 'Não foi possível abrir a conversa. Tente de novo.'); }
+  }
+}
+async function sendChat(form) {
+  const input = form.elements.text;
+  const text = input.value;
+  const name = App.sheet?.name;
+  if (!name || !text.trim()) return;
+  const answer = await ask(() => Net.act('chat.send', { username: name, text }));
+  if (!answer) return;
+  if (input.value === text) input.value = '';
+  paintChat(answer.chat);
+  input.focus();
+}
+// Conversa aberta: a cada 5 segundos. Fora dela: o número de mensagens sem ler, a cada minuto.
+let lastSocial = 0;
+setInterval(() => {
+  if (!App.state || !App.social || document.hidden || App.busy) return;
+  if (App.sheet?.kind === 'conversa') { if (App.sheet.messages) refreshChat(); return; }
+  if (Date.now() - lastSocial < 60000 || App.state.focus || !App.state.demoDone || Battle.stage) return;
+  refreshSocial();
+}, 5000);
+
 const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer amizade?</h2></header><p>${nameHtml(personOf(name))} sai da sua lista, e você sai da lista dessa pessoa. Vale também para o MonCards.</p>
     <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-act="remove-friend" data-name="${esc(name)}">Desfazer</button></div>`;
 
@@ -168,7 +237,8 @@ const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer ami
 async function friendAction(action, payload, message) {
   const answer = await ask(async () => {
     const result = await Net.friend(action, payload);
-    return { ...await Net.act('social'), result };
+    // O pedido já foi feito: se só a lista falhar, ela é buscada de novo depois.
+    return { ...await Net.act('social').catch(() => { App.stale = true; return {}; }), result };
   });
   if (!answer) return false;
   toast(typeof message === 'function' ? message(answer.result) : message);
@@ -200,6 +270,9 @@ const friendHandlers = {
   },
   'open-cheer'(data) { openSheet('torcer', { name: data.name }); },
   async cheer(data) { if (await act('friend.cheer', { username: data.name, cheer: data.cheer })) { social().cheered.push(data.name); closeSheet(); toast('Torcida enviada!'); } },
+  'open-chat'(data) { openSheet('conversa', { name: data.name }); refreshChat(); },
+  'ask-report'(data) { openSheet('denunciar', { name: data.name }); },
+  async report(data) { if (await act('chat.report', { username: data.name })) { closeSheet(); toast('Denúncia enviada. Obrigado por avisar.'); } },
   'open-duel'(data) { openSheet('duelo', { name: data.name }); },
   'ask-remove'(data) { openSheet('desfazer', { name: data.name }); },
   async 'remove-friend'(data) { if (await friendAction('remove', { userId: personOf(data.name).userId }, 'Amizade desfeita.')) { App.people = []; App.person = null; closeSheet(); } },

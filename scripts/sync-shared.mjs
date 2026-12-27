@@ -16,7 +16,7 @@ export const targets = {
 };
 // MonCards2: a fonte é MonCards2/rules e MonCards2/data; a cópia é da Edge Function "moncards2".
 export const mc2Target = 'supabase/functions/_shared/moncards2';
-export const mc2Rules = ['numbers', 'engine', 'game', 'server'];
+export const mc2Rules = ['numbers', 'engine', 'game', 'notices', 'server'];
 export const mc2Data = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1'];
 export const dataTargets = ['MonCards/data', 'supabase/functions/_shared/moncards/data'];
 

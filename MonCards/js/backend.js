@@ -16,11 +16,17 @@
 const MonCardsBackend = (() => {
   const siteUrl = () => new URL('./', location.href).href;
 
+  // Sem rede, pedido cancelado por demora ou resposta que não chegou. O Safari diz "Load failed".
+  const OFFLINE = 'Sem conexão com o servidor. Verifique sua internet e tente novamente.';
+  const isNetworkFailure = error => error?.name === 'AuthRetryableFetchError' || error?.code === 'network'
+    || /failed to fetch|load failed|network|abort|timed? ?out|connection/i.test(String(error?.message || error || ''));
+
   function gameError(message, code = 'invalid') {
     return Object.assign(new Error(message), { code });
   }
 
   function translateAuthError(error) {
+    if (isNetworkFailure(error)) return gameError(OFFLINE, 'network');
     const message = String(error?.message || error || '');
     const known = [
       // O Supabase confere a senha antes da confirmação: com a senha errada, ele não diz que o
@@ -33,8 +39,7 @@ const MonCardsBackend = (() => {
       [/security purposes|after \d+ seconds/i, 'Aguarde um minuto antes de pedir outro e-mail.'],
       [/rate limit|too many/i, 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'],
       [/not authorized/i, 'O envio de e-mails do site ainda não está liberado para este endereço. Avise o responsável pelo MonCards.'],
-      [/error sending|sending (confirmation|recovery) email/i, 'Não foi possível enviar o e-mail agora. Tente novamente mais tarde.'],
-      [/failed to fetch|network/i, 'Sem conexão com o servidor. Verifique sua internet.']
+      [/error sending|sending (confirmation|recovery) email/i, 'Não foi possível enviar o e-mail agora. Tente novamente mais tarde.']
     ];
     const match = known.find(([pattern]) => pattern.test(message));
     return gameError(match ? match[1] : `Não foi possível concluir: ${message}`, match?.[2] || 'auth');
@@ -42,25 +47,50 @@ const MonCardsBackend = (() => {
 
   // ---------------- Supabase ----------------
 
+  // Nenhum pedido fica esperando para sempre: numa rede ruim, ele é cancelado e conta como sem conexão.
+  const LIMIT_MS = { action: 12000, finish: 8000, data: 25000 };
+  function fetchWithLimit(input, init = {}) {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (init.signal?.aborted) cancel();
+    init.signal?.addEventListener('abort', cancel);
+    // O tempo vale também para o corpo da resposta; cancelar depois de terminar não faz nada.
+    setTimeout(cancel, LIMIT_MS.data);
+    return fetch(input, { ...init, signal: controller.signal });
+  }
+  const newId = () => {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return [...bytes].map((byte, index) => ([4, 6, 8, 10].includes(index) ? '-' : '') + byte.toString(16).padStart(2, '0')).join('');
+  };
+
   function createSupabaseBackend(config) {
     const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
-      auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+      auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+      global: { fetch: fetchWithLimit }
     });
     let currentUserId = null;
     const check = ({ data, error }) => {
-      if (error) throw gameError(/failed to fetch/i.test(error.message) ? 'Sem conexão com o servidor.' : error.message, error.code || 'db');
+      if (error) throw isNetworkFailure(error) ? gameError(OFFLINE, 'network') : gameError(error.message, error.code || 'db');
       return data;
     };
+
+    // Sem internet, a sessão vencida não pode ser renovada, mas continua guardada: a pessoa não saiu da conta.
+    const hasSavedSession = () => { try { return Boolean(localStorage.getItem(client.auth.storageKey)); } catch { return false; } };
 
     const auth = {
       async session() {
         const { data, error } = await client.auth.getSession();
         if (error) throw translateAuthError(error);
+        if (!data.session && hasSavedSession()) throw gameError(OFFLINE, 'network');
         currentUserId = data.session?.user?.id || null;
         return data.session ? { user: { id: data.session.user.id, email: data.session.user.email } } : null;
       },
       onChange(callback) {
         client.auth.onAuthStateChange((event, session) => {
+          if (!session && event === 'INITIAL_SESSION' && hasSavedSession()) return;
           currentUserId = session?.user?.id || null;
           setTimeout(() => callback(event, session ? { user: { id: session.user.id, email: session.user.email } } : null), 0);
         });
@@ -90,7 +120,9 @@ const MonCardsBackend = (() => {
         if (error) throw translateAuthError(error);
       },
       async signOut() {
-        await client.auth.signOut();
+        const { error } = await client.auth.signOut();
+        // Sem conexão, sai pelo menos neste aparelho.
+        if (error) await client.auth.signOut({ scope: 'local' });
       },
       async requestPasswordReset(email) {
         const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() });
@@ -103,27 +135,91 @@ const MonCardsBackend = (() => {
     };
 
     // `server`: 'game' (MonCards) ou 'moncards2'.
-    async function invoke(server, action, payload = {}) {
-      const { data, error } = await client.functions.invoke(server, { body: { action, payload } });
+    async function send(server, action, payload, requestId) {
+      const { data, error } = await client.functions.invoke(server, { body: { action, payload, ...(requestId ? { requestId } : {}) } });
       let body = data;
       if (error) {
         try {
           body = await error.context.json();
         } catch {
-          throw gameError('Sem conexão com o servidor. Verifique sua internet e tente novamente.', 'network');
+          throw gameError(OFFLINE, 'network');
         }
       }
-      if (!body?.ok) throw gameError(body?.error || 'Erro no servidor.', body?.code || 'server');
-      return body;
+      if (body?.ok) return body;
+      // Resposta que não é da nossa função (servidor fora do ar, por exemplo): os códigos dela não valem aqui.
+      if (body?.ok !== false) throw gameError('Erro no servidor. Tente novamente em instantes.', 'server');
+      throw gameError(body.error || 'Erro no servidor.', body.code || 'server');
     }
-    const act = (action, payload) => invoke('game', action, payload);
 
+    async function invoke(server, action, payload, requestId) {
+      if (navigator.onLine === false) throw gameError(OFFLINE, 'network');
+      let timer;
+      const limit = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(gameError(OFFLINE, 'network')), action.endsWith('.finish') ? LIMIT_MS.finish : LIMIT_MS.action);
+      });
+      const attempt = async () => {
+        try {
+          return await send(server, action, payload, requestId);
+        } catch (error) {
+          if (error.code !== 'unauthorized') throw error;
+          // Antes de tirar a pessoa da conta: a sessão pode só não ter sido renovada por falha da rede.
+          const { data, error: failure } = await client.auth.refreshSession();
+          if (data?.session) return send(server, action, payload, requestId);
+          throw isNetworkFailure(failure) ? gameError(OFFLINE, 'network') : error;
+        }
+      };
+      try { return await Promise.race([attempt(), limit]); } finally { clearTimeout(timer); }
+    }
+
+    // Quando a resposta se perde, não dá para saber se o servidor fez o que foi pedido. Repetir o mesmo pedido leva
+    // o mesmo número, e o servidor devolve o resultado guardado em vez de fazer (e cobrar) de novo.
+    const READS = ['load', 'social', 'person', 'chat.open', 'push.key'];
+    const REPEAT_MS = 10 * 60000;
+    const unanswered = {};
+    async function perform(server, action, payload = {}) {
+      if (READS.includes(action)) return invoke(server, action, payload);
+      // Encerrar de novo a mesma sessão é o mesmo pedido, ainda que agora diga os minutos.
+      const key = JSON.stringify([currentUserId, action, payload.sessionId || payload.startedAt || payload]);
+      const last = unanswered[server];
+      const requestId = last?.key === key && Date.now() - last.at < REPEAT_MS ? last.id : newId();
+      const mine = unanswered[server] = { key, id: requestId, at: Date.now() };
+      const done = () => { if (unanswered[server] === mine) delete unanswered[server]; };
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const body = await invoke(server, action, payload, requestId);
+          done();
+          return body;
+        } catch (error) {
+          if (!['network', 'server'].includes(error.code)) { done(); throw error; }
+          // O fim do estudo tem as próprias repetições, no app.js de cada app.
+          if (attempt > 1 || action.endsWith('.finish') || navigator.onLine === false) throw error;
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
+    }
+    const act = (action, payload) => perform('game', action, payload);
+
+    // O banco devolve no máximo 1000 linhas por vez.
+    const PAGE = 1000;
+    const lastCreated = {};
     const table = (name, order) => ({
       async list() {
-        return check(await client.from(name).select('*').order(order, { ascending: true }));
+        const rows = [];
+        for (;;) {
+          const page = check(await client.from(name).select('*').order(order, { ascending: true }).order('id').range(rows.length, rows.length + PAGE - 1)) || [];
+          rows.push(...page);
+          if (page.length < PAGE) return rows;
+        }
       },
+      // O id nasce aqui: se a resposta se perder, repetir não cria outro igual.
       async create(fields) {
-        return check(await client.from(name).insert(fields).select().single());
+        const key = JSON.stringify([currentUserId, fields]);
+        const id = lastCreated[name]?.key === key ? lastCreated[name].id : newId();
+        lastCreated[name] = { key, id };
+        const answer = await client.from(name).insert({ id, ...fields }).select().single();
+        const row = answer.error?.code === '23505' ? check(await client.from(name).select('*').eq('id', id).single()) : check(answer);
+        delete lastCreated[name];
+        return row;
       },
       async update(id, fields) {
         return check(await client.from(name).update(fields).eq('id', id).select().single());
@@ -137,7 +233,7 @@ const MonCardsBackend = (() => {
       mode: 'supabase',
       auth,
       act,
-      act2: (action, payload) => invoke('moncards2', action, payload),
+      act2: (action, payload) => perform('moncards2', action, payload),
       async loadPlayer() {
         const row = check(await client.from('game_state')
           .select('state, version, profile:profiles(user_id, username, display_name)')

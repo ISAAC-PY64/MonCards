@@ -456,6 +456,8 @@
             addLog(turn, enemySide, nextMonster, 'entrada');
           }
         }
+        // A luta acaba no golpe que derruba o último adversário: quem o deu não cai depois por sangramento.
+        if (active[enemySide] >= size) break;
         finishTurn(actor, side);
       }
     }

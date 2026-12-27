@@ -9,7 +9,7 @@
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict' });
 
   function createStore(saved) {
-    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [] }, saved);
+    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], messages: [], reports: [] }, saved);
     const pair = (a, b) => (a < b ? [a, b] : [b, a]);
     return {
       db,
@@ -31,6 +31,13 @@
         if (!row) db.duels.push(row = { low_id: low, high_id: high, low_wins: 0, high_wins: 0 });
         row[winner === low ? 'low_wins' : 'high_wins']++;
       },
+      async messages(id, other, limit) { return clone(db.messages.filter(item => [item.from_id, item.to_id].includes(id) && [item.from_id, item.to_id].includes(other)).slice(-limit)); },
+      async addMessage({ from, to, body, now, requestId = null }) { if (requestId && db.messages.some(item => item.from_id === from && item.request_id === requestId)) return false; db.messages.push({ request_id: requestId, id: (db.messages.at(-1)?.id || 0) + 1, from_id: from, to_id: to, body, created_at: new Date(now).toISOString(), read_at: null }); return true; },
+      async readMessages(id, other, now) { for (const item of db.messages) if (item.to_id === id && item.from_id === other) item.read_at ||= new Date(now).toISOString(); },
+      async unread(id) { return db.messages.filter(item => item.to_id === id && !item.read_at).map(item => ({ from_id: item.from_id })); },
+      async sentSince(id, time) { return db.messages.filter(item => item.from_id === id && Date.parse(item.created_at) >= time).length; },
+      async reportsSince(id, time) { return db.reports.filter(item => item.reporter_id === id && Date.parse(item.created_at) >= time).length; },
+      async addReport({ from, about, messages, now }) { db.reports.push({ reporter_id: from, reported_id: about, messages: clone(messages), created_at: new Date(now).toISOString() }); },
       // No site publicado, convites e amizades passam pelo servidor do MonCards.
       async friend(id, action, { username, userId }) {
         const other = userId || (await this.personByUsername(String(username || '').trim().replace(/^@/, '').toLowerCase()))?.userId;
@@ -73,6 +80,7 @@
     for (const name of sample.start.friends) add(ME, `teste-${name}`);
     for (const name of sample.start.incoming) add(`teste-${name}`, ME, 'pending');
     for (const person of sample.people) for (const name of person.friends) add(`teste-${person.username}`, `teste-${name}`);
+    for (const item of sample.start.messages || []) db.messages.push({ id: db.messages.length + 1, from_id: `teste-${item.username}`, to_id: ME, body: item.text, created_at: new Date(ctx.now - 300000).toISOString(), read_at: null });
     for (const item of sample.start.received) db.cheers.push({ from_id: `teste-${item.username}`, to_id: ME, day: ctx.today, cheer: item.cheer });
   }
 

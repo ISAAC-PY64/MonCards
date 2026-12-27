@@ -3,9 +3,12 @@
 // As regras são cópias de MonCards2/rules e MonCards2/data (npm run sync).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { DEFAULT_ALLOWED_ORIGINS } from '../game/origins.ts';
+import { createPush } from '../game/push.ts';
+import '../_shared/moncards/web-push.js';
 import '../_shared/moncards2/numbers.js';
 import '../_shared/moncards2/engine.js';
 import '../_shared/moncards2/game.js';
+import '../_shared/moncards2/notices.js';
 import '../_shared/moncards2/server.js';
 import monsters from '../_shared/moncards2/data/monsters.json' with { type: 'json' };
 import abilities from '../_shared/moncards2/data/abilities.json' with { type: 'json' };
@@ -98,8 +101,67 @@ const store = {
   },
   async addDuel(winnerId: string, loserId: string) {
     check(await admin.rpc('mc2_add_duel', { p_winner: winnerId, p_loser: loserId }));
+  },
+  async messages(userId: string, otherId: string, limit: number) {
+    const rows = check(await admin.from('mc2_messages').select('id, from_id, body, created_at')
+      .or(`and(from_id.eq.${userId},to_id.eq.${otherId}),and(from_id.eq.${otherId},to_id.eq.${userId})`)
+      .order('id', { ascending: false }).limit(limit)) || [];
+    return rows.reverse();
+  },
+  async addMessage({ from, to, body, now, requestId }: { from: string; to: string; body: string; now: number; requestId: string | null }) {
+    const result = await admin.from('mc2_messages').insert({ from_id: from, to_id: to, body, created_at: new Date(now).toISOString(), request_id: requestId });
+    // O mesmo pedido, repetido porque a resposta se perdeu: a mensagem já foi enviada.
+    if (requestId && result.error?.code === '23505') return false;
+    check(result);
+    return true;
+  },
+  async readMessages(userId: string, otherId: string, now: number) {
+    check(await admin.from('mc2_messages').update({ read_at: new Date(now).toISOString() }).eq('to_id', userId).eq('from_id', otherId).is('read_at', null));
+  },
+  async unread(userId: string) {
+    return check(await admin.from('mc2_messages').select('from_id').eq('to_id', userId).is('read_at', null).limit(300)) || [];
+  },
+  async sentSince(userId: string, time: number) {
+    const answer = await admin.from('mc2_messages').select('id', { count: 'exact', head: true }).eq('from_id', userId).gte('created_at', new Date(time).toISOString());
+    check(answer);
+    return answer.count || 0;
+  },
+  async reportsSince(userId: string, time: number) {
+    const answer = await admin.from('mc2_reports').select('id', { count: 'exact', head: true }).eq('reporter_id', userId).gte('created_at', new Date(time).toISOString());
+    check(answer);
+    return answer.count || 0;
+  },
+  async addReport({ from, about, messages, now }: { from: string; about: string; messages: unknown; now: number }) {
+    check(await admin.from('mc2_reports').insert({ reporter_id: from, reported_id: about, messages, created_at: new Date(now).toISOString() }));
   }
 };
+
+// Mesmos aparelhos, chaves e limites de envio do MonCards; só os avisos são outros.
+const push = createPush({
+  admin, check,
+  functionUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/game`,
+  subject: ALLOWED_ORIGINS.find(origin => origin.startsWith('https://')) || Deno.env.get('SUPABASE_URL')!,
+  // deno-lint-ignore no-explicit-any
+  rules: (globalThis as any).MC2Notices,
+  playersRpc: 'mc2_push_players'
+});
+
+// Continua depois da resposta, sem atrasar quem joga.
+function inBackground(task: Promise<unknown>) {
+  const safe = task.catch(error => console.error('moncards2: notificação não enviada', error));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(safe);
+}
+
+// Mensagem: espera um pouco. Se a pessoa está com a conversa aberta, ela já leu e o aviso não sai.
+// deno-lint-ignore no-explicit-any
+async function sendFriendNotice(event: any) {
+  if (event.kind === 'message') {
+    await new Promise(resolve => setTimeout(resolve, 8000));
+    if (!(await store.unread(event.userId)).some(item => item.from_id === event.friend.id)) return;
+  }
+  await push.sendBattleNotice(event, Date.now());
+}
 
 function randomInt(max: number) {
   if (!Number.isSafeInteger(max) || max < 1 || max > 0x100000000) throw new Error('Intervalo aleatório inválido.');
@@ -132,14 +194,30 @@ Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return answer({ ok: false, error: 'Método não permitido.' }, 405);
 
+  // Chamada do agendador do banco (pg_cron), sem jogador: só envia os lembretes.
+  const cronSecret = request.headers.get('x-moncards-cron');
+  if (cronSecret !== null) {
+    try {
+      const config = await push.config(false);
+      if (!config || cronSecret !== config.cronSecret) return answer({ ok: false }, 401);
+      inBackground(push.sendReminders(Date.now()));
+      return answer({ ok: true });
+    } catch (error) {
+      console.error('moncards2: lembretes', error);
+      return answer({ ok: false }, 500);
+    }
+  }
+
   let action: unknown;
   try {
     const userId = await authenticatedUserId((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
     if (!userId) return answer({ ok: false, code: 'unauthorized', error: 'Sua sessão expirou. Entre novamente.' }, 401);
-    let body: { action?: unknown; payload?: unknown };
+    let body: { action?: unknown; payload?: unknown; requestId?: unknown };
     try { body = await request.json(); } catch { return answer({ ok: false, code: 'invalid', error: 'Pedido inválido.' }, 400); }
     action = body?.action;
-    const result = await Server.handleAction(store, userId, action, body?.payload, { now: Date.now(), data, randomInt, uuid: () => crypto.randomUUID() });
+    const result = await Server.handleAction(store, userId, action, body?.payload, { now: Date.now(), data, randomInt, uuid: () => crypto.randomUUID(), requestId: body?.requestId,
+      // deno-lint-ignore no-explicit-any
+      notify: (event: any) => inBackground(sendFriendNotice(event)) });
     return answer({ ok: true, ...result });
   } catch (error) {
     // deno-lint-ignore no-explicit-any

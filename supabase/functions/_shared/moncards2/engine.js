@@ -153,6 +153,8 @@
       // Na luta, vida, escudo, cura e dano são SEMPRE números inteiros: o que aparece na tela é a vida
       // real, e ninguém continua lutando com 0 (antes sobravam frações, como 0,3, que apareciam como 0).
       const maxHp = Math.max(1, Math.round(stats.hp));
+      // `life`: parte da vida com que o monstro entra (a vida continua de uma luta para a outra); sem ela, entra cheio.
+      const startHp = entry.life === undefined ? maxHp : Math.max(1, Math.min(maxHp, Math.round(maxHp * entry.life)));
       const monster = {
         id: definition.id,
         instanceId: entry.instanceId || null,
@@ -165,7 +167,8 @@
         level,
         boss: Boolean(entry.boss),
         stats,
-        hp: maxHp,
+        hp: startHp,
+        startHp,
         maxHp,
         shield: 0,
         used: false,
@@ -201,7 +204,8 @@
     }
 
     const teams = input.teams.map(team => team.map(prepare));
-    if (teams.some(team => new Set(team.map(monster => monster.id)).size !== team.length)) {
+    // Dois da mesma espécie só com exemplares identificados (as equipes das pessoas).
+    if (teams.some(team => team.some(monster => !monster.instanceId) && new Set(team.map(monster => monster.id)).size !== team.length)) {
       throw Error('Uma equipe não pode repetir a mesma espécie.');
     }
     if (teams.some(team => team.some(monster => monster.instanceId) &&
@@ -469,6 +473,7 @@
         cardIds: monster.cardIds,
         stats: { ...monster.stats },
         maxHp: monster.maxHp,
+        startHp: monster.startHp,
         remainingHp: Math.max(0, Math.round(monster.hp))
       }))),
       winner,

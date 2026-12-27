@@ -12,11 +12,18 @@
 //   addCheer({ from, to, day, cheer }) -> void         (erro code 'conflict' se já mandou no dia)
 //   duels(userId) -> { low_id, high_id, low_wins, high_wins }[]
 //   addDuel(winnerId, loserId) -> void
+//   messages(userId, otherId, limit) -> { id, from_id, body, created_at }[]   (as mais recentes, da antiga para a nova)
+//   addMessage({ from, to, body, now, requestId }) -> false se este pedido já tinha mandado a mensagem
+//   readMessages(userId, otherId, now) -> void         (marca como lidas as que userId recebeu)
+//   unread(userId) -> { from_id }[]
+//   sentSince(userId, time) -> número de mensagens     reportsSince(userId, time) -> número de denúncias
+//   addReport({ from, about, messages, now }) -> void
 (function (root) {
   'use strict';
 
   const N = root.MC2Numbers || require('./numbers.js');
   const G = root.MC2Game || require('./game.js');
+  const engine = root.MC2Engine || require('./engine.js');
   const TRIES = 3;
   const TIME_ZONE_DAYS = 3;
 
@@ -56,7 +63,7 @@
 
   async function socialView(store, userId, ctx, base) {
     const since = ctx.yesterday;
-    const [links, cheers, duels] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId)]);
+    const [links, cheers, duels, waiting] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId), store.unread(userId)]);
     const shown = links.filter(link => link.status === 'accepted' || link.status === 'pending');
     const rows = new Map((await store.people([userId, ...shown.map(link => otherOf(link, userId))])).map(row => [row.userId, row]));
     const me = rows.get(userId);
@@ -64,6 +71,8 @@
     const nameOf = id => rows.get(id)?.username;
     const friends = new Set(friendIds(links, userId));
     const score = {};
+    const unread = {};
+    for (const { from_id: from } of waiting) if (friends.has(from) && nameOf(from)) unread[nameOf(from)] = (unread[nameOf(from)] || 0) + 1;
     for (const duel of duels) {
       const low = duel.low_id === userId;
       const name = nameOf(low ? duel.high_id : duel.low_id);
@@ -76,7 +85,7 @@
       sent: views(link => link.status === 'pending' && link.requester_id === userId, false),
       received: cheers.filter(item => item.to_id === userId && friends.has(item.from_id)).slice(0, 5).map(item => ({ username: nameOf(item.from_id), cheer: item.cheer })),
       cheered: cheers.filter(item => item.from_id === userId && item.day === ctx.today).map(item => nameOf(item.to_id)).filter(Boolean),
-      duels: score
+      duels: score, unread
     };
   }
 
@@ -87,6 +96,23 @@
     if (!row?.state?.starter) fail('Esta pessoa ainda não começou o MonCards2.');
     return row;
   }
+
+  // Aviso para o amigo (base.notify só existe no site publicado). O texto da mensagem não vai no aviso.
+  async function notifyFriend(store, base, userId, friendId, event) {
+    if (!base.notify) return;
+    const [me] = await store.people([userId]);
+    base.notify({ ...event, userId: friendId, friend: { id: userId, name: me?.displayName || '' } });
+  }
+
+  // Texto da mensagem: sem caracteres de controle nem invisíveis de direção, e sem pilhas de linhas vazias.
+  function cleanMessage(value) {
+    if (typeof value !== 'string' || value.length > 4000) fail('Mensagem inválida.');
+    const text = value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) fail('Escreva uma mensagem.');
+    if ([...text].length > N.chat.maxLength) fail(`A mensagem pode ter até ${N.chat.maxLength} letras.`);
+    return text;
+  }
+  const chatView = async (store, userId, other) => ({ chat: { username: other.username, messages: (await store.messages(userId, other.userId, N.chat.shown)).map(item => ({ id: Number(item.id), mine: item.from_id === userId, text: item.body, at: new Date(item.created_at).getTime() })) } });
 
   // Ações que envolvem outra pessoa: não mudam o estado de quem joga.
   const socialActions = {
@@ -113,13 +139,40 @@
       } };
     },
 
-    async 'friend.cheer'(store, userId, { username, cheer }, player, ctx) {
+    async 'friend.cheer'(store, userId, { username, cheer }, player, ctx, base) {
       if (!N.cheers.some(item => item.id === cheer)) fail('Mensagem desconhecida.');
       const other = await findFriend(store, userId, username);
       try { await store.addCheer({ from: userId, to: other.userId, day: ctx.today, cheer }); } catch (error) {
         if (error.code === 'conflict') fail('Você já torceu por esta pessoa hoje.');
         throw error;
       }
+      await notifyFriend(store, base, userId, other.userId, { kind: 'cheer', cheer });
+      return { result: {} };
+    },
+
+    // Conversa: só entre amigos. Desfazer a amizade fecha a conversa para os dois.
+    async 'chat.open'(store, userId, { username }, player, ctx) {
+      const other = await findFriend(store, userId, username);
+      const view = await chatView(store, userId, other);
+      await store.readMessages(userId, other.userId, ctx.now);
+      return view;
+    },
+    async 'chat.send'(store, userId, { username, text }, player, ctx, base) {
+      const body = cleanMessage(text);
+      const other = await findFriend(store, userId, username);
+      if (await store.sentSince(userId, ctx.now - 60000) >= N.chat.perMinute) fail('Muitas mensagens seguidas. Espere um minuto.');
+      // Um aviso só para várias mensagens seguidas: enquanto houver uma sem ler, as próximas não avisam.
+      const waiting = (await store.unread(other.userId)).some(item => item.from_id === userId);
+      const sent = await store.addMessage({ from: userId, to: other.userId, body, now: ctx.now, requestId: base.requestId });
+      if (sent && !waiting) await notifyFriend(store, base, userId, other.userId, { kind: 'message' });
+      return chatView(store, userId, other);
+    },
+    async 'chat.report'(store, userId, { username }, player, ctx) {
+      const other = await findFriend(store, userId, username);
+      const messages = await store.messages(userId, other.userId, N.chat.shown);
+      if (!messages.some(item => item.from_id === other.userId)) fail('Esta pessoa ainda não mandou mensagens.');
+      if (await store.reportsSince(userId, ctx.now - 86400000) >= N.chat.reportsPerDay) fail('Você já enviou várias denúncias hoje. Vamos analisar todas.');
+      await store.addReport({ from: userId, about: other.userId, messages, now: ctx.now });
       return { result: {} };
     },
 
@@ -130,41 +183,74 @@
       if (duel.battle.winner !== null) await store.addDuel(duel.won ? userId : other.userId, duel.won ? other.userId : userId);
       const row = (await store.duels(userId)).find(item => [item.low_id, item.high_id].includes(other.userId));
       const low = row?.low_id === userId;
-      return { result: { ...duel, score: { wins: (low ? row?.low_wins : row?.high_wins) || 0, losses: (low ? row?.high_wins : row?.low_wins) || 0 } } };
+      return { repeatable: true, result: { ...duel, score: { wins: (low ? row?.low_wins : row?.high_wins) || 0, losses: (low ? row?.high_wins : row?.low_wins) || 0 } } };
     }
   };
+
+  // Pedido repetido porque a resposta se perdeu (mesmo base.requestId): devolve o resultado guardado no estado, sem
+  // fazer nem cobrar de novo. Da luta ficam só as equipes e a semente, que a refazem igual.
+  function remember(state, base, result) {
+    if (!base.requestId) return;
+    const { battle } = result || {};
+    state.lastRequest = { id: base.requestId, result: battle ? { ...result, battle: { input: battle.input, seed: battle.seed } } : result ?? null };
+  }
+  function answerAgain(player, base) {
+    let { result } = player.state.lastRequest;
+    if (result?.battle) result = { ...result, battle: engine.simulateBattle(result.battle.input, base.data, result.battle.seed) };
+    return { state: player.state, version: player.version, result };
+  }
 
   async function attempt(store, userId, action, payload, base) {
     let player = await store.getState(userId);
     if (action === 'load') {
       const timeZone = validTimeZone(payload.timeZone) ? payload.timeZone : 'UTC';
+      // Idioma do site neste aparelho: é o das notificações.
+      const language = ['pt', 'en'].includes(payload.language) ? payload.language : null;
       if (!player) {
         const state = { ...G.createState(makeContext(base, timeZone)), timeZone, timeZoneChangedAt: base.now };
+        if (language) state.settings = { language };
         await store.createState(userId, state);
         player = { state, version: 1 };
       } else {
         const state = G.upgradeState(player.state);
+        const changes = {};
+        if (language && state.settings.language !== language) changes.settings = { ...state.settings, language };
         // Viagem: o fuso muda no máximo a cada 3 dias, para ninguém ganhar um dia a mais.
-        if (state.timeZone !== timeZone && validTimeZone(payload.timeZone) && base.now - (state.timeZoneChangedAt || 0) >= TIME_ZONE_DAYS * 86400000) {
-          Object.assign(state, { timeZone, timeZoneChangedAt: base.now });
+        if (state.timeZone !== timeZone && validTimeZone(payload.timeZone) && base.now - (state.timeZoneChangedAt || 0) >= TIME_ZONE_DAYS * 86400000) Object.assign(changes, { timeZone, timeZoneChangedAt: base.now });
+        if (Object.keys(changes).length) {
+          Object.assign(state, changes);
           await store.saveState(userId, state, player.version);
           player.version++;
         }
         player.state = state;
       }
       const ctx = makeContext(base, player.state.timeZone);
-      return { state: player.state, social: await socialView(store, userId, ctx, base) };
+      G.newDay(player.state, ctx.today);
+      return { state: player.state, version: player.version, social: await socialView(store, userId, ctx, base) };
     }
     if (!player) fail('Abra o MonCards2 de novo para começar.', 'no_state');
     player.state = G.upgradeState(player.state);
     const ctx = makeContext(base, player.state.timeZone);
-    if (Object.hasOwn(socialActions, action)) return { state: player.state, ...await socialActions[action](store, userId, payload, player, ctx, base) };
+    if (base.requestId && player.state.lastRequest?.id === base.requestId) return answerAgain(player, base);
+    if (Object.hasOwn(socialActions, action)) {
+      const { repeatable, ...answer } = await socialActions[action](store, userId, payload, player, ctx, base);
+      if (repeatable && base.requestId) {
+        remember(player.state, base, answer.result);
+        // O duelo já aconteceu: se o progresso mudou neste instante, só não guarda a resposta.
+        try { await store.saveState(userId, player.state, player.version); player.version++; } catch (error) { if (error.code !== 'conflict') throw error; }
+      }
+      return { state: player.state, version: player.version, ...answer };
+    }
     const { state, result } = G.applyAction(player.state, action, payload, ctx);
+    remember(state, base, result);
     await store.saveState(userId, state, player.version);
-    return { state, result };
+    return { state, version: player.version + 1, result };
   }
 
-  async function handleAction(store, userId, action, payload, base) {
+  const REQUEST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  async function handleAction(store, userId, action, payload, given) {
+    const base = { ...given, requestId: REQUEST_ID.test(given.requestId) ? given.requestId : null };
     if (typeof action !== 'string' || action.length > 40) fail('Ação desconhecida.');
     const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
     for (let round = 1; ; round++) {

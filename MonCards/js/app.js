@@ -184,6 +184,8 @@ window.addEventListener('unhandledrejection', event => unexpectedError(event.rea
 
 // Converte ids antigos (formerIds do catálogo) em estados salvos antes de uma renomeação.
 function upgradedState(state) {
+  // Sessão já encerrada neste aparelho, ainda sem a resposta do servidor (EndedStudy).
+  if (EndedStudy.saved && state?.activeStudySession?.id === EndedStudy.saved.sessionId) state = { ...state, activeStudySession: null };
   try {
     return MonCardsGame.upgradeState(state, C);
   } catch (error) {
@@ -448,8 +450,79 @@ function updateStudyFocus() {
   const text = focusHint(clock);
   if (hint && hint.textContent !== text) hint.textContent = text;
   // Chegou a zero: a sessão termina sozinha (o servidor pontua no máximo a duração escolhida).
-  if (clock.total && !clock.remaining && Date.now() >= (App.studyRetryAt || 0)) finishStudy({ auto: true });
+  if (clock.total && !clock.remaining) finishStudy({ auto: true });
 }
+
+// Sessão encerrada neste aparelho e ainda não confirmada pelo servidor (sem conexão). Fica guardada, com os minutos
+// estudados, até a conexão voltar, mesmo que o site seja fechado.
+const EndedStudy = {
+  KEY: 'moncards-estudo-encerrado', saved: null, sending: false, result: null, error: null,
+  load() {
+    this.saved = null;
+    try {
+      const item = JSON.parse(localStorage.getItem(this.KEY));
+      if (item && item.user === myId() && typeof item.sessionId === 'string' && Number.isSafeInteger(item.minutes)) this.saved = item;
+    } catch { /* sem armazenamento: vale só enquanto a página estiver aberta */ }
+  },
+  save(item) {
+    this.saved = item;
+    try { localStorage.setItem(this.KEY, JSON.stringify(item)); } catch { /* navegação privada */ }
+  },
+  // Devolve true quando não há mais nada guardado; `result` traz os prêmios.
+  // Na primeira tentativa, na hora de encerrar, quem mede o tempo é o servidor; depois, valem os minutos guardados.
+  async send({ now = false } = {}) {
+    if (!this.saved || this.sending) return !this.saved;
+    this.sending = true;
+    this.result = null;
+    this.error = null;
+    const { sessionId, minutes, informed } = this.saved;
+    try {
+      const response = await Backend.act('study.finish', now ? { sessionId, ...(informed ? { minutes } : {}) } : { sessionId, minutes, late: true });
+      this.save(null);
+      this.result = response.result;
+      receiveState(response);
+    } catch (error) {
+      this.error = error;
+      if (['network', 'server', 'conflict', 'unauthorized', 'no_profile'].includes(error.code)) return false;
+      // Já tinha terminado (a resposta se perdeu ou foi em outro aparelho): busca como ficou.
+      this.save(null);
+      await refreshPlayer({ force: true });
+    } finally {
+      this.sending = false;
+    }
+    return true;
+  },
+  // A conexão voltou: guarda o tempo e mostra os prêmios, sem tirar a pessoa da seção em que está.
+  async retry() {
+    if (!this.saved || this.sending || App.busy || !App.state || navigator.onLine === false) return;
+    const complete = this.saved.complete;
+    if (!await this.send()) return;
+    if (this.result) {
+      showStudyResult(this.result, complete);
+      toast('Seu tempo de estudo foi registrado.');
+    } else App.studySummary = null;
+    if (!(typeof Battle !== 'undefined' && Battle.replay)) render();
+  }
+};
+
+function showStudyResult(result, complete) {
+  App.studySummary = { ...result.reward, milestone: result.milestone, complete };
+  App.streakReward = result.milestone || null;
+}
+
+// Pedido que ficou sem resposta: quando a conexão volta, busca como o jogo ficou no servidor.
+async function reconnect() {
+  if (!App.state || App.busy || navigator.onLine === false) return;
+  if (EndedStudy.saved) await EndedStudy.retry();
+  else if (App.stale) await refreshPlayer({ force: true });
+}
+window.addEventListener('online', () => {
+  // A página nem chegou a abrir por falta de conexão: tenta de novo sozinha.
+  if (App.offlineScreen) { location.reload(); return; }
+  App.stale = true;
+  reconnect();
+});
+setInterval(reconnect, 10000);
 
 async function finishStudy({ auto = false } = {}) {
   const session = App.state?.activeStudySession;
@@ -471,29 +544,40 @@ async function finishStudy({ auto = false } = {}) {
     // A contagem pode ter chegado a zero com a pergunta aberta: nesse caso a sessão já terminou.
     if (!ok || App.finishingStudy || App.state?.activeStudySession?.id !== session.id) return;
   }
+  if (App.busy) return;
   App.finishingStudy = true;
+  App.busy = true;
+  document.body.classList.add('busy');
   try {
-    const result = await run('study.finish', payload);
-    if (result) {
-      App.studyRetryAt = 0;
-      App.studySummary = { ...result.reward, milestone: result.milestone, complete: Boolean(clock.total) && (auto || !clock.remaining) };
-      App.streakReward = result.milestone || null;
-      App.view = 'estudar';
-      render();
-      window.scrollTo({ top: 0 });
-    } else {
-      // Sem rede ou sessão já encerrada em outro aparelho: tenta de novo daqui a pouco, sem insistir.
-      App.studyRetryAt = Date.now() + 15000;
-      refreshPlayer({ force: true });
-    }
+    // Encerrar funciona mesmo sem conexão: o tempo fica guardado no aparelho e entra depois.
+    const end = studyClock(session);
+    const complete = Boolean(end.total) && !end.remaining;
+    const minutes = payload.minutes ?? Math.floor((end.total ? Math.min(end.elapsed, end.total) : end.elapsed) / 60);
+    EndedStudy.save({ user: myId(), sessionId: session.id, minutes, informed: payload.minutes !== undefined, complete });
+    const sent = await EndedStudy.send({ now: true });
+    if (EndedStudy.error?.code === 'unauthorized') { toast(EndedStudy.error.message); await Backend.auth.signOut(); return; }
+    if (App.state?.activeStudySession?.id === session.id) App.state = { ...App.state, activeStudySession: null };
+    if (!sent) App.studySummary = { saved: true, elapsedMinutes: minutes, complete };
+    else if (EndedStudy.result) showStudyResult(EndedStudy.result, complete);
+    App.view = 'estudar';
   } finally {
     App.finishingStudy = false;
+    App.busy = false;
+    document.body.classList.remove('busy');
+    render();
   }
+  window.scrollTo({ top: 0 });
 }
 
 function studySummaryHtml() {
   const summary = App.studySummary;
   if (!summary) return '';
+  if (summary.saved) {
+    return `<section class="panel study-summary" role="status"><h2>${summary.complete ? 'Sessão concluída!' : 'Sessão encerrada'}</h2>
+    <p><b>${formatDuration(summary.elapsedMinutes)} de estudo</b></p>
+    <p>Você está sem conexão. Este tempo ficou guardado neste aparelho, e os prêmios entram assim que a internet voltar.</p>
+    <button class="btn" type="button" data-dismiss-summary>OK</button></section>`;
+  }
   const study = ECON.study;
   const gains = [summary.xp ? `+${summary.xp} XP` : '', summary.coins ? `+${summary.coins} moedas` : '', summary.brilhos ? `+${summary.brilhos} Brilhos` : ''].filter(Boolean).join(' · ');
   const trained = summary.xp && App.state.monsters.some(monster => monster.active);
@@ -610,16 +694,27 @@ function effectCardHtml(card, { count = 0, action = '' } = {}) {
 
 // ---------- ações no servidor ----------
 
+// Uma resposta atrasada não pode apagar uma mudança mais nova.
+function receiveState({ state, version }) {
+  if (!state || (App.version && version < App.version)) return;
+  setState(state);
+  App.version = version;
+}
+
 async function run(action, payload = {}, { quiet = false } = {}) {
   if (App.busy) return null;
   App.busy = true;
   document.body.classList.add('busy');
   try {
-    const response = await Backend.act(action, payload);
-    if (response.state) {
-      setState(response.state);
-      App.version = response.version;
+    // Um estudo encerrado sem conexão entra antes de qualquer outra ação.
+    if (EndedStudy.saved) {
+      const { complete } = EndedStudy.saved;
+      if (!await EndedStudy.send()) throw EndedStudy.error || Object.assign(new Error('Aguarde um instante e tente de novo.'), { code: 'wait' });
+      if (EndedStudy.result) showStudyResult(EndedStudy.result, complete);
+      else if (App.studySummary?.saved) App.studySummary = null;
     }
+    const response = await Backend.act(action, payload);
+    receiveState(response);
     return response.result;
   } catch (error) {
     if (error.code === 'unauthorized') {
@@ -634,7 +729,9 @@ async function run(action, payload = {}, { quiet = false } = {}) {
       return null;
     }
     if (!quiet) toast(error.message);
-    if (error.code === 'conflict') await refreshPlayer({ force: true });
+    // Sem resposta, o servidor pode ter feito o pedido: a tela é atualizada quando a conexão voltar.
+    if (error.code === 'network') App.stale = true;
+    else if (error.code !== 'wait') await refreshPlayer({ force: true });
     return null;
   } finally {
     App.busy = false;
@@ -649,9 +746,10 @@ async function refreshPlayer({ force = false } = {}) {
   try {
     const player = await Backend.loadPlayer();
     if (!player) return;
+    if (App.session?.user.id !== player.profile.user_id) return;
     App.profile = player.profile;
-    setState(player.state);
-    App.version = player.version;
+    receiveState(player);
+    App.stale = false;
     App.challenges = await Backend.challenges.list();
     // Não interrompe um replay de batalha em andamento.
     if (!(App.view === 'batalha' && typeof Battle !== 'undefined' && Battle.replay)) render();
@@ -677,6 +775,7 @@ async function enterGame(session) {
   if (App.loadingUser === session.user.id) return;
   App.loadingUser = session.user.id;
   App.session = session;
+  EndedStudy.load();
   renderMessage('Carregando seu perfil…');
   try {
     const player = await Backend.loadPlayer();
@@ -706,11 +805,14 @@ async function enterGame(session) {
       App.state = null;
     }
     if (App.toApp2 && App.chooseApp && App.state) { location.replace(APP2_URL); return; }
+    if (EndedStudy.saved && App.state && !App.studySummary) App.studySummary = { saved: true, elapsedMinutes: EndedStudy.saved.minutes, complete: EndedStudy.saved.complete };
     render();
     startTimerTick();
     Notices.start();
+    EndedStudy.retry();
   } catch (error) {
     App.loadingUser = null;
+    App.offlineScreen = error.code === 'network';
     renderMessage(`Não foi possível carregar seu perfil: ${error.message}`, true);
   }
 }
@@ -718,7 +820,7 @@ async function enterGame(session) {
 function leaveGame() {
   if (typeof Battle !== 'undefined' && Battle.replay) closeReplay();
   Object.assign(App, {
-    session: null, profile: null, state: null, version: null, decks: [], flashcards: [], challenges: [],
+    session: null, profile: null, state: null, version: null, stale: false, decks: [], flashcards: [], challenges: [],
     activity: null, view: 'inicio', authView: 'login', loadingUser: null, selectedMonster: null, evolutions: [],
     review: { queue: [], current: null, revealed: false, active: false, done: 0 },
     studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null,
@@ -2566,6 +2668,7 @@ async function loadCatalogs() {
   try {
     C = await loadCatalogs();
   } catch (error) {
+    App.offlineScreen = true;
     renderMessage('Não foi possível carregar o MonCards. Verifique sua conexão e tente novamente.', true);
     return;
   }
@@ -2617,6 +2720,8 @@ async function loadCatalogs() {
   try {
     session = await Backend.auth.session();
   } catch (error) {
+    // Sem internet, a pessoa continua na conta dela: nada de tela de login.
+    if (error.code === 'network') { App.offlineScreen = true; renderMessage(error.message, true); return; }
     App.authNotice = error.message;
   }
   if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;

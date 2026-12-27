@@ -37,7 +37,7 @@
   {
    "before": [
     { "npc": "toby", "text": "É a final! Eram 32 e agora só restam vocês dois. A cidade inteira está olhando!" },
-    { "npc": "finalista", "text": "Então é você de quem todos estão falando. Mostre do que é capaz." }
+    { "npc": "isaac", "text": "Então é você de quem todos estão falando. Mostre do que é capaz." }
    ],
    "again": ["Ainda de pé? Ótimo. Vamos terminar isso.", "A cidade quer ver mais uma luta."],
    "win": ["Você mereceu este título."],

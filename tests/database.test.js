@@ -148,11 +148,24 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   for (const [winner, loser] of [[A, B], [B, A], [B, A]]) await db.query(`select public.mc2_add_duel($1, $2)`, [winner, loser]);
   r = await db.query(`select low_id, low_wins, high_wins from public.mc2_duels`);
   assert.deepEqual(r.rows, [{ low_id: A, low_wins: 1, high_wins: 2 }], 'o placar soma dos dois lados');
+  await db.query(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, 'oi'), ($2, $1, 'olá')`, [A, B]);
+  await db.query(`insert into public.mc2_reports (reporter_id, reported_id, messages) values ($1, $2, '[]')`, [B, A]);
+  await expectError(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, repeat('a', 301))`, [A, B], /check constraint/, 'mensagem longa demais');
+  // Avisos do MonCards2: só contas com aparelho inscrito, e o lembrete de estudo é do app usado por último.
+  await db.query(`select public.save_push_subscription($1, 'https://fcm.googleapis.com/mc2', 'k', 'a')`, [A]);
+  ok(!(await db.query('select public.mc2_focus_ended() as ended')).rows[0].ended, 'sem foco terminado');
+  await db.query(`update public.mc2_state set updated_at = now() + interval '1 hour', state = jsonb_build_object('demoDone', true, 'timeZone', 'UTC', 'focus', jsonb_build_object('minutes', 30, 'startedAt', (extract(epoch from now()) * 1000)::bigint - 1860000)) where user_id = $1`, [A]);
+  ok((await db.query('select public.mc2_focus_ended() as ended')).rows[0].ended, 'foco que acabou há 1 minuto');
+  r = await db.query('select user_id, player, subscriptions from public.mc2_push_players($1)', [A]);
+  assert.deepEqual(r.rows.map(row => [row.user_id, row.player.started, row.player.focus.minutes, row.player.otherApp]), [[A, true, 30, false]]);
+  r = await db.query('select player from public.push_players($1)', [A]);
+  ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);
-  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels']) {
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports']) {
     await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
     await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
   }
+  await expectError('select * from public.mc2_push_players()', [], /permission denied/, 'jogador não lê os avisos dos outros');
   await expectError(`select public.mc2_add_duel($1, $2)`, [A, B], /permission denied/, 'jogador não mexe no placar');
 
   // ---- como jogador B ----
@@ -177,7 +190,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
   r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
-  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int as n`);
+  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta apaga também o MonCards2');
   await db.close();
 });

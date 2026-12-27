@@ -137,7 +137,7 @@ const MonCardsI18n = (() => {
 
   function start() {
     if (started || lang !== 'en' || typeof MonCardsEnglish === 'undefined') return;
-    compile(MonCardsEnglish);
+    compile(typeof MC2English === 'undefined' ? MonCardsEnglish : { ...MonCardsEnglish, ...MC2English }); // MC2English: só no MonCards2
     started = true;
     document.documentElement.lang = 'en';
     tree(document.documentElement);

@@ -37,6 +37,13 @@ body {
   background: var(--bg);
 }
 
+/* Tocar ou arrastar não seleciona os textos do jogo nem arrasta as imagens. Continuam selecionáveis os campos,
+   as mensagens da conversa (para copiar) e a política de privacidade. Vale também no MonCards2. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
+body.privacy, input, textarea, [contenteditable], .chat-line p { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+body.privacy { cursor: auto; }
+img { -webkit-user-drag: none; }
+
 body::before {
   position: fixed;
   z-index: -1;

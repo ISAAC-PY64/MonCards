@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.5.0",
+  "rulesVersion": "1.5.1",
   "criticalChance": 0.08,
   "criticalMultiplier": 1.5,
   "damageVariance": [

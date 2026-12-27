@@ -26,15 +26,18 @@
   function createState(ctx) {
     return {
       schema: SCHEMA, createdAt: ctx.now, starter: null, demoStartedAt: null, demoDone: false,
-      monsters: [], team: [], cards: {}, items: {}, gold: 0, xp: 0, energyPoints: 0,
+      monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
-      focus: null, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0
+      focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}
     };
   }
 
-  // Todo campo criado depois da publicação (28/12/2026) precisa de um valor padrão aqui, para as contas antigas abrirem.
+  // Todo campo criado depois da publicação (27/12/2026) precisa de um valor padrão aqui, para as contas antigas abrirem.
   function upgradeState(state) {
-    return { ...state, items: state.items || {}, profile: state.profile || null, timeZone: state.timeZone || 'UTC' };
+    // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
+    const items = { ...state.items };
+    if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
+    return { ...state, items, kit: true, profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {} };
   }
 
   // Hoje e ontem no calendário do jogador.
@@ -59,6 +62,37 @@
   const cardSlots = level => N.cardSlotLevels.filter(needed => level >= needed).length;
   const isOpen = (state, stop) => !stop.after.length || stop.after.some(id => progressOf(state, id).done);
   const activeMonsters = state => state.team.map(id => state.monsters.find(monster => monster.instanceId === id)).filter(Boolean);
+  // Vida do monstro: parte de 0 (desmaiado) a 1 (cheia), guardada só quando não está cheia. Vale para as lutas do mapa.
+  const lifeOf = monster => monster.life ?? 1;
+  function setLife(monster, life) {
+    const value = Math.round(Math.max(0, Math.min(1, life)) * 10000) / 10000;
+    if (value >= 1) delete monster.life; else monster.life = value;
+  }
+  // A cada dia novo, todos acordam com a vida cheia. Vale antes de qualquer ação (e, no site, antes de desenhar a tela).
+  function newDay(state, today) {
+    if (state.lifeDay >= today) return state;
+    state.lifeDay = today;
+    for (const monster of state.monsters) delete monster.life;
+    return state;
+  }
+  // Descanso de vários monstros por `minutes` minutos: a cura se divide entre quem ainda descansa. Quem chega à vida cheia
+  // para de descansar e começa a treinar, e a parte dele vai para os outros. `rested`: minutos que cada um descansou.
+  function restPlan(monsters, minutes) {
+    const plan = monsters.map(monster => ({ instanceId: monster.instanceId, life: lifeOf(monster), rested: 0 }));
+    for (let left = minutes; left > 1e-9;) {
+      const tired = plan.filter(entry => entry.life < 1);
+      if (!tired.length) break;
+      const rate = N.rest.lifePerMinute / tired.length;
+      const step = Math.min(left, ...tired.map(entry => (1 - entry.life) / rate));
+      for (const entry of tired) {
+        entry.life += step * rate;
+        if (entry.life > 1 - 1e-9) entry.life = 1;
+        entry.rested += step;
+      }
+      left -= step;
+    }
+    return plan;
+  }
   // Dia atual sem gravar nada: num dia novo, os minutos começam do zero.
   const minutesToday = (state, today) => (state.day.date === today ? state.day.minutes : 0);
   const streakNow = (state, ctx) => (state.streak.lastDate && state.streak.lastDate >= ctx.yesterday ? state.streak.count : 0);
@@ -105,8 +139,17 @@
       variant: variants.length ? variants[ctx.randomInt(variants.length)].id : null, equipment: []
     };
     state.monsters.push(monster);
-    if (state.team.length < teamSlots(state)) state.team.push(monster.instanceId);
+    fillTeam(state);
     return monster;
+  }
+
+  const sameSpecies = (monsters, id) => monsters.filter(monster => monster.id === id).length;
+  // Lugar livre na equipe é ocupado por quem está esperando: primeiro as espécies que faltam, depois as repetidas.
+  function fillTeam(state) {
+    for (let limit = 1; limit <= N.sameSpecies; limit++) for (const monster of state.monsters) {
+      if (state.team.length >= teamSlots(state)) return;
+      if (!state.team.includes(monster.instanceId) && sameSpecies(activeMonsters(state), monster.id) < limit) state.team.push(monster.instanceId);
+    }
   }
 
   function addMonsterXp(monster, xp) {
@@ -126,7 +169,7 @@
     const after = playerLevel(state.xp);
     if (after === before) return null;
     // O lugar novo na equipe é ocupado na hora por quem já estava esperando.
-    for (const monster of state.monsters) if (state.team.length < teamSlots(state) && !state.team.includes(monster.instanceId)) state.team.push(monster.instanceId);
+    fillTeam(state);
     const names = Object.entries(N.player.unlocks).filter(([, level]) => level > before && level <= after).map(([name]) => name);
     return { from: before, to: after, unlocks: names };
   }
@@ -150,8 +193,8 @@
   }
 
   // `foeOnly`: aparece só como adversário; nunca sai de ovo nem de baú.
-  const missingSpecies = (state, ctx) => ctx.data.monsters
-    .filter(monster => monster.cardRarity === 'Comum' && !monster.foeOnly && !state.monsters.some(owned => owned.id === monster.id)).map(monster => monster.id);
+  const eggSpecies = ctx => ctx.data.monsters.filter(monster => monster.cardRarity === 'Comum' && !monster.foeOnly).map(monster => monster.id);
+  const missingSpecies = (state, ctx) => eggSpecies(ctx).filter(id => !state.monsters.some(owned => owned.id === id));
   // O monstro novo nasce no nível da parada, 1 a mais ou 1 a menos.
   const bornLevel = (ctx, stop) => Math.max(1, stop.level + ctx.randomInt(3) - 1);
 
@@ -165,36 +208,58 @@
     return { stop, progress };
   }
 
-  const itemById = id => N.items.find(item => item.id === id);
+  const itemById = id => N.items.find(item => item.id === id) || N.care.find(item => item.id === id);
   function giveItem(state, id) { state.items[id] = (state.items[id] || 0) + 1; }
 
+  // Um prêmio só, sorteado a cada luta normal vencida.
+  function fightPrize(state, ctx) {
+    const kind = pickWeighted(ctx, N.prize.weights);
+    if (kind === 'card') return { gold: 0, cards: [giveCard(state, ctx, pickWeighted(ctx, N.chest.rarity))] };
+    if (kind !== 'gold') { giveItem(state, kind); return { gold: 0, item: kind }; }
+    const [low, high] = N.prize.gold;
+    return { gold: low + ctx.randomInt(high - low + 1) };
+  }
+
   // `use` é o item escolhido para esta luta: { id, instanceId }. Ele é gasto ganhando ou perdendo.
+  // A entrada da luta (equipes) vai junto, fora do JSON: com ela e a semente, o servidor refaz a mesma luta (rules/server.js).
+  function simulate(input, ctx) {
+    const result = engine.simulateBattle(input, ctx.data, ctx.randomInt(2 ** 31));
+    return Object.defineProperty(result, 'input', { value: input, enumerable: false });
+  }
+
   function battle(state, ctx, foes, use) {
-    const mine = activeMonsters(state);
-    if (!mine.length) fail('Escolha pelo menos um monstro para a equipe.');
+    const team = activeMonsters(state);
+    if (!team.length) fail('Escolha pelo menos um monstro para a equipe.');
+    // Desmaiado não luta: a equipe entra sem ele.
+    const mine = team.filter(monster => lifeOf(monster) > 0);
+    if (!mine.length) fail('Sua equipe está desmaiada. Use Reviver, ponha os monstros para descansar durante um foco ou troque a equipe.');
     const item = use ? itemById(use.id) : null;
     if (use) {
-      if (!item || !(state.items[item.id] > 0)) fail('Você não tem este item.');
+      if (!item?.bonus || !(state.items[item.id] > 0)) fail('Você não tem este item.');
       if (!mine.some(monster => monster.instanceId === use.instanceId)) fail('Escolha um monstro da equipe para usar o item.');
       if (!--state.items[item.id]) delete state.items[item.id];
     }
-    return engine.simulateBattle({
+    const result = simulate({
       mode: 'normal',
       teams: [
-        mine.map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant, ...(item && use.instanceId === monster.instanceId ? { itemId: item.id, itemBonus: item.bonus } : {}) })),
+        mine.map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant, ...(lifeOf(monster) < 1 ? { life: lifeOf(monster) } : {}), ...(item && use.instanceId === monster.instanceId ? { itemId: item.id, itemBonus: item.bonus } : {}) })),
         foes.map(foe => ({ cardIds: [], ...foe }))
       ]
-    }, ctx.data, ctx.randomInt(2 ** 31));
+    }, ctx);
+    // Cada um sai da luta com a vida que sobrou.
+    result.teams[0].forEach((after, index) => setLife(mine[index], after.remainingHp / after.maxHp));
+    if (result.winner === 0) for (const monster of team) setLife(monster, lifeOf(monster) + N.winHeal);
+    return result;
   }
 
-  // Duelo entre amigos: as duas equipes lutam com o mesmo número de monstros.
+  // Duelo entre amigos: todos começam com a vida cheia, e ela não muda depois. As duas equipes lutam com o mesmo número de monstros.
   function duel(state, other, ctx) {
     if (state.focus) fail('Encerre o foco antes de lutar.');
     const teams = [activeMonsters(state), activeMonsters(other)];
     const size = Math.min(...teams.map(team => team.length));
     if (!size) fail('As duas equipes precisam de pelo menos um monstro.');
-    const result = engine.simulateBattle({ mode: 'normal', teams: teams.map(team => team.slice(0, size)
-      .map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant }))) }, ctx.data, ctx.randomInt(2 ** 31));
+    const result = simulate({ mode: 'normal', teams: teams.map(team => team.slice(0, size)
+      .map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant }))) }, ctx);
     return { battle: result, won: result.winner === 0, size };
   }
 
@@ -223,20 +288,30 @@
       return { energy: N.demo.energy, xp: N.demo.xp, levelUps };
     },
 
-    'focus.start'(state, { minutes }, ctx) {
+    // `rest`: quem descansa neste foco. Recupera vida e só ganha XP depois de ficar com ela cheia; vale para monstros da equipe ou da reserva.
+    'focus.start'(state, { minutes, rest = [] }, ctx) {
       if (!state.demoDone) fail('Termine a demonstração primeiro.');
       if (state.focus) fail('Já existe um foco em andamento.');
       if (!Number.isInteger(minutes) || minutes < N.focus.minMinutes || minutes > N.focus.maxMinutes) fail(`Escolha de ${N.focus.minMinutes} a ${N.focus.maxMinutes} minutos.`);
       if (state.day.date < ctx.today) state.day = { date: ctx.today, minutes: 0 };
-      state.focus = { startedAt: ctx.now, minutes };
+      if (!Array.isArray(rest) || new Set(rest).size !== rest.length) fail('Escolha quem vai descansar.');
+      if (rest.length > N.rest.max) fail(`No máximo ${N.rest.max} monstros descansam por vez.`);
+      const resting = rest.map(id => state.monsters.find(monster => monster.instanceId === id));
+      if (resting.some(monster => !monster)) fail('Monstro não encontrado.');
+      // Quem já está cheio não descansa: treina (o dia pode ter virado depois da escolha, e todos acordaram curados).
+      const tired = resting.filter(monster => lifeOf(monster) < 1).map(monster => monster.instanceId);
+      state.focus = { startedAt: ctx.now, minutes, ...(tired.length ? { rest: tired } : {}) };
       return {};
     },
 
     // Vale o tempo feito, mesmo encerrando antes; nunca mais que a duração escolhida.
-    'focus.finish'(state, _, ctx) {
-      if (!state.focus) fail('Nenhum foco em andamento.');
-      const minutes = Math.max(0, Math.min(state.focus.minutes, Math.floor((ctx.now - state.focus.startedAt) / 60000)));
+    // Encerrado sem conexão, o aviso chega depois: `minutes` diz quanto foi feito (só pode diminuir) e `startedAt`, de qual foco.
+    'focus.finish'(state, { minutes: done, startedAt } = {}, ctx) {
+      if (!state.focus || (startedAt !== undefined && startedAt !== state.focus.startedAt)) fail('Nenhum foco em andamento.');
+      if (done !== undefined && (!Number.isInteger(done) || done < 0)) fail('Tempo de foco inválido.');
+      const minutes = Math.max(0, Math.min(state.focus.minutes, done ?? Infinity, Math.floor((ctx.now - state.focus.startedAt) / 60000)));
       const complete = minutes >= state.focus.minutes;
+      const rest = state.focus.rest || [];
       state.focus = null;
       const energyBefore = energyOf(state);
       // Os minutos contam no dia em que o foco começou.
@@ -247,13 +322,25 @@
       if (state.week?.start !== week) state.week = { start: week, minutes: 0 };
       state.week.minutes += minutes;
       const xp = minutes * N.focus.xpPerMinute;
-      const levelUps = xp ? activeMonsters(state).map(monster => addMonsterXp(monster, xp)).filter(Boolean) : [];
+      const trained = activeMonsters(state).filter(monster => !rest.includes(monster.instanceId));
+      const levelUps = xp ? trained.map(monster => addMonsterXp(monster, xp)).filter(Boolean) : [];
+      const resting = state.monsters.filter(monster => rest.includes(monster.instanceId));
+      const plan = restPlan(resting, minutes);
+      const rested = resting.map((monster, index) => {
+        const from = lifeOf(monster);
+        setLife(monster, plan[index].life);
+        // Com a vida cheia, quem é da equipe treina o resto do tempo.
+        const after = state.team.includes(monster.instanceId) ? Math.floor(minutes - plan[index].rested + 1e-6) * N.focus.xpPerMinute : 0;
+        const levelUp = after ? addMonsterXp(monster, after) : null;
+        if (levelUp) levelUps.push(levelUp);
+        return { id: monster.id, from, to: lifeOf(monster), xp: after };
+      });
       let streakGrew = false;
       if (state.day.minutes >= N.focus.streakMinutes && state.streak.lastDate !== state.day.date) {
         state.streak = { count: state.streak.lastDate === dayBefore(state.day.date) ? state.streak.count + 1 : 1, lastDate: state.day.date };
         streakGrew = true;
       }
-      return { minutes, complete, energy: energyOf(state) - energyBefore, xp, levelUps, streakGrew, streak: state.streak.count };
+      return { minutes, complete, energy: energyOf(state) - energyBefore, xp, trained: trained.length, rested, levelUps, streakGrew, streak: state.streak.count };
     },
 
     'team.set'(state, { ids }) {
@@ -261,7 +348,7 @@
       if (!Array.isArray(ids) || !ids.length || ids.length > teamSlots(state) || new Set(ids).size !== ids.length) fail('Equipe inválida.');
       const chosen = ids.map(id => state.monsters.find(monster => monster.instanceId === id));
       if (chosen.some(monster => !monster)) fail('Monstro não encontrado.');
-      if (new Set(chosen.map(monster => monster.id)).size !== chosen.length) fail('A equipe não pode repetir a mesma espécie.');
+      if (chosen.some(monster => sameSpecies(chosen, monster.id) > N.sameSpecies)) fail(`A equipe pode ter no máximo ${N.sameSpecies} monstros iguais.`);
       state.team = [...ids];
       return {};
     },
@@ -270,6 +357,15 @@
       if (!state.monsters.some(owned => owned.id === monster)) fail('Você ainda não tem este monstro.');
       if (!ctx.data.monsters.find(item => item.id === monster).variants?.some(item => item.id === variant)) fail('Escolha uma das cartas deste monstro.');
       state.profile = { monster, variant };
+      return {};
+    },
+
+    // Quais avisos a pessoa quer (rules/notices.js).
+    'settings.notifications'(state, payload) {
+      const saved = { ...state.settings.notifications };
+      for (const key of ['focus', 'study', 'streak', 'friends']) if (key in payload) { if (typeof payload[key] !== 'boolean') fail('Preferência inválida.'); saved[key] = payload[key]; }
+      if ('hour' in payload) { if (!Number.isInteger(payload.hour) || payload.hour < 8 || payload.hour > 21) fail('Horário inválido.'); saved.hour = payload.hour; }
+      state.settings = { ...state.settings, notifications: saved };
       return {};
     },
 
@@ -300,6 +396,31 @@
       state.gold -= item.price;
       giveItem(state, item.id);
       return { item: item.id };
+    },
+
+    // Ovo da loja: qualquer monstro Comum, com a mesma chance, mesmo que a pessoa já tenha. Nasce no nível da parada mais avançada que ela já concluiu (1 a mais ou a menos).
+    'shop.egg'(state, _, ctx) {
+      if (!unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
+      if (state.gold < N.shopEgg.price) fail(`Faltam ${N.shopEgg.price - state.gold} de ouro para comprar este ovo.`);
+      state.gold -= N.shopEgg.price;
+      const level = Math.max(1, ...ctx.data.region.stops.filter(stop => progressOf(state, stop.id).done).map(stop => stop.level || 1));
+      const species = eggSpecies(ctx);
+      return { monster: addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, { level })) };
+    },
+
+    // Curativo e Reviver, usados fora da luta.
+    'item.use'(state, { item: id, instanceId }) {
+      if (state.focus) fail('Encerre o foco antes de usar um item.');
+      const item = N.care.find(entry => entry.id === id);
+      if (!item || !(state.items[id] > 0)) fail('Você não tem este item.');
+      const monster = state.monsters.find(entry => entry.instanceId === instanceId);
+      if (!monster) fail('Monstro não encontrado.');
+      const life = lifeOf(monster);
+      if (item.revive ? life > 0 : life <= 0) fail(item.revive ? 'Este monstro não está desmaiado.' : 'Este monstro está desmaiado. Use Reviver ou ponha-o para descansar.');
+      if (life >= 1) fail('Este monstro já está com a vida cheia.');
+      setLife(monster, item.revive || life + item.heal);
+      if (!--state.items[id]) delete state.items[id];
+      return { item: id, from: life, to: lifeOf(monster) };
     },
 
     'stop.story'(state, { stop: id }, ctx) {
@@ -366,7 +487,7 @@
         progress.wins++;
         progress.done = progress.wins >= fightsOf(stop).length;
         // Chefe e torneio têm prêmio próprio, entregue de uma vez ao terminar.
-        rewards = !stop.reward ? N.rewards.fight : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
+        rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
         if (progress.done && stop.reward?.card) rewards.cards = [giveCard(state, ctx, stop.reward.card)];
         state.gold += rewards.gold;
         levelUp = addPlayerXp(state, rewards.xp);
@@ -400,6 +521,7 @@
     if (!Object.hasOwn(actions, action)) fail('Ação desconhecida.');
     const next = clone(state);
     next.items ||= {};
+    newDay(next, ctx.today);
     const result = actions[action](next, payload || {}, ctx);
     return { state: next, result };
   }
@@ -407,7 +529,7 @@
   const api = {
     SCHEMA, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
-    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById
+    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

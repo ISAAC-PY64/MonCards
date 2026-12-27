@@ -25,7 +25,12 @@ const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length;
 const permutations = list => (list.length < 2 ? [list] : list.flatMap((item, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map(rest => [item, ...rest])));
 const strongest = state => Math.max(...state.monsters.map(monster => monster.level));
 
+const life = game.lifeOf;
+const restGain = (minutes, count) => minutes * N.rest.lifePerMinute / count;
+
 // Um jogador que foca só o necessário, equipa as cartas que ganha e troca a ordem da equipe quando perde.
+// `fit`: vida mínima que ele quer em cada monstro da equipe antes de lutar. Primeiro usa os itens que tem, depois compra e,
+// se não der, põe os mais machucados para descansar no próximo foco.
 export class Player {
   constructor(data, starter, minutesPerDay, seed) {
     this.next = random(seed);
@@ -35,6 +40,10 @@ export class Player {
     this.id = 0;
     this.losses = 0;
     this.focused = 0;
+    this.fit = .8;
+    this.eggs = 0;
+    this.cared = 0;
+
     this.state = game.createState(this.ctx());
     this.act('starter.choose', { id: starter });
     this.act('demo.start');
@@ -48,16 +57,50 @@ export class Player {
     this.state = state;
     return result;
   }
-  focus() {
+  // `heal`: foco só para curar, com o tempo que falta para a equipe ficar pronta.
+  focus(heal = false) {
     let used = game.minutesToday(this.state, this.date());
-    if (used >= this.perDay) { this.day++; this.clock = 0; used = 0; }
-    const minutes = Math.max(10, Math.min(30, this.perDay - used));
-    this.act('focus.start', { minutes });
+    if (used >= this.perDay) { this.day++; this.clock = 0; used = 0; game.newDay(this.state, this.date()); }
+    const minutes = Math.max(10, Math.min(heal ? this.healMinutes() : 30, this.perDay - used));
+    // Quem descansa: os machucados, do pior para o melhor, só quantos bastam para não desperdiçar cura (os outros ganham XP).
+    const rest = this.state.monsters.filter(monster => !this.training && life(monster) < this.fit)
+      .sort((a, b) => this.state.team.includes(b.instanceId) - this.state.team.includes(a.instanceId) || life(a) - life(b)).slice(0, N.rest.max).map(monster => monster.instanceId);
+    const missing = id => 1 - life(this.state.monsters.find(monster => monster.instanceId === id));
+    let count = 0;
+    while (count < rest.length && rest.slice(0, count).reduce((sum, id) => sum + Math.min(missing(id), restGain(minutes, count)), 0) < Math.min(.9 * restGain(minutes, 1), rest.reduce((sum, id) => sum + missing(id), 0) - .01)) count++;
+    rest.length = count;
+    this.act('focus.start', { minutes, rest });
     this.clock = (this.clock || 0) + minutes * 60000;
     this.act('focus.finish');
     this.focused += minutes;
   }
+  healMinutes() {
+    const missing = game.activeMonsters(this.state).filter(monster => life(monster) < this.fit).reduce((sum, monster) => sum + 1 - life(monster), 0);
+    return Math.min(60, Math.ceil(missing / N.rest.lifePerMinute / 5) * 5);
+  }
   need(energy) { while (game.energyOf(this.state) < energy) this.focus(); }
+  care() {
+    for (const monster of game.activeMonsters(this.state)) {
+      if (life(monster) >= this.fit) continue;
+      const item = life(monster) ? 'curativo' : 'reviver';
+      const { price } = game.itemById(item);
+      if (!this.state.items[item] && game.unlocked(this.state, 'shop') && this.state.gold >= price) this.act('shop.buy', { item });
+      if (this.state.items[item]) { this.act('item.use', { item, instanceId: monster.instanceId }); this.cared++; return true; }
+    }
+    return false;
+  }
+  // Deixa a equipe pronta para lutar.
+  ready() {
+    while (game.activeMonsters(this.state).some(monster => life(monster) < this.fit)) {
+      // Já focou o que queria hoje: para e volta amanhã, com todos de vida cheia.
+      if (game.minutesToday(this.state, this.date()) >= this.perDay) { this.day++; this.clock = 0; game.newDay(this.state, this.date()); }
+      else if (!this.care()) this.focus(true);
+    }
+    // Com dinheiro sobrando para a cura, compra um ovo.
+    if (game.unlocked(this.state, 'shop') && this.state.gold >= N.shopEgg.price + 75) { this.act('shop.egg'); this.eggs++; }
+  }
+  // Depois de perder de novo, foca mais uma vez com a equipe já curada, só para ganhar XP.
+  train() { this.ready(); this.training = true; this.focus(); this.training = false; }
   equip() {
     if (!game.unlocked(this.state, 'effectCards')) return;
     for (const monster of game.activeMonsters(this.state)) {
@@ -74,9 +117,11 @@ export class Player {
     let tries = 0;
     while (!game.progressOf(this.state, stop.id).done) {
       this.need(stop.cost);
+      this.ready();
       this.equip();
       if (!this.act('stop.fight', { stop: stop.id }).won) {
         this.losses++;
+        if (tries) this.train();
         const orders = permutations(this.state.team);
         this.act('team.set', { ids: orders[++tries % orders.length] });
         if (tries > 200) throw new Error(`A parada ${stop.id} parece impossível.`);
@@ -199,7 +244,7 @@ function report() {
   for (const [route, minutes] of [['curto', 45], ['longo', 45], ['tudo', 30], ['tudo', 45], ['tudo', 90], ['tudo', 240]]) {
     const runs = N.starters.flatMap((starter, i) => Array.from({ length: 12 }, (_, k) => campaign(data, starter, minutes, route, 7000 * (i + 1) + k)));
     const by = N.starters.map((starter, i) => `${starter} ${mean(runs.slice(i * 12, i * 12 + 12).map(run => run.days)).toFixed(0)}`).join(', ');
-    console.log(`${route.padEnd(6)} ${String(minutes).padStart(3)} min/dia: ${mean(runs.map(run => run.days)).toFixed(1)} dias (de ${Math.min(...runs.map(run => run.days))} a ${Math.max(...runs.map(run => run.days))}; ${by}) · ${mean(runs.map(run => run.hours)).toFixed(1)} h · ${mean(runs.map(run => run.losses)).toFixed(0)} derrotas · nível ${mean(runs.map(run => run.level)).toFixed(1)}`);
+    console.log(`${route.padEnd(6)} ${String(minutes).padStart(3)} min/dia: ${mean(runs.map(run => run.days)).toFixed(1)} dias (de ${Math.min(...runs.map(run => run.days))} a ${Math.max(...runs.map(run => run.days))}; ${by}) · ${mean(runs.map(run => run.hours)).toFixed(1)} h · ${mean(runs.map(run => run.losses)).toFixed(0)} derrotas · nível ${mean(runs.map(run => run.level)).toFixed(1)} · ${mean(runs.map(run => run.player.eggs)).toFixed(1)} ovos da loja, ${mean(runs.map(run => run.player.cared)).toFixed(0)} curas`);
   }
 }
 
@@ -222,10 +267,10 @@ class Person extends Player {
     this.record = {};
     this.used = 0;
   }
-  focus() {
+  focus(heal) {
     const [low, high] = this.profile.minutes;
     if (high > low && game.minutesToday(this.state, this.date()) >= this.perDay) this.perDay = low + 5 * this.next((high - low) / 5 + 1);
-    super.focus();
+    super.focus(heal);
   }
   equip() { if (this.profile.equip) super.equip(); }
   // Quem troca a equipe olha só o que a tela mostra: elemento e nível dos dois lados.
@@ -243,12 +288,13 @@ class Person extends Player {
       const seen = game.progressOf(this.state, stop.id).seen.includes(index);
       this.need(stop.cost);
       if (this.profile.swap && seen && tries === 1) this.pickTeam(stop.fights[index].foes);
+      this.ready();
       this.equip();
       let item;
       if (this.profile.items && tries >= 3 && game.unlocked(this.state, 'shop')) {
-        const owned = Object.keys(this.state.items)[0];
+        const owned = Object.keys(this.state.items).find(key => game.itemById(key).bonus);
         if (!owned && this.state.gold >= 150) this.act('shop.buy', { item: 'escudo' });
-        const id = owned || Object.keys(this.state.items)[0];
+        const id = owned || Object.keys(this.state.items).find(key => game.itemById(key).bonus);
         if (id) { item = { id, instanceId: this.state.team[0] }; this.used++; }
       }
       const { won } = this.act('stop.fight', { stop: stop.id, item });
@@ -258,6 +304,7 @@ class Person extends Player {
       tries = won ? 0 : tries + 1;
       if (won) continue;
       this.losses++;
+      if (tries > 1) this.train();
       if (this.profile.reorder && tries > 1) { const orders = permutations(this.state.team); this.act('team.set', { ids: orders[tries % orders.length] }); }
       if (row.tries > 300) throw new Error(`A luta ${key} parece impossível.`);
     }
@@ -274,7 +321,7 @@ function peopleReport(names, runs = 60) {
       return { starter, person };
     }));
     const of = starter => list.filter(run => !starter || run.starter === starter).map(run => run.person);
-    const line = group => { const days = group.map(p => p.day).sort((a, b) => a - b); return `${mean(days).toFixed(1)} dias (${days[Math.floor(days.length * .1)]} a ${days[Math.floor(days.length * .9)]}), ${mean(group.map(p => p.focused / 60)).toFixed(1)} h, ${mean(group.map(p => p.losses)).toFixed(0)} derrotas, ${mean(group.map(p => p.used)).toFixed(1)} itens`; };
+    const line = group => { const days = group.map(p => p.day).sort((a, b) => a - b); return `${mean(days).toFixed(1)} dias (${days[Math.floor(days.length * .1)]} a ${days[Math.floor(days.length * .9)]}), ${mean(group.map(p => p.focused / 60)).toFixed(1)} h, ${mean(group.map(p => p.losses)).toFixed(0)} derrotas, ${mean(group.map(p => p.used)).toFixed(1)} itens, ${mean(group.map(p => p.cared)).toFixed(0)} curas, ${mean(group.map(p => p.eggs)).toFixed(1)} ovos da loja, sobram ${mean(group.map(p => p.state.gold)).toFixed(0)} moedas`; };
     console.log(`\n=== ${name}: ${line(of())}`);
     for (const starter of N.starters) console.log(`  ${starter}: ${line(of(starter))}`);
     for (const key of Object.keys(list[0].person.record)) {

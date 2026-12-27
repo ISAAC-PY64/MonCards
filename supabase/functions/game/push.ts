@@ -4,20 +4,23 @@
 // deno-lint-ignore no-explicit-any
 type Any = any;
 type Subscription = { endpoint: string; p256dh: string; auth: string };
-type Notice = { kind: string; day: string; limit: number; tag: string; section: string; title: string; body: string };
+type Notice = { kind: string; day: string; limit: number; tag: string; section: string; title: string; body: string; app?: number };
 type PushConfig = { publicKey: string; privateJwk: JsonWebKey; cronSecret: string; url: string };
 type PlayerRow = { user_id: string; player: Any; subscriptions: Subscription[] | null };
 
 const PAGE = 200;
 const PARALLEL = 20;
 
-export function createPush({ admin, check, functionUrl, subject }: {
+// rules e playersRpc: o MonCards2 usa este mesmo envio com os avisos dele (MC2Notices) e mc2_push_players.
+export function createPush({ admin, check, functionUrl, subject, rules, playersRpc = 'push_players' }: {
   admin: Any;
   check: (result: Any) => Any;
   functionUrl: string;
   subject: string;
+  rules?: Any;
+  playersRpc?: string;
 }) {
-  const Rules = (globalThis as Any).MonCardsNotifications;
+  const Rules = rules || (globalThis as Any).MonCardsNotifications;
   const WebPush = (globalThis as Any).MonCardsWebPush;
   let cached: PushConfig | null = null;
 
@@ -48,7 +51,7 @@ export function createPush({ admin, check, functionUrl, subject }: {
     // Reserva antes de enviar: um aviso repetido é pior que um aviso perdido.
     const claimed = check(await admin.rpc('claim_push', { p_user_id: row.user_id, p_day: notice.day, p_kind: notice.kind, p_limit: notice.limit }));
     if (!claimed) return;
-    const payload = { title: notice.title, body: notice.body, tag: notice.tag, section: notice.section };
+    const payload = { title: notice.title, body: notice.body, tag: notice.tag, section: notice.section, app: notice.app };
     await Promise.all(row.subscriptions.map(async subscription => {
       try {
         const request = await WebPush.buildRequest(subscription, payload, keys, { subject, now });
@@ -67,7 +70,7 @@ export function createPush({ admin, check, functionUrl, subject }: {
   }
 
   async function sendBattleNotice(event: Any, now: number) {
-    const rows: PlayerRow[] = check(await admin.rpc('push_players', { p_user_id: event.userId }));
+    const rows: PlayerRow[] = check(await admin.rpc(playersRpc, { p_user_id: event.userId }));
     const row = rows?.[0];
     const notice = row && Rules.battleNotice(event, row.player, now);
     if (row && notice) await deliver(row, notice, now);
@@ -76,7 +79,7 @@ export function createPush({ admin, check, functionUrl, subject }: {
   async function sendReminders(now: number) {
     let after: string | null = null;
     for (;;) {
-      const rows: PlayerRow[] = check(await admin.rpc('push_players', { p_after: after, p_limit: PAGE })) || [];
+      const rows: PlayerRow[] = check(await admin.rpc(playersRpc, { p_after: after, p_limit: PAGE })) || [];
       for (let start = 0; start < rows.length; start += PARALLEL) {
         await Promise.all(rows.slice(start, start + PARALLEL).map(async row => {
           try {

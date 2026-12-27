@@ -45,10 +45,10 @@
    ]
   },
   {
-   "id": "finalista",
-   "name": "Finalista",
-   "image": null,
-   "face": null,
+   "id": "isaac",
+   "name": "Isaac",
+   "image": "Characters/isaac.webp",
+   "face": "Characters/isaac-rosto.webp",
    "monsters": [
     "Glacius",
     "Ignis",

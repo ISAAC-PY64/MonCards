@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.34.0';
+const CACHE = 'moncards-suite-v2.35.0';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
@@ -229,7 +229,7 @@ self.addEventListener('push', event => {
     tag: data.tag,
     icon: 'icon-192.png',
     badge: 'icon-192.png',
-    data: { url: `./index.html?secao=${encodeURIComponent(data.section || 'inicio')}` }
+    data: { url: `${data.app === 2 ? '../MonCards2' : '.'}/index.html?secao=${encodeURIComponent(data.section || 'inicio')}` }
   }));
 });
 
@@ -238,7 +238,7 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || './index.html', self.registration.scope).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
-    const open = windows.find(client => client.url.startsWith(self.registration.scope));
+    const open = windows.find(client => client.url.startsWith(new URL('./', target).href));
     if (open) {
       open.postMessage({ type: 'moncards-open-section', section: new URL(target).searchParams.get('secao') || 'inicio' });
       return open.focus();

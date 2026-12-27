@@ -339,7 +339,8 @@
 
     'study.finish'(state, payload, ctx, events) {
       const session = state.activeStudySession;
-      if (!session) fail('Nenhuma sessão de estudo em andamento.');
+      // `sessionId` (opcional) diz qual sessão está sendo encerrada: um aviso atrasado não encerra outra.
+      if (!session || (payload.sessionId !== undefined && payload.sessionId !== session.id)) fail('Nenhuma sessão de estudo em andamento.');
       resetDaily(state, ctx);
       const startedAt = Date.parse(session.startedAt);
       let elapsed = Math.max(0, ctx.now - (Number.isFinite(startedAt) ? startedAt : ctx.now));
