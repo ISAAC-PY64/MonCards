@@ -1,0 +1,36 @@
+{
+ "until": 7,
+ "talks": {
+  "boas-vindas": [
+   { "npc": "lina", "text": "Você chegou! Boas-vindas ao nosso mundo, e parabéns pela coragem." },
+   { "npc": "lina", "text": "Eu sou a Lina. Obrigada por ser um dos voluntários a combater o Sussurro." },
+   { "npc": "lina", "text": "Ele está tornando maus os seres deste mundo. Aqui ainda há paz, mas muitas regiões já mudaram." },
+   { "npc": "lina", "text": "Ninguém faz essa jornada sozinho. Escolha quem vai com você!", "beforeStarter": true }
+  ],
+  "primeiro-monstro": [
+   { "npc": "lina", "text": "{monstro} gostou de você! Aqui, o seu foco vira energia para a jornada. Vamos experimentar?" }
+  ],
+  "parada-1": [
+   { "npc": "lina", "text": "Os monstros daqui são selvagens, mas não são maus. Lutar com eles é um ótimo treino. Boa sorte!" }
+  ],
+  "parada-4": [
+   { "npc": "bento", "text": "Você é um dos voluntários? Que coragem! Eu sou o Bento." },
+   { "npc": "bento", "text": "Dizem que ninguém vê o Sussurro chegar. Só se percebe quando os monstros começam a mudar." }
+  ],
+  "parada-5": [
+   { "npc": "bento", "text": "Um ovo! Cuide bem de quem nascer. Toda jornada fica mais leve com companhia." }
+  ],
+  "parada-6": [
+   { "npc": "faisca", "text": "Oi! Eu sou a Faísca. Cuidado, daqui em diante eles andam em dupla!" },
+   { "npc": "faisca", "text": "Um viajante me contou que, longe daqui, até monstros mansos passaram a atacar. Ainda bem que você veio." }
+  ],
+  "parada-7": [
+   { "npc": "lina", "text": "Olha só até onde você chegou! A cidade está logo ali, e vai ter um torneio." },
+   { "npc": "lina", "text": "Participe! Quem vai enfrentar o Sussurro precisa de bons treinos." }
+  ]
+ },
+ "wild": ["{selvagem} selvagem!!! {monstro}, me ajude a vencer!", "Cuidado, {monstro}! {selvagem} apareceu no caminho!"],
+ "wildPair": ["São dois! {monstro}, vamos com calma!"],
+ "lose": ["Não foi desta vez. Descansar durante um foco recupera a vida.", "Foi por pouco! Veja qual elemento leva vantagem."],
+ "loseTeam": ["Que tal trocar quem começa lutando?"]
+}

@@ -453,6 +453,33 @@ test('MonCards2, servidor: avisa a primeira mensagem sem ler e a torcida, sem o 
   assert.equal(G.upgradeState({ ...state, settings: undefined }).settings.language, undefined, 'conta antiga abre');
 });
 
+test('MonCards2: recomeçar apaga só o progresso, pede confirmação e guarda fuso e preferências', () => {
+  const ctx = { now: 5, today: '2026-12-27', yesterday: '2026-12-26', timeZone: 'Europe/Rome' };
+  const state = { ...G.createState(ctx), starter: 'Ignis', gold: 90, xp: 500, talks: ['boas-vindas'], timeZone: 'Europe/Rome', timeZoneChangedAt: 3, settings: { language: 'en' }, extra: 1 };
+  assert.throws(() => G.applyAction(state, 'account.reset', {}, ctx), /Confirme/);
+  const { state: next } = G.applyAction(state, 'account.reset', { confirm: 'RECOMECAR' }, ctx);
+  assert.deepEqual(next, { ...G.createState(ctx), timeZoneChangedAt: 3, settings: { language: 'en' } });
+  assert.equal(state.gold, 90);
+});
+
+test('MonCards2: cada conversa da história aparece uma vez, com pessoas e paradas que existem', () => {
+  const story = read('historia');
+  const npcs = read('npcs').npcs;
+  assert.deepEqual(Object.keys(story.talks).sort(), [...G.TALKS].sort());
+  for (const [id, lines] of Object.entries(story.talks)) {
+    for (const line of lines) assert.ok(npcs.some(npc => npc.id === line.npc && npc.image), id);
+    if (id.startsWith('parada-')) assert.ok(Number(id.slice(7)) <= story.until);
+  }
+  const ctx = { now: 0, today: '2026-12-27', yesterday: '2026-12-26' };
+  const old = G.createState(ctx);
+  delete old.talks;
+  assert.deepEqual(G.upgradeState(old).talks, []);
+  let state = G.applyAction(old, 'talk.seen', { id: 'boas-vindas' }, ctx).state;
+  state = G.applyAction(state, 'talk.seen', { id: 'boas-vindas' }, ctx).state;
+  assert.deepEqual(state.talks, ['boas-vindas']);
+  assert.throws(() => G.applyAction(state, 'talk.seen', { id: '__proto__' }, ctx), /não encontrada/);
+});
+
 test('MonCards2: todo texto tem tradução em inglês', () => {
   const vm = require('node:vm');
   const { ROOT, fromCode } = require('./helpers/ui-strings.js');
@@ -465,10 +492,11 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
   const code = ['js/app', 'js/amigos', 'js/avisos', 'js/arena', 'js/map', 'rules/game', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
-  const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
+  const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
+  walk({ ...read('historia'), until: null });
   const catalog = data.monsters.flatMap(monster => [monster.role, monster.element, monster.ability.name, ...(monster.variants || []).map(item => item.description)]).concat(data.cards.map(card => card.name));
-  const texts = [...code, ...speeches.map(text => text.replace('{monstro}', '{}').replace('{foco}', '1 h 20 min')), ...catalog].filter(Boolean);
+  const texts = [...code, ...speeches.map(text => text.replace('{selvagem}', '{}').replace('{monstro}', '{}').replace('{foco}', '1 h 20 min')), ...catalog].filter(Boolean);
   assert.deepEqual([...new Set(texts)].filter(text => !ignored.has(text) && !translated(text)), [], 'traduza em MonCards2/js/i18n-en.js ou, se não for texto de tela, acrescente a tests/fixtures/i18n-ignored-mc2.json');
 });
 

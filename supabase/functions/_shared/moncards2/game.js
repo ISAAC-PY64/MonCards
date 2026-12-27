@@ -28,7 +28,7 @@
       schema: SCHEMA, createdAt: ctx.now, starter: null, demoStartedAt: null, demoDone: false,
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
-      focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}
+      focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: []
     };
   }
 
@@ -37,8 +37,11 @@
     // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
     const items = { ...state.items };
     if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
-    return giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {} });
+    return giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [] });
   }
+
+  // Conversas da história que a pessoa já viu (textos em data/historia.json): cada uma aparece uma vez por conta.
+  const TALKS = Object.freeze(['boas-vindas', 'primeiro-monstro', 'parada-1', 'parada-4', 'parada-5', 'parada-6', 'parada-7']);
 
   // Prêmio do nível 6: um ovo grátis na Loja, uma vez por conta (também para quem já tinha chegado lá).
   function giveLevelGift(state) {
@@ -489,6 +492,21 @@
       return {};
     },
 
+    // Recomeça só o MonCards2. Conta, amigos, conversas e placar dos duelos ficam em outras tabelas e não mudam; o MonCards também não.
+    'account.reset'(state, { confirm }, ctx) {
+      if (confirm !== 'RECOMECAR') fail('Confirme que quer recomeçar.');
+      const { timeZone, timeZoneChangedAt, settings } = state;
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, createState(ctx), { timeZone, timeZoneChangedAt, settings });
+      return {};
+    },
+
+    'talk.seen'(state, { id }) {
+      if (!TALKS.includes(id)) fail('Conversa não encontrada.');
+      if (!state.talks.includes(id)) state.talks.push(id);
+      return {};
+    },
+
     // Marca que a conversa de abertura do torneio já foi vista.
     'stop.intro'(state, { stop: id }, ctx) {
       const { progress } = openStop(state, ctx, id, ['tournament']);
@@ -582,13 +600,14 @@
     if (!Object.hasOwn(actions, action)) fail('Ação desconhecida.');
     const next = clone(state);
     next.items ||= {};
+    next.talks ||= [];
     newDay(next, ctx.today);
     const result = actions[action](next, payload || {}, ctx);
     return { state: next, result };
   }
 
   const api = {
-    SCHEMA, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
+    SCHEMA, TALKS, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
     isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf
   };

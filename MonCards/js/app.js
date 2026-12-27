@@ -41,6 +41,8 @@ const App = {
   cardReveal: null,
   // Prêmio de sequência recém-ganho, para o aviso na tela: { days, coins, cards, cosmetic, egg }.
   streakReward: null,
+  // Convite para o MonCards2, mostrado uma vez por aparelho ao abrir o MonCards.
+  app2Notice: false,
   selectedMonster: null,
   evolutions: [],
   // Ovo que acabou de ser aberto ({ type }): mostra a animação antes da carta.
@@ -805,6 +807,9 @@ async function enterGame(session) {
       App.state = null;
     }
     if (App.toApp2 && App.chooseApp && App.state) { location.replace(APP2_URL); return; }
+    // Quem está na tela de escolha já vê o MonCards2 ali.
+    if (App.chooseApp) app2NoticeSeen();
+    else if (App.state && !wasApp2NoticeSeen()) App.app2Notice = true;
     if (EndedStudy.saved && App.state && !App.studySummary) App.studySummary = { saved: true, elapsedMinutes: EndedStudy.saved.minutes, complete: EndedStudy.saved.complete };
     render();
     startTimerTick();
@@ -823,7 +828,7 @@ function leaveGame() {
     session: null, profile: null, state: null, version: null, stale: false, decks: [], flashcards: [], challenges: [],
     activity: null, view: 'inicio', authView: 'login', loadingUser: null, selectedMonster: null, evolutions: [],
     review: { queue: [], current: null, revealed: false, active: false, done: 0 },
-    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null,
+    studySummary: null, activityLimit: 0, reviewDeck: '', lastDeck: '', shopTab: 'baus', folds: {}, cardReveal: null, streakReward: null, app2Notice: false,
     cardList: { query: '', deck: '', limit: 50 }, editing: null
   });
   clearInterval(App.timerTick);
@@ -895,6 +900,24 @@ function chooseAppScreen() {
     <button class="choose-app-card" type="button" data-app="1"><img src="./Assets/Backgrounds/santuario.webp" alt=""><span><b translate="no">MonCards</b><small>Estude com cronômetro e flashcards, cuide do santuário e batalhe com outros jogadores.</small></span></button>
     <a class="choose-app-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.</small></span></a></div>
     <p>A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.</p></section>`;
+}
+// O convite só conta como visto quando a pessoa responde: se o site recarregar sozinho antes, ele volta.
+const APP2_NOTICE_KEY = 'moncards-app2-aviso';
+function wasApp2NoticeSeen() {
+  try { return localStorage.getItem(APP2_NOTICE_KEY) === '1'; } catch { return true; }
+}
+function app2NoticeSeen() {
+  App.app2Notice = false;
+  try { localStorage.setItem(APP2_NOTICE_KEY, '1'); } catch { /* sem armazenamento, o convite não aparece */ }
+}
+function app2NoticeDialog() {
+  return `<div class="monster-reveal-backdrop"><section class="monster-reveal-dialog app2-notice" role="dialog" aria-modal="true" aria-labelledby="app2NoticeTitle" aria-describedby="app2NoticeText">
+    <img src="../MonCards2/art/capa.webp" alt="">
+    <h2 class="monster-reveal-heading" id="app2NoticeTitle">Conheça o MonCards2!</h2>
+    <div id="app2NoticeText"><p>Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.</p>
+    <p class="muted">A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.</p></div>
+    <a class="btn gold btn-block" href="${APP2_URL}" data-app2-open>Abrir o MonCards2</a>
+    <button class="btn alt btn-block" type="button" data-dismiss-app2>Continuar no MonCards</button></section></div>`;
 }
 const app2CardHtml = () => `<a class="app2-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Um mapa de aventuras movido pelo seu foco</small></span><strong>Jogar</strong></a>`;
 
@@ -1726,9 +1749,10 @@ function renderOverlay() {
   const discovery = App.state?.pendingDiscovery;
   const evolution = !discovery ? currentEvolution() : null;
   const streakReward = !discovery && !evolution ? App.streakReward : null;
-  const cards = !discovery && !evolution && !streakReward ? App.cardReveal : null;
-  const monster = !discovery && !evolution && !streakReward && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
-  if (!discovery && !evolution && !streakReward && !cards && !monster) {
+  const app2 = !discovery && !evolution && !streakReward && App.app2Notice && !studyFocusActive();
+  const cards = !discovery && !evolution && !streakReward && !app2 ? App.cardReveal : null;
+  const monster = !discovery && !evolution && !streakReward && !app2 && !cards && App.selectedMonster ? App.state?.monsters.find(item => item.instanceId === App.selectedMonster) : null;
+  if (!discovery && !evolution && !streakReward && !app2 && !cards && !monster) {
     App.selectedMonster = null;
     if (renderedOverlayKey !== null) {
       root.innerHTML = '';
@@ -1751,6 +1775,7 @@ function renderOverlay() {
     ? `discovery:${discovery.instanceId}:${discovery.createdAt}`
     : evolution ? `evolution:${evolution.instanceId}:${evolution.to}`
     : streakReward ? `streak:${JSON.stringify(streakReward)}`
+    : app2 ? 'app2'
     : cards ? `cards:${cards.cards.join(',')}`
     : `card:${monster.instanceId}:${JSON.stringify([monster.shine, brilhosNow(), monster.equipment, App.state.collection, monster.level, monster.xp, App.state.monsters.length])}`;
   if (key === renderedOverlayKey) return;
@@ -1783,6 +1808,11 @@ function renderOverlay() {
     requestAnimationFrame(() => root.querySelector('.streak-reward-dialog .btn')?.focus({ preventScroll: true }));
     return;
   }
+  if (app2) {
+    root.innerHTML = app2NoticeDialog();
+    requestAnimationFrame(() => root.querySelector('[data-app2-open]')?.focus({ preventScroll: true }));
+    return;
+  }
   if (cards) {
     root.innerHTML = cardRevealDialog(cards);
     requestAnimationFrame(() => root.querySelector('[data-dismiss-cards]')?.focus());
@@ -1807,6 +1837,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Escape' && App.streakReward && !App.state?.pendingDiscovery) { App.streakReward = null; render(); return; }
+  if (event.key === 'Escape' && App.app2Notice && $('#app2NoticeTitle')) { app2NoticeSeen(); render(); return; }
   if (event.key === 'Escape' && App.cardReveal && !App.state?.pendingDiscovery) { closeCardReveal(); return; }
   if (event.key === 'Escape' && App.selectedMonster && !App.state?.pendingDiscovery) {
     App.selectedMonster = null;
@@ -1985,6 +2016,7 @@ function renderOverlaySafely() {
     App.evolutions = [];
     App.cardReveal = null;
     App.streakReward = null;
+    App.app2Notice = false;
     App.selectedMonster = null;
     renderedOverlayKey = null;
     root.innerHTML = '';
@@ -2041,9 +2073,11 @@ async function rateCurrent(rating) {
 // ---------- eventos ----------
 
 document.addEventListener('click', async event => {
+  if (event.target.closest('[data-app2-open]')) { app2NoticeSeen(); return; }
   const target = event.target.closest('button, [data-monster-select], [data-close-backdrop], [data-hatch-tap]');
   if (!target) return;
   if (target.hasAttribute('data-hatch-tap')) { tapEgg(); return; }
+  if (target.hasAttribute('data-dismiss-app2')) { app2NoticeSeen(); render(); return; }
   if (target.dataset.app === '1') { App.chooseApp = false; render(); return; }
   if (target.id === 'retryBoot') { location.reload(); return; }
   if (target.matches('[data-close-backdrop]') && event.target !== target) return;

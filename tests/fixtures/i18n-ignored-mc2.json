@@ -95,6 +95,9 @@
   ";--from:{}",
   "#healNow [data-id=\"{}\"]",
   "sheetTitle",
-  "{}/{} HP"
+  "{}/{} HP",
+  "parada-{}",
+  "{selvagem}",
+  "RECOMECAR"
  ]
 }

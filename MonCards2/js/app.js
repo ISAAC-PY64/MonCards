@@ -692,7 +692,7 @@ const npcFace = npc => `<span class="npc-face">${npc.face ? `<img src="./Assets/
 // No torneio, a pessoa aparece recortada sobre o cenário da cidade. Fora dele, com a arte e o fundo de sempre.
 const cupArt = npc => `<figure class="cup-scene">${npc.image ? `<img src="../MonCards2/art/torneio/${esc(npc.id)}.webp" alt="${esc(npc.name)}">` : NPC_MYSTERY}</figure>`;
 const pickText = list => list[Math.floor(Math.random() * list.length)];
-const fillText = text => text.replaceAll('{monstro}', def(G.activeMonsters(App.state)[0].id).name).replaceAll('{foco}', formatDuration(App.state.totalMinutes));
+const fillText = text => text.replaceAll('{monstro}', () => def(G.activeMonsters(App.state)[0].id).name).replaceAll('{foco}', formatDuration(App.state.totalMinutes));
 
 // Conversa curta, uma fala por vez. `then` roda no fim ou ao pular.
 function openTalk(lines, label, then, cup = false) {
@@ -700,11 +700,50 @@ function openTalk(lines, label, then, cup = false) {
 }
 function talkSheet({ lines, index, label, cup }) {
   const line = lines[index];
-  const npc = npcOf(line.npc);
+  // Diante de monstros selvagens, quem fala é o jogador, e a imagem é a deles.
+  const npc = line.wild ? { name: 'Você' } : npcOf(line.npc);
   const last = index === lines.length - 1;
-  return `<div class="talk">${cup ? cupArt(npc) : `<figure class="talk-art">${npc.image ? `<img src="./Assets/${esc(npc.image)}" alt="">` : NPC_MYSTERY}</figure>`}
+  return `<div class="talk">${line.wild ? `<figure class="talk-art is-wild">${line.wild.map(id => `<img src="${esc(art(id))}" alt="${esc(def(id).name)}">`).join('')}</figure>` : cup ? cupArt(npc) : `<figure class="talk-art">${npc.image ? `<img src="./Assets/${esc(npc.image)}" alt="">` : NPC_MYSTERY}</figure>`}
     <div class="talk-box" aria-live="polite"><b>${esc(npc.name)}</b><p>${esc(fillText(line.text))}</p></div>
     <div class="row"><button class="btn gold big" type="button" data-act="talk-next">${last ? esc(label) : 'Continuar'}</button>${last ? '' : '<button class="btn alt" type="button" data-act="talk-skip">Pular</button>'}</div></div>`;
+}
+
+// ---------- história ----------
+
+const heardNow = new Set();
+const heard = id => heardNow.has(id) || App.state.talks.includes(id);
+// Marca a conversa como vista e segue em frente, mesmo se a conexão falhar (aí ela volta na próxima visita).
+async function hear(id) {
+  if (heardNow.has(id)) return;
+  heardNow.add(id);
+  await act('talk.seen', { id });
+}
+// Boas-vindas ao entrar e, para quem está começando, a conversa depois de escolher o monstro.
+function tellStory() {
+  const state = App.state;
+  if (App.sheet || Battle.stage || state.focus || state.demoStartedAt) return;
+  const id = !heard('boas-vindas') ? 'boas-vindas' : state.starter && !state.demoDone && !heard('primeiro-monstro') ? 'primeiro-monstro' : null;
+  if (!id) return;
+  openTalk(C.story.talks[id].filter(line => !line.beforeStarter || !state.starter), 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
+  App.sheet.must = true;
+}
+// O que abre ao tocar numa parada: a conversa dela, se ainda não foi vista, ou a própria parada.
+function stopEntry(id) {
+  const stop = G.stopById(C.region, id);
+  const talk = `parada-${id}`;
+  const lines = C.story.talks[talk];
+  if (!lines || heard(talk) || !G.isOpen(App.state, stop) || G.progressOf(App.state, id).done) return ['parada', { id }];
+  return ['fala', { lines, index: 0, label: 'Continuar', then: async () => { await hear(talk); openSheet('parada', { id }); } }];
+}
+const isWild = stop => stop.kind === 'fight' && stop.id <= C.story.until;
+function wildLine(foes, monster) {
+  const text = pickText(foes.length > 1 ? [...C.story.wild, ...C.story.wildPair] : C.story.wild);
+  return { wild: foes.map(foe => foe.monsterId), text: text.replaceAll('{selvagem}', () => def(foes[0].monsterId).name).replaceAll('{monstro}', () => def(monster.id).name) };
+}
+function loseTip() {
+  const tip = pickText(App.state.team.length > 1 ? [...C.story.lose, ...C.story.loseTeam] : C.story.lose);
+  // A primeira dica já fala do descanso.
+  return `<p class="lose-tip">${esc(tip)}</p>${tip === C.story.lose[0] ? '' : '<p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>'}`;
 }
 
 // ---------- torneio ----------
@@ -716,7 +755,7 @@ function openStopSheet(id) {
   if (stop.kind === 'tournament' && G.isOpen(App.state, stop) && !progress.intro && !progress.done) {
     return openTalk(C.tournament.intro, 'Entrar no torneio', async () => { if (await act('stop.intro', { stop: id })) openSheet('parada', { id }); }, true);
   }
-  openSheet('parada', { id });
+  openSheet(...stopEntry(id));
 }
 
 function tournamentSheet(stop, progress) {
@@ -888,6 +927,7 @@ function feedHtml(monster) {
 // ---------- lutas ----------
 
 async function fight(id, platinum = false) {
+  const [first] = fighters();
   const result = await act(platinum ? 'stop.platinum' : 'stop.fight', { stop: id, item: chosenItem() });
   if (!result) return;
   App.use = null;
@@ -904,16 +944,22 @@ async function fight(id, platinum = false) {
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
   const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
     ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
-    : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
+    : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   const healedHtml = won ? '<p>Sua equipe recuperou metade da vida.</p>' : '';
   const actionsHtml = won
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar ao mapa</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`)
     : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`;
-  $('#sheet').close();
-  App.sheet = null;
   const sides = cup && { me: { icon: avatarHtml(G.profileOf(App.state)), name: social()?.me.displayName || MonCardsI18n.tr('Você') }, foe: { icon: npcFace(npcOf(cup.npc)), name: npcOf(cup.npc).name } };
-  openBattle({ cup: Boolean(cup), sides, result: result.battle, title: `${cup ? cup.round : stop.kind === 'boss' ? 'Chefe' : `Parada ${id} · ${platinum ? 'Platina' : `Luta ${result.index + 1}`}`}`, resultHtml: resultHtml + healedHtml, actionsHtml });
+  const start = () => {
+    $('#sheet').close();
+    App.sheet = null;
+    openBattle({ cup: Boolean(cup), sides, result: result.battle, title: `${cup ? cup.round : stop.kind === 'boss' ? 'Chefe' : `Parada ${id} · ${platinum ? 'Platina' : `Luta ${result.index + 1}`}`}`, resultHtml: resultHtml + healedHtml, actionsHtml });
+  };
+  // A frase vem depois de a luta já valer: antes, ela mostraria quem é o "?" sem gastar energia.
+  if (!isWild(stop) || platinum) return start();
+  openTalk([wildLine(stop.fights[result.index].foes, first)], 'Lutar!', start);
+  App.sheet.must = true;
 }
 
 function closeBattle() { if ($('#bfResult').hidden) skipToEnd(); else leaveBattle(); }
@@ -937,7 +983,8 @@ function accountSheet() {
     <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
     <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
     ${noticesHtml()}
-    ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}</div>`;
+    ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
+    <button class="btn alt" type="button" data-act="reset-account">Recomeçar o MonCards2</button></div>`;
 }
 
 // ---------- ferramentas de teste (só no modo local) ----------
@@ -967,7 +1014,7 @@ async function devAction(name) {
   if (name === 'restart-yes') { App.state = G.createState(context()); App.view = 'mapa'; App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
   save();
-  if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); } else { render(); if (name !== 'day') toast('Pronto.'); }
+  if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
 }
 
 const save = () => Net.put(App.state);
@@ -1021,6 +1068,20 @@ const handlers = {
   },
   'confirm-no'() { const { back } = App.sheet; if (back) openSheet(...back); else closeSheet(); },
   'confirm-yes'() { App.sheet?.yes?.(); },
+  'reset-account'() {
+    openSheet('confirmar', {
+      question: 'Recomeçar o MonCards2 do zero?', label: 'Apagar e recomeçar', back: ['conta'],
+      note: 'Você perde os monstros, as cartas, o ouro, a energia, o nível, a sequência e o caminho no mapa. Não dá para desfazer. O MonCards, a sua conta e os seus amigos não mudam.',
+      async yes() {
+        if (!await act('account.reset', { confirm: 'RECOMECAR' })) return;
+        heardNow.clear();
+        Object.assign(App, { view: 'mapa', person: null, people: [], pending: [], rest: [], use: null });
+        App.repeated.clear();
+        closeSheet();
+        tellStory();
+      }
+    });
+  },
   feed(data) {
     const source = App.state.monsters.find(monster => monster.instanceId === data.source);
     openSheet('confirmar', {
@@ -1046,7 +1107,7 @@ const handlers = {
   async 'buy-egg'() { const result = await act('shop.egg'); if (result) { render(); openSheet('ovo', { monster: result.monster }); } },
   'stop-focus'() { openSheet('encerrar'); },
   'confirm-stop'() { App.sheet = null; $('#sheet').close(); finishFocus(); },
-  'first-fight'() { App.pending.push(['parada', { id: C.region.stops.find(stop => stop.kind === 'fight').id }]); closeSheet(); },
+  'first-fight'() { App.pending.push(stopEntry(C.region.stops.find(stop => stop.kind === 'fight').id)); closeSheet(); },
   'to-map'() { App.view = 'mapa'; closeSheet(); },
   'go-focus'() { App.view = 'focar'; App.pending = []; closeSheet(); },
   // Vindo de uma equipe desmaiada: ela já chega marcada para descansar, e a pessoa pode mudar.
@@ -1114,7 +1175,7 @@ const handlers = {
 };
 
 document.addEventListener('click', async event => {
-  if (event.target.id === 'sheet' && App.sheet?.kind !== 'ovo') { const box = event.target.getBoundingClientRect(); if (event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right) return closeSheet(); }
+  if (event.target.id === 'sheet' && App.sheet?.kind !== 'ovo' && !App.sheet?.must) { const box = event.target.getBoundingClientRect(); if (event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right) return closeSheet(); }
   const target = event.target.closest('button, [data-monster-select]');
   if (!target || !App.state) return;
   const data = target.dataset;
@@ -1123,7 +1184,7 @@ document.addEventListener('click', async event => {
   if (data.act) return handlers[data.act]?.(data);
   if (data.person) return openPerson(data.person);
   if (data.view) { App.view = data.view; App.people = []; App.person = null; painted = ''; render(); if (data.view === 'amigos') refreshSocial(); return; }
-  if (data.starter) { if (await act('starter.choose', { id: data.starter })) render(); return; }
+  if (data.starter) { if (await act('starter.choose', { id: data.starter })) { render(); tellStory(); } return; }
   if (data.stop) return openStopSheet(Number(data.stop));
   if (data.skip && Net.mode === 'local') { Net.offset += Number(data.skip) * 60000; App.clockOffset = Net.offset; Net.persist(); return updateFocus(); }
   if (data.go) return openSheet(data.go);
@@ -1149,18 +1210,18 @@ document.addEventListener('pointerdown', event => {
 });
 document.addEventListener('pointermove', event => { if (event.pointerId === dialPointer) dragFocusDial(event); });
 for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, event => { if (event.pointerId === dialPointer) dialPointer = null; });
-$('#sheet').addEventListener('cancel', event => { event.preventDefault(); if (App.sheet?.kind === 'ovo' && !App.sheet.open) return; if (App.sheet?.kind === 'foco') App.view = App.sheet.demo ? 'mapa' : App.view; closeSheet(); });
+$('#sheet').addEventListener('cancel', event => { event.preventDefault(); if (App.sheet?.must) return App.sheet.then(); if (App.sheet?.kind === 'ovo' && !App.sheet.open) return; if (App.sheet?.kind === 'foco') App.view = App.sheet.demo ? 'mapa' : App.view; closeSheet(); });
 setInterval(() => { if (App.state && (App.state.focus || App.state.demoStartedAt) && !App.sheet && !App.busy) updateFocus(); }, 250);
 
 async function boot() {
   MonCardsMonsterCard.fitCardText(document);
-  const names = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1', 'npcs', 'torneio', ...(MC2Net.isLocal() ? ['pessoas-teste'] : [])];
-  const [monsters, abilities, cards, elements, rules, battleEffects, region, npcs, tournament, social] = await Promise.all(names.map(async name => {
+  const names = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1', 'npcs', 'torneio', 'historia', ...(MC2Net.isLocal() ? ['pessoas-teste'] : [])];
+  const [monsters, abilities, cards, elements, rules, battleEffects, region, npcs, tournament, story, social] = await Promise.all(names.map(async name => {
     const response = await fetch(`../MonCards2/data/${name}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Não foi possível carregar ${name}.`);
     return response.json();
   }));
-  C = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region, npcs: npcs.npcs, tournament };
+  C = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region, npcs: npcs.npcs, tournament, story };
   try { App.minutes = clampMinutes(localStorage.getItem('moncards2-minutos')); } catch { /* fica em 30 */ }
   Net = MC2Net.create(C, social);
   if (!Net) throw new Error('o servidor não está configurado.');
@@ -1174,6 +1235,7 @@ async function boot() {
   PushNotices.sync();
   retryEnded();
   openSection(new URLSearchParams(location.search).get('secao'));
+  tellStory();
   // Ao voltar para o app, busca o que mudou em outro aparelho, sem atrapalhar uma luta ou uma janela aberta.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || App.busy || App.sheet || Battle.stage || Date.now() - App.loadedAt < 30000) return;
