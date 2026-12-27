@@ -34,6 +34,7 @@ const ICONS = {
   heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11Z"/>',
   back: '<path d="M14.500 5 8 12l6.500 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  play: '<path d="M8 5.500v13l10.500-6.500Z"/>',
   up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
@@ -462,6 +463,10 @@ function mapHtml() {
     ${C.region.stops.map(stop => nodeHtml(stop, current)).join('')}${portalHtml(done(C.region.stops[C.region.stops.length - 1].id))}</section>`;
 }
 
+// Desenhos do mapa, artes do dono com fundo transparente.
+const mapArt = name => `<img src="../MonCards2/art/${name}.webp" alt="">`;
+const UNKNOWN = `<span class="unknown">${mapArt('interrogacao')}</span>`;
+
 function nodeHtml(stop, current) {
   const progress = G.progressOf(App.state, stop.id);
   const open = G.isOpen(App.state, stop);
@@ -469,9 +474,9 @@ function nodeHtml(stop, current) {
   const status = progress.done ? 'is-done' : open ? 'is-open' : 'is-locked';
   const boss = stop.kind === 'boss';
   const picture = {
-    training: () => '<img src="./Assets/UI/boneco-treino.webp" alt="">', fight: () => '<img src="../MonCards2/art/espadas.webp" alt="">', tournament: () => icon('trophy'), story: () => icon('book'),
+    training: () => '<img src="./Assets/UI/boneco-treino.webp" alt="">', fight: () => mapArt('espadas'), tournament: () => mapArt('trofeu'), story: () => mapArt('livro'),
     chest: () => `<img src="./Assets/Chests/basico.webp" alt="">`, egg: () => `<img src="./Assets/Eggs/basico${progress.done ? '-quebrado' : ''}.webp" alt="">`,
-    boss: () => (progress.seen.length ? `<img src="${esc(art(stop.fights[0].foes[0].monsterId))}" alt="">` : '<span class="unknown">?</span>')
+    boss: () => (progress.seen.length ? `<img src="${esc(art(stop.fights[0].foes[0].monsterId))}" alt="">` : UNKNOWN)
   }[stop.kind]();
   const pips = stop.kind === 'fight' && open && !progress.done ? `<span class="pips">${[0, 1, 2].map(index => `<i class="${index < progress.wins ? 'on' : ''}"></i>`).join('')}</span>` : '';
   const badge = progress.platinum ? `<span class="node-badge is-platinum">${GEM}</span>` : progress.done ? `<span class="node-badge">${icon('check')}</span>` : open ? '' : `<span class="node-badge is-lock">${icon('lock')}</span>`;
@@ -532,7 +537,7 @@ const costHtml = energy => `<span class="cost">${BOLT}${energy}</span>`;
 const strongAgainst = element => [].concat(C.elements.advantages[element] || []);
 const weakAgainst = element => Object.keys(C.elements.advantages).filter(other => strongAgainst(other).includes(element));
 function foeHtml(foe, seen, boss = false) {
-  if (!seen) return `<div class="foe is-unknown"><span class="unknown">?</span><b>Desconhecido</b></div>`;
+  if (!seen) return `<div class="foe is-unknown">${UNKNOWN}<b>Desconhecido</b></div>`;
   const monster = def(foe.monsterId);
   return `<div class="foe"><img src="${esc(art(foe.monsterId))}" alt=""><b>${esc(monster.name)}</b><small>${elementIcon(monster.element)} Nível ${foe.level}${boss ? ' · Chefe' : ''}</small>${weakAgainst(monster.element).length ? `<small class="foe-weak">Fraco contra ${weakAgainst(monster.element).map(elementIcon).join('')}</small>` : ''}</div>`;
 }
@@ -640,6 +645,14 @@ function payButton(label, cost, action, extra = '', note = '') {
     : `<div class="sheet-foot"><p class="need">${cost - G.energyOf(App.state) === 1 ? 'Falta 1' : `Faltam ${cost - G.energyOf(App.state)}`} de energia para isso.</p><button class="btn gold big" type="button" data-act="go-focus">Focar para ganhar energia</button></div>`;
 }
 
+// Botão por cima da luta na trilha: toca e assiste de novo à última tentativa.
+function replayButton(id, key, name) {
+  if (!G.hasReplay(App.state, id, key)) return '';
+  return `<button class="track-replay" type="button" data-act="replay" data-id="${id}" data-key="${key}" aria-label="Rever ${esc(name)}">${icon('play')}</button>`;
+}
+const bossReplay = id => (G.hasReplay(App.state, id, 0) ? `<button class="btn alt boss-replay" type="button" data-act="replay" data-id="${id}" data-key="0" aria-label="Rever a luta">${icon('play')}<span>Rever a luta</span></button>` : '');
+const replayNote = id => (Object.keys(G.progressOf(App.state, id).replays || {}).length ? '<p class="muted">Toque numa luta para assistir de novo.</p>' : '');
+
 function stopSheet({ id }) {
   const stop = G.stopById(C.region, id);
   const state = App.state;
@@ -656,7 +669,7 @@ function stopSheet({ id }) {
   }
   if (stop.kind === 'tournament') return tournamentSheet(stop, progress);
   if (stop.kind === 'story') {
-    return `${head}<div class="story">${icon('book')}<p>O caminho está livre por aqui.</p><p class="muted">Um trecho da história vai chegar a esta parada em breve.</p></div>
+    return `${head}<div class="story">${mapArt('livro')}<p>O caminho está livre por aqui.</p><p class="muted">Um trecho da história vai chegar a esta parada em breve.</p></div>
       ${progress.done ? '' : `<button class="btn gold big" type="button" data-act="story" data-id="${id}">Continuar</button>`}`;
   }
   if (stop.kind === 'chest' || stop.kind === 'egg') {
@@ -667,18 +680,18 @@ function stopSheet({ id }) {
       ${payButton(chest ? 'Abrir baú' : 'Abrir ovo', stop.cost, stop.kind, `data-id="${id}"`)}`}`;
   }
   const fights = stop.fights;
-  const track = boss ? '' : `<ol class="track">${fights.map((_, index) => `<li class="${index < progress.wins ? 'is-won' : index === progress.wins ? 'is-now' : ''}">${index < progress.wins ? icon('check') : index + 1}<span>Luta ${index + 1}</span></li>`).join('')}
-    <li class="is-gem ${progress.platinum ? 'is-won' : progress.done ? 'is-now' : ''}">${GEM}<span>Platina</span></li></ol>`;
+  const track = boss ? '' : `<ol class="track">${fights.map((_, index) => `<li class="${index < progress.wins ? 'is-won' : index === progress.wins ? 'is-now' : ''}">${index < progress.wins ? icon('check') : index + 1}<span>Luta ${index + 1}</span>${replayButton(id, index, `Luta ${index + 1}`)}</li>`).join('')}
+    <li class="is-gem ${progress.platinum ? 'is-won' : progress.done ? 'is-now' : ''}">${GEM}<span>Platina</span>${replayButton(id, 'platinum', 'Platina')}</li></ol>`;
   if (!progress.done) {
     const index = progress.wins;
     const seen = progress.seen.includes(index);
-    return `${head}${track}<div class="foes ${boss ? 'is-boss' : ''}">${fights[index].foes.map(foe => foeHtml(foe, seen, boss)).join('')}</div>
+    return `${head}${track}<div class="foes ${boss ? 'is-boss' : ''}">${fights[index].foes.map(foe => foeHtml(foe, seen, boss)).join('')}${boss ? bossReplay(id) : ''}</div>
       <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}${itemPickerHtml()}
       ${payButton('Lutar', stop.cost, 'fight', `data-id="${id}"`, 'Se perder, a energia desta luta é gasta. As lutas vencidas ficam salvas.')}`;
   }
-  if (boss) return `${head}<div class="foes is-boss">${foeHtml(fights[0].foes[0], true, true)}</div><p class="done-note">Chefe derrotado!</p>`;
-  if (progress.platinum) return `${head}${track}<p class="done-note">Platina conquistada! Não há mais nada para vencer aqui.</p>`;
-  if (!G.unlocked(state, 'platinum')) return `${head}${track}<p class="done-note">Parada concluída.</p><p class="muted">A luta de platina abre quando você chegar ao nível ${N.player.unlocks.platinum}.</p>`;
+  if (boss) return `${head}<div class="foes is-boss">${foeHtml(fights[0].foes[0], true, true)}</div><p class="done-note">Chefe derrotado!</p>${bossReplay(id)}`;
+  if (progress.platinum) return `${head}${track}<p class="done-note">Platina conquistada! Não há mais nada para vencer aqui.</p>${replayNote(id)}`;
+  if (!G.unlocked(state, 'platinum')) return `${head}${track}<p class="done-note">Parada concluída.</p>${replayNote(id)}<p class="muted">A luta de platina abre quando você chegar ao nível ${N.player.unlocks.platinum}.</p>`;
   return `${head}${track}<p>Três monstros muito fortes. É opcional: volte quando sua equipe estiver pronta. O prêmio é uma carta de efeito Prata ou Ouro.</p>
     <div class="foes">${stop.platinum.foes.map(foe => foeHtml(foe, progress.platinumSeen)).join('')}</div>
     <h3>Sua equipe</h3>${teamOrderHtml()}${itemPickerHtml()}${payButton('Lutar pela platina', stop.platinum.cost, 'platinum', `data-id="${id}"`)}`;
@@ -760,9 +773,9 @@ function openStopSheet(id) {
 
 function tournamentSheet(stop, progress) {
   const index = progress.wins;
-  const track = `<ol class="track track--cup">${stop.fights.map((fight, i) => `<li class="${i < index ? 'is-won' : i === index ? 'is-now' : ''}">${i <= index ? npcFace(npcOf(fight.npc)) : '<span class="npc-face is-next">?</span>'}${i < index ? `<i class="cup-check">${icon('check')}</i>` : ''}<span>${ROUND_SHORT[i]}</span></li>`).join('')}</ol>`;
+  const track = `<ol class="track track--cup">${stop.fights.map((fight, i) => `<li class="${i < index ? 'is-won' : i === index ? 'is-now' : ''}">${i <= index ? npcFace(npcOf(fight.npc)) : '<span class="npc-face is-next">?</span>'}${i < index ? `<i class="cup-check">${icon('check')}</i>` : ''}<span>${ROUND_SHORT[i]}</span>${replayButton(stop.id, i, ROUND_SHORT[i])}</li>`).join('')}</ol>`;
   const head = `${closeButton}<header class="sheet-head"><small>Parada ${stop.id}</small><h2>${esc(stop.name)}</h2></header>${track}`;
-  if (progress.done) return `${head}<div class="champion">${icon('trophy')}<p class="done-note">Você venceu o torneio!</p></div>`;
+  if (progress.done) return `${head}<div class="champion">${mapArt('trofeu')}<p class="done-note">Você venceu o torneio!</p></div>${replayNote(stop.id)}`;
   const fight = stop.fights[index];
   const seen = progress.seen.includes(index);
   return `${head}${cupArt(npcOf(fight.npc))}<p class="cup-round"><b>${esc(fight.round)}</b> contra <b>${esc(npcOf(fight.npc).name)}</b><small>${stop.participants} participantes começaram, restam ${stop.participants / 2 ** index}</small></p>
@@ -771,7 +784,7 @@ function tournamentSheet(stop, progress) {
     ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`, 'Se perder, a energia desta luta é gasta e você pode pedir revanche. As vitórias ficam salvas.')}`;
 }
 
-const championSheet = ({ gold, xp, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${icon('trophy')}</div>
+const championSheet = ({ gold, xp, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${mapArt('trofeu')}</div>
     <p class="big-gain">${COIN}<b>+${gold}</b><span>de ouro</span></p>${cards.map(id => cardChip(cardDef(id))).join('')}<p>E mais <b>${xp} XP</b> de jogador.</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
 
 const levelUpsHtml = list => (list?.length ? `<ul class="gains">${list.map(item => `<li>${esc(def(item.id).name)} subiu para o <b>nível ${item.to}</b></li>`).join('')}</ul>` : '');
@@ -925,6 +938,9 @@ function feedHtml(monster) {
 
 // ---------- lutas ----------
 
+const cupSides = cup => ({ me: { icon: avatarHtml(G.profileOf(App.state)), name: social()?.me.displayName || MonCardsI18n.tr('Você') }, foe: { icon: npcFace(npcOf(cup.npc)), name: npcOf(cup.npc).name } });
+const fightTitle = (stop, key) => (stop.kind === 'tournament' ? stop.fights[key].round : stop.kind === 'boss' ? 'Chefe' : `Parada ${stop.id} · ${key === 'platinum' ? 'Platina' : `Luta ${key + 1}`}`);
+
 async function fight(id, platinum = false) {
   const [first] = fighters();
   const result = await act(platinum ? 'stop.platinum' : 'stop.fight', { stop: id, item: chosenItem() });
@@ -949,11 +965,11 @@ async function fight(id, platinum = false) {
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar ao mapa</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`)
     : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`;
-  const sides = cup && { me: { icon: avatarHtml(G.profileOf(App.state)), name: social()?.me.displayName || MonCardsI18n.tr('Você') }, foe: { icon: npcFace(npcOf(cup.npc)), name: npcOf(cup.npc).name } };
+  const sides = cup && cupSides(cup);
   const start = () => {
     $('#sheet').close();
     App.sheet = null;
-    openBattle({ cup: Boolean(cup), sides, result: result.battle, title: `${cup ? cup.round : stop.kind === 'boss' ? 'Chefe' : `Parada ${id} · ${platinum ? 'Platina' : `Luta ${result.index + 1}`}`}`, resultHtml: resultHtml + healedHtml, actionsHtml });
+    openBattle({ cup: Boolean(cup), sides, result: result.battle, title: fightTitle(stop, platinum ? 'platinum' : result.index), resultHtml: resultHtml + healedHtml, actionsHtml });
   };
   // A frase vem depois de a luta já valer: antes, ela mostraria quem é o "?" sem gastar energia.
   if (!isWild(stop) || platinum) return start();
@@ -961,7 +977,21 @@ async function fight(id, platinum = false) {
   App.sheet.must = true;
 }
 
-function closeBattle() { if ($('#bfResult').hidden) skipToEnd(); else leaveBattle(); }
+// Assiste de novo a uma luta do mapa. Só mostra: não gasta energia, não dá prêmio e não fala com o servidor.
+function watchReplay(id, key) {
+  const result = G.replayOf(App.state, id, key, C);
+  if (!result) return toast('As regras mudaram desde esta luta, e ela não pode mais ser mostrada como foi.');
+  const stop = G.stopById(C.region, id);
+  const cup = stop.kind === 'tournament' ? stop.fights[key] : null;
+  $('#sheet').close();
+  App.sheet = null;
+  openBattle({
+    cup: Boolean(cup), sides: cup && cupSides(cup), result, back: id, title: fightTitle(stop, key),
+    resultHtml: '<p>Replay: nada muda no seu progresso.</p>', actionsHtml: `<button class="btn gold" type="button" data-act="next" data-id="${id}">Voltar à parada</button>`
+  });
+}
+
+function closeBattle() { if (Battle.replay?.back !== undefined) leaveBattle(Battle.replay.back); else if ($('#bfResult').hidden) skipToEnd(); else leaveBattle(); }
 function leaveBattle(nextStop) {
   closeReplay();
   render();
@@ -1127,6 +1157,7 @@ const handlers = {
   'talk-next'() { if (!App.sheet?.lines) return; if (App.sheet.index < App.sheet.lines.length - 1) { App.sheet.index++; drawSheet(); } else App.sheet.then(); },
   'talk-skip'() { App.sheet?.then?.(); },
   platinum: data => fight(Number(data.id), true),
+  replay: data => watchReplay(Number(data.id), data.key === 'platinum' ? 'platinum' : Number(data.key)),
   next: data => leaveBattle(Number(data.id)),
   leave: () => leaveBattle(),
   async story(data) { if (await act('stop.story', { stop: data.id })) { closeSheet(); scrollToCurrent(); } },

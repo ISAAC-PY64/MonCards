@@ -708,3 +708,42 @@ test('MonCards2: repetidos viram ouro ou XP, e o ovo do mapa nunca trava', () =>
   p.act('stop.egg', { stop: egg.id });
   assert.equal(p.state.stops[egg.id].done, true);
 });
+
+test('MonCards2: o replay refaz a luta igual, e nunca mostra outra no lugar', () => {
+  const card = data.cards.find(item => item.compatibility === 'universal').id;
+  const plain = battle => JSON.parse(JSON.stringify(battle.log, (key, value) => (/instanceid$/i.test(key) ? undefined : value)));
+  let lost = 0;
+  let count = 0;
+  for (const stop of data.region.stops.filter(item => item.fights)) for (const level of [1, stop.level, 50]) {
+    const p = player().start();
+    p.state.xp = 99999;
+    p.state.monsters = ['Ignis', 'Ignis', 'Aquilo'].map((id, index) => ({ instanceId: `t${index}`, id, level, xp: 0, variant: '1', equipment: index || level < 5 ? [] : [card], ...(index === 1 ? { life: .4321 } : {}) }));
+    p.state.team = ['t0', 't1', 't2'];
+    p.state.items = { vida: 9 };
+    p.state.energyPoints = 99999;
+    for (const before of data.region.stops) if (before.id !== stop.id) p.state.stops[before.id] = { wins: 0, seen: [], done: true };
+    assert.equal(G.hasReplay(p.state, stop.id, 0), false, 'conta antiga, sem lutas gravadas');
+    assert.equal(G.replayOf(p.state, stop.id, 0, data), null);
+    const check = (action, payload) => {
+      const { battle, index, won } = p.act(action, { stop: stop.id, ...payload });
+      const key = action === 'stop.platinum' ? 'platinum' : index;
+      const state = JSON.parse(JSON.stringify(p.state));
+      const replay = G.replayOf(state, stop.id, key, data);
+      assert.ok(replay, `parada ${stop.id}, luta ${key}`);
+      assert.equal(replay.winner, battle.winner);
+      assert.deepEqual(plain(replay), plain(battle));
+      count++; if (!won) lost++;
+      // Mapa mudado depois da luta: o final não bate, e a luta não aparece.
+      const other = structuredClone(data);
+      const there = other.region.stops.find(item => item.id === stop.id);
+      for (const foe of (key === 'platinum' ? there.platinum : there.fights[key]).foes) foe.level = foe.level === 50 ? 1 : 50;
+      assert.equal(G.replayOf(state, stop.id, key, other), null);
+      return won;
+    };
+    let won = check('stop.fight', { item: { id: 'vida', instanceId: 't0' } });
+    while (won && !p.state.stops[stop.id].done) won = check('stop.fight');
+    if (won && stop.platinum && p.state.monsters.some(monster => monster.life !== 0)) check('stop.platinum');
+    assert.ok(JSON.stringify(p.state.stops[stop.id].replays).length < 2200, 'o progresso não pode pesar');
+  }
+  assert.ok(lost > 5 && count - lost > 20, `${count} lutas, ${lost} perdidas`);
+});

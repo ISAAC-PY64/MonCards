@@ -152,5 +152,8 @@ const MC2English = Object.freeze({
   'Faltam {n} de ouro': 'You need {1} more gold', 'No duelo, todos lutam com a vida cheia.': 'In a duel, everyone fights at full health.',
   'Recupera metade da vida': 'Restores half of the health',
   'Reviver': 'Revive',
+  // Replay das lutas do mapa.
+  'Rever {}': 'Watch {1} again', 'Rever a luta': 'Watch the fight again', 'Toque numa luta para assistir de novo.': 'Tap a fight to watch it again.',
+  'As regras mudaram desde esta luta, e ela não pode mais ser mostrada como foi.': 'The rules have changed since this fight, so it can no longer be shown as it happened.', 'Replay: nada muda no seu progresso.': 'Replay: nothing changes in your progress.', 'Voltar à parada': 'Back to the stop',
   'Um monstro desmaiado volta com metade da vida': 'A fainted monster comes back with half its health'
 });

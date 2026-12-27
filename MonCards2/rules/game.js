@@ -280,6 +280,29 @@
     return result;
   }
 
+  // Replay das lutas do mapa: a última tentativa de cada luta fica na parada (`replays`: 0, 1, 2… ou 'platinum'), só com a
+  // minha equipe, a semente e a vida que sobrou em cada um. Os adversários vêm do mapa. Nada disso muda o jogo.
+  const endOf = result => result.teams.map(team => team.map(monster => monster.remainingHp));
+  function record(progress, key, result) {
+    const mine = result.input.teams[0].map(({ monsterId, level, cardIds, variant, life, itemId }) => ({ monsterId, level, ...(cardIds.length ? { cardIds: [...cardIds] } : {}), ...(variant ? { variant } : {}), ...(life === undefined ? {} : { life }), ...(itemId ? { itemId } : {}) }));
+    progress.replays = { ...progress.replays, [key]: { seed: result.seed, mine, end: endOf(result) } };
+  }
+  const hasReplay = (state, id, key) => Boolean(progressOf(state, id).replays?.[key]);
+  // Refaz a luta gravada. Se as regras mudaram depois dela e o final já não é o mesmo, devolve null: a tela nunca mostra outra luta.
+  function replayOf(state, id, key, data) {
+    const saved = progressOf(state, id).replays?.[key];
+    const stop = stopById(data.region, id);
+    const foes = (key === 'platinum' ? stop?.platinum : stop?.fights?.[key])?.foes;
+    if (!saved || !foes) return null;
+    try {
+      const result = engine.simulateBattle({ mode: 'normal', teams: [
+        saved.mine.map((monster, index) => ({ cardIds: [], ...monster, instanceId: String(index), ...(monster.itemId ? { itemBonus: itemById(monster.itemId).bonus } : {}) })),
+        foes.map(foe => ({ cardIds: [], ...foe }))
+      ] }, data, saved.seed);
+      return JSON.stringify(endOf(result)) === JSON.stringify(saved.end) ? result : null;
+    } catch { return null; }
+  }
+
   // Duelo entre amigos: todos começam com a vida cheia, e ela não muda depois. As duas equipes lutam com o mesmo número de monstros.
   function duel(state, other, ctx) {
     if (state.focus) fail('Encerre o foco antes de lutar.');
@@ -559,6 +582,7 @@
       pay(state, stop.cost);
       const result = battle(state, ctx, fightsOf(stop)[index].foes, item);
       if (!progress.seen.includes(index)) progress.seen.push(index);
+      record(progress, index, result);
       const won = result.winner === 0;
       let rewards = null;
       let levelUp = null;
@@ -582,6 +606,7 @@
       pay(state, stop.platinum.cost);
       const result = battle(state, ctx, stop.platinum.foes, item);
       progress.platinumSeen = true;
+      record(progress, 'platinum', result);
       const won = result.winner === 0;
       let rewards = null;
       let levelUp = null;
@@ -609,7 +634,7 @@
   const api = {
     SCHEMA, TALKS, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
-    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf
+    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
