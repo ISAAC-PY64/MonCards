@@ -267,7 +267,7 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 @media (max-width: 759px) { .sheet[data-kind="monstro"] { padding-top: 8px; } }
 .mc2 .reveal-card .monster-card-ability > p { font-size: max(13.5px, 1em); } .mc2 .reveal-card .monster-card-stat span { font-size: 12.5px; }
 @media (max-width: 359px) { .mc2 .hud-level { width: 44px; } .hud-level small { display: none; } .node-route.is-left { top: 88%; } .node[data-stop="24"] .node-route { right: 0; left: auto; top: -14px; } }
-@media (min-width: 900px) { .mc2:is([data-view="mapa"], [data-view="focar"])::before { position: fixed; z-index: -1; inset: 0; background: linear-gradient(#041a3599, #041a35cc), url("../../MonCards/Assets/Backgrounds/santuario.webp") 50% 40% / cover; content: ""; } }
+@media (min-width: 900px), (min-width: 700px) and (min-height: 700px) { .mc2:is([data-view="mapa"], [data-view="focar"])::before { position: fixed; z-index: -1; inset: 0; background: linear-gradient(#041a3599, #041a35cc), url("../../MonCards/Assets/Backgrounds/santuario.webp") 50% 40% / cover; content: ""; } }
 @media (max-height: 740px) { .sheet[data-kind="parada"] .cup-scene { height: 128px; } }
 @media (prefers-reduced-motion: reduce) { .focus .heal-card .heal-mark, .is-summary .heal-fill { animation: none !important; } .heal-card img, .heal-fill { transition: none; } }
 @media (max-width: 480px) { .me-strip .avatar { width: 66px; height: 66px; } }
