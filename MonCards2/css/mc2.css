@@ -61,7 +61,7 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 .focus-gain { font-size: 18px; } .focus-gain b { color: var(--gold-light); font-size: 21px; }
 
 /* mapa: a arte inteira cabe na largura da tela; as paradas acompanham o tamanho dela */
-.map { position: relative; width: min(100%, 640px); aspect-ratio: 1024 / 6648; margin: 0 auto; overflow: hidden; container-type: inline-size; }
+.map { position: relative; width: min(100%, 640px); aspect-ratio: 1024 / 7680; margin: 0 auto; overflow: hidden; container-type: inline-size; }
 .map-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mc2[data-view="mapa"] { background: linear-gradient(90deg, #041a35, #0a3563 30% 70%, #041a35); }
 .map-roads { position: absolute; inset: 0; width: 100%; height: 100%; } .map-roads path { fill: none; stroke: #7a4a0e; stroke-width: 10; stroke-dasharray: 1 26; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
@@ -80,6 +80,7 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 .node-badge { position: absolute; right: -5px; bottom: -5px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #14573a; color: #fff; } .node-badge .icon { width: 18px; height: 18px; stroke-width: 3; } .node-badge.is-lock { background: #38445a; } .node-badge.is-platinum { background: #06284d; font-size: 19px; }
 .pips { position: absolute; bottom: -20px; left: 50%; display: flex; gap: 4px; transform: translateX(-50%); } .pips i { width: 13px; height: 13px; border: 2px solid #06284d; border-radius: 50%; background: #fdf6e6; box-sizing: border-box; } .pips .on { background: #2e8f5c; }
 .node-route { position: absolute; top: 50%; width: min-content; padding: 4px 8px; background: #06284d; color: var(--cream); font: 700 13px/1.1 var(--body); transform: translateY(-50%); } .node-route.is-right { left: calc(100% + 6px); text-align: left; } .node-route.is-left { right: calc(100% + 6px); text-align: right; }
+.node[data-stop="30"] .node-route { top: 118%; }
 .node.is-current::before { position: absolute; inset: -13px; border: 4px solid #fff6cf; border-radius: 50%; content: ""; animation: node-pulse 1.7s ease-in-out infinite; } @keyframes node-pulse { 50% { opacity: .25; transform: scale(1.12); } }
 .node:focus-visible { outline: 4px solid #fff; outline-offset: 8px; border-radius: 50%; }
 @media (max-width: 600px) { .node-face .icon { width: 26px; height: 26px; } .node-crown { top: -17px; } .node-crown .icon { width: 34px; height: 34px; } .unknown { font-size: 40px; } .node-badge { width: 22px; height: 22px; } .node-badge .icon { width: 14px; height: 14px; } .node .pips { bottom: -15px; } .node .pips i { width: 11px; height: 11px; } .map-part { font-size: 20px !important; padding: 6px 18px; } }
@@ -263,7 +264,7 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 .sheet:focus { outline: none; } .talk .row { flex-wrap: nowrap; align-items: stretch; } .sheet .talk .row .btn { flex: none; margin: 0; } .sheet .talk .row .btn.big { flex: 1 1 auto; }
 @media (max-width: 759px) { .sheet[data-kind="monstro"] { padding-top: 8px; } }
 .mc2 .reveal-card .monster-card-ability > p { font-size: max(13.5px, 1em); } .mc2 .reveal-card .monster-card-stat span { font-size: 12.5px; }
-@media (max-width: 359px) { .mc2 .hud-level { width: 44px; } .hud-level small { display: none; } .node-route.is-left { top: 88%; } }
+@media (max-width: 359px) { .mc2 .hud-level { width: 44px; } .hud-level small { display: none; } .node-route.is-left { top: 88%; } .node[data-stop="24"] .node-route { right: 0; left: auto; top: -14px; } }
 @media (min-width: 900px) { .mc2:is([data-view="mapa"], [data-view="focar"])::before { position: fixed; z-index: -1; inset: 0; background: linear-gradient(#041a3599, #041a35cc), url("../../MonCards/Assets/Backgrounds/santuario.webp") 50% 40% / cover; content: ""; } }
 @media (max-height: 740px) { .sheet[data-kind="parada"] .cup-scene { height: 128px; } }
 @media (prefers-reduced-motion: reduce) { .focus .heal-card .heal-mark, .is-summary .heal-fill { animation: none !important; } .heal-card img, .heal-fill { transition: none; } }

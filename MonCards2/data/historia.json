@@ -2,10 +2,11 @@
  "until": 7,
  "talks": {
   "boas-vindas": [
-   { "npc": "lina", "text": "Você chegou! Boas-vindas ao nosso mundo, e parabéns pela coragem." },
-   { "npc": "lina", "text": "Eu sou a Lina. Obrigada por ser um dos voluntários a combater o Sussurro." },
-   { "npc": "lina", "text": "Ele está tornando maus os seres deste mundo. Aqui ainda há paz, mas muitas regiões já mudaram." },
-   { "npc": "lina", "text": "Ninguém faz essa jornada sozinho. Escolha quem vai com você!", "beforeStarter": true }
+      { "npc": "lina", "text": "Você chegou! Boas-vindas ao nosso mundo. Eu sou a Lina." },
+      { "npc": "lina", "text": "Um ser maligno, o Sussurro, está tornando maus os seres deste mundo. Faz muitos anos, e viver aqui ficou difícil." },
+      { "npc": "lina", "text": "Ah, então você é um dos voluntários que vieram para nos ajudar a derrotar o Sussurro?" },
+      { "npc": "lina", "text": "Parabéns pela coragem, e obrigada por vir." },
+      { "npc": "lina", "text": "Ninguém faz essa jornada sozinho: os monstros lutam ao seu lado." }
   ],
   "primeiro-monstro": [
    { "npc": "lina", "text": "{monstro} gostou de você! Aqui, o seu foco vira energia para a jornada. Vamos experimentar?" }

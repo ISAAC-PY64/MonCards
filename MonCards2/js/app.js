@@ -737,7 +737,7 @@ function tellStory() {
   if (App.sheet || Battle.stage || state.focus || state.demoStartedAt) return;
   const id = !heard('boas-vindas') ? 'boas-vindas' : state.starter && !state.demoDone && !heard('primeiro-monstro') ? 'primeiro-monstro' : null;
   if (!id) return;
-  openTalk(C.story.talks[id].filter(line => !line.beforeStarter || !state.starter), 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
+  openTalk(C.story.talks[id], 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
   App.sheet.must = true;
 }
 // O que abre ao tocar numa parada: a conversa dela, se ainda não foi vista, ou a própria parada.
