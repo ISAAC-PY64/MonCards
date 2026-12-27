@@ -269,6 +269,29 @@ function layoutStage() {
     unit.sprite.classList.toggle('is-mirrored', looks !== (def(unit.monster.id)?.facing || 'left'));
   }
   for (const unit of stage.units.values()) fitPlateName(unit.element.querySelector('.bf-name'));
+  // Monstro grande no fundo da arena: a plaquinha desce até caber, para o nome não ser cortado no alto.
+  for (const { element } of stage.units.values()) {
+    const plate = element.querySelector('.bf-plate');
+    plate.style.top = plate.style.left = plate.style.zIndex = '';
+    const above = 4 - (element.offsetTop - element.offsetHeight + plate.offsetTop);
+    if (above > 0) { plate.style.top = `${Math.ceil(above)}px`; plate.style.zIndex = '1'; }
+  }
+  // Em tela pequena, as plaquinhas de quem espera se afastam para os lados se a do ativo encostar nelas.
+  if (kind === 'tall') {
+    const units = [...stage.units.values()].map(unit => ({ unit, plate: unit.element.querySelector('.bf-plate') }));
+    for (const { unit, plate } of units) {
+      const front = units.find(other => other.unit.side === unit.side && other.unit.index === 0);
+      if (!unit.index || !front) continue;
+      const a = plate.getBoundingClientRect();
+      const b = front.plate.getBoundingClientRect();
+      if (a.bottom <= b.top || a.top >= b.bottom) continue;
+      const onLeft = a.left < b.left;
+      const over = onLeft ? a.right - b.left : b.right - a.left;
+      const room = onLeft ? a.left - rect.left - 12 : rect.right - a.right - 4;
+      const shift = Math.floor(Math.min(over + 2, room));
+      if (over > 0 && shift > 0) plate.style.left = `${onLeft ? -shift : shift}px`;
+    }
+  }
   stage.fx.back.resize();
   stage.fx.front.resize();
 }

@@ -109,6 +109,7 @@
           0.5
         ]
       },
+      "battleScale": 1.25,
       "facing": "left"
     },
     {
@@ -219,6 +220,7 @@
           0.45
         ]
       },
+      "battleScale": 0.75,
       "facing": "left"
     },
     {
@@ -329,6 +331,7 @@
           0.35
         ]
       },
+      "battleScale": 1.25,
       "facing": "left"
     },
     {
@@ -384,6 +387,7 @@
           0.32
         ]
       },
+      "battleScale": 0.75,
       "facing": "left"
     },
     {
@@ -556,6 +560,7 @@
           0.45
         ]
       },
+      "battleScale": 1.25,
       "facing": "right"
     },
     {
@@ -611,6 +616,7 @@
           0.5
         ]
       },
+      "battleScale": 1.25,
       "facing": "left"
     },
     {
@@ -729,7 +735,7 @@
       "formerIds": [
         "Templário"
       ],
-      "battleScale": 1.2,
+      "battleScale": 1.5,
       "cardRarity": "Raro",
       "element": "Normal",
       "role": "Equilibrado",
@@ -810,6 +816,7 @@
           0.35
         ]
       },
+      "battleScale": 0.75,
       "facing": "right"
     }
   ]

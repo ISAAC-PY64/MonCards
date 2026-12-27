@@ -691,11 +691,11 @@ function itemPickerHtml() {
 }
 
 // Rodapé fixo da janela: o motivo de não dar para seguir fica sempre junto do botão.
-function payButton(label, cost, action, extra = '', note = '') {
+function payButton(label, cost, action, extra = '') {
   if (['fight', 'platinum'].includes(action) && !fighters().length) return '<div class="sheet-foot"><p class="need">Sua equipe está desmaiada. Use Reviver, troque a equipe ou ponha os monstros para descansar durante um foco.</p><button class="btn gold big" type="button" data-act="rest-focus">Descansar em um foco</button><button class="btn alt" type="button" data-act="go-team">Trocar a equipe</button></div>';
   const enough = G.energyOf(App.state) >= cost;
   return enough
-    ? `${note ? `<p class="muted">${note}</p>` : ''}<div class="sheet-foot"><button class="btn gold big" type="button" data-act="${action}" ${extra}>${label}${cost ? costHtml(cost) : ''}</button></div>`
+    ? `<div class="sheet-foot"><button class="btn gold big" type="button" data-act="${action}" ${extra}>${label}${cost ? costHtml(cost) : ''}</button></div>`
     : `<div class="sheet-foot"><p class="need">${cost - G.energyOf(App.state) === 1 ? 'Falta 1' : `Faltam ${cost - G.energyOf(App.state)}`} de energia para isso.</p><button class="btn gold big" type="button" data-act="go-focus">Focar para ganhar energia</button></div>`;
 }
 
@@ -741,7 +741,7 @@ function stopSheet({ id }) {
     const seen = progress.seen.includes(index);
     return `${head}${track}<div class="foes ${boss ? 'is-boss' : ''}">${fights[index].foes.map(foe => foeHtml(foe, seen, boss)).join('')}${boss ? bossReplay(id) : ''}</div>
       <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}${itemPickerHtml()}
-      ${payButton('Lutar', stop.cost, 'fight', `data-id="${id}"`, 'Se perder, a energia desta luta é gasta. As lutas vencidas ficam salvas.')}`;
+      ${payButton('Lutar', stop.cost, 'fight', `data-id="${id}"`)}`;
   }
   if (boss) return `${head}<div class="foes is-boss">${foeHtml(fights[0].foes[0], true, true)}</div><p class="done-note">Chefe derrotado!</p>${bossReplay(id)}`;
   if (progress.platinum) return `${head}${track}<p class="done-note">Platina conquistada! Não há mais nada para vencer aqui.</p>${replayNote(id)}`;
@@ -837,7 +837,7 @@ function tournamentSheet(stop, progress) {
   return `${head}${cupArt(npcOf(fight.npc))}<p class="cup-round"><b>${esc(fight.round)}</b> contra <b>${esc(npcOf(fight.npc).name)}</b><small>${stop.participants} participantes começaram, restam ${stop.participants / 2 ** index}</small></p>
     <div class="foes">${fight.foes.map(foe => foeHtml(foe, seen)).join('')}</div>
     <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}${itemPickerHtml()}
-    ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`, 'Se perder, a energia desta luta é gasta e você pode pedir revanche. As vitórias ficam salvas.')}`;
+    ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`)}`;
 }
 
 const championSheet = ({ gold, xp, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${mapArt('trofeu')}</div>
