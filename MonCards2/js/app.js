@@ -176,6 +176,58 @@ function refocus(key) {
 }
 
 let painted = '';
+// O mapa não dá zoom (pedido do dono); as outras telas continuam dando, para quem precisa de letra maior.
+// Quem chega ao mapa com a tela já ampliada ainda pode voltar ao tamanho normal.
+const zoomed = () => (window.visualViewport?.scale || 1) > 1.01;
+const mapFixed = () => document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage && !zoomed();
+const syncZoom = () => document.documentElement.classList.toggle('no-zoom', document.body.dataset.view === 'mapa' && !zoomed());
+window.visualViewport?.addEventListener('resize', syncZoom);
+document.addEventListener('gesturestart', event => { if (mapFixed()) event.preventDefault(); });
+document.addEventListener('wheel', event => { if (event.ctrlKey && mapFixed()) event.preventDefault(); }, { passive: false });
+
+// ---------- imagens prontas antes de aparecer ----------
+// Cada tela é refeita inteira, e uma imagem recém-criada pode demorar para surgir. Por isso as imagens de todas as abas são
+// carregadas ao abrir e ficam guardadas aqui, e toda tela é desenhada só com as imagens já abertas (decoding="sync").
+const keptImages = new Map();
+const draw = (box, html) => { box.innerHTML = html.replaceAll('<img ', '<img decoding="sync" loading="eager" '); };
+function keepImage(url) {
+  if (!keptImages.has(url)) {
+    const image = new Image();
+    image.src = url;
+    // A que falhar (sem conexão) é tentada de novo na próxima vez.
+    keptImages.set(url, image.decode().catch(() => { if (!image.naturalWidth) keptImages.delete(url); }).then(() => image));
+  }
+  return keptImages.get(url);
+}
+function imagesIn(html) {
+  const box = document.createElement('template');
+  box.innerHTML = html;
+  return [...box.content.querySelectorAll('img')].map(image => image.getAttribute('src'));
+}
+const VIEWS = { mapa: () => mapHtml(), focar: () => startFocusHtml(), monstros: () => monstersHtml(), amigos: () => friendsHtml(), loja: () => shopHtml() };
+let keptFor = '';
+// Guarda as imagens das outras abas e, depois, as das lutas. Só refaz a lista quando a coleção ou os amigos mudam.
+async function keepImages() {
+  const state = App.state;
+  if (!state?.demoDone || state.focus) return;
+  const now = JSON.stringify([state.monsters.map(monster => [monster.id, monster.variant]), Object.keys(state.cards), state.profile, social()?.friends?.map(friend => friend.profile)]);
+  if (now === keptFor) return;
+  keptFor = now;
+  const urls = Object.values(VIEWS).flatMap(view => { try { return imagesIn(view()); } catch { return []; } });
+  await Promise.all([...new Set(urls)].map(keepImage));
+  for (const url of [...C.monsters.map(monster => art(monster.id)), ...C.npcs.filter(npc => npc.face).map(npc => `./Assets/${npc.face}`)]) await keepImage(url);
+}
+// Ao abrir o jogo, a primeira tela espera as próprias imagens, por no máximo 2,5 segundos.
+function firstImages() {
+  const state = App.state;
+  const html = state.focus || state.demoStartedAt ? '' : state.demoDone ? VIEWS[App.view]() : onboardingHtml();
+  // Do mapa, só as partes perto da parada atual.
+  const stop = currentStop();
+  const here = stop ? MAP_PARTS - Math.floor(MAP_PLACES[stop.id][1] / (MAP_HEIGHT / MAP_PARTS)) : MAP_PARTS;
+  const near = url => { const part = url.match(/mapa-1\/(\d)/)?.[1]; return !part || Math.abs(part - here) <= 1; };
+  return Promise.race([Promise.all(imagesIn(html).filter(near).map(keepImage)), new Promise(resolve => setTimeout(resolve, 2500))]);
+}
+
 function render() {
   const key = focusKey();
   paint();
@@ -188,14 +240,16 @@ function paint() {
   document.documentElement.classList.toggle('is-focusing', focusing);
   document.body.classList.toggle('is-onboarding', onboarding);
   document.body.dataset.view = focusing ? 'foco' : onboarding ? 'inicio' : App.view;
-  $('#hud').innerHTML = onboarding || focusing ? '' : hudHtml();
+  syncZoom();
+  draw($('#hud'), onboarding || focusing ? '' : hudHtml());
   paintTabs();
   const key = focusing ? `foco|${state.focus?.startedAt || state.demoStartedAt}` : onboarding ? `inicio|${state.starter}` : App.view === 'amigos' ? `amigos|${App.person?.username || ''}` : App.view;
   // A tela de foco não é refeita, para as animações não reiniciarem.
   if (focusing && painted === key) return updateFocus();
   const same = painted === key;
   painted = key;
-  $('#app').innerHTML = focusing ? focusHtml() : onboarding ? onboardingHtml() : { mapa: mapHtml, focar: startFocusHtml, monstros: monstersHtml, amigos: friendsHtml, loja: shopHtml }[App.view]();
+  draw($('#app'), focusing ? focusHtml() : onboarding ? onboardingHtml() : VIEWS[App.view]());
+  setTimeout(keepImages, 50);
   if (focusing) updateFocus();
   if (!same) {
     window.scrollTo({ top: 0 });
@@ -415,7 +469,7 @@ function setFocusMinutes(value) {
   $('#focusMinutes').value = minutes;
   $('#focusMinutes').setAttribute('aria-valuetext', formatDuration(minutes));
   $('#focusGain').innerHTML = focusGainHtml();
-  $('#restBox').innerHTML = restHtml();
+  draw($('#restBox'), restHtml());
 }
 
 // Minutos na posição do dedo (0 no alto, sentido horário).
@@ -511,7 +565,7 @@ function drawSheet() {
   const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
-  sheet.innerHTML = build(App.sheet);
+  draw(sheet, build(App.sheet));
   const title = sheet.querySelector('h2');
   if (title) { title.id = 'sheetTitle'; sheet.setAttribute('aria-labelledby', 'sheetTitle'); } else sheet.removeAttribute('aria-labelledby');
   if (sheet.open && !refocus(key)) sheet.focus({ preventScroll: true });
@@ -705,7 +759,7 @@ const npcFace = npc => `<span class="npc-face">${npc.face ? `<img src="./Assets/
 // No torneio, a pessoa aparece recortada sobre o cenário da cidade. Fora dele, com a arte e o fundo de sempre.
 const cupArt = npc => `<figure class="cup-scene">${npc.image ? `<img src="../MonCards2/art/torneio/${esc(npc.id)}.webp" alt="${esc(npc.name)}">` : NPC_MYSTERY}</figure>`;
 const pickText = list => list[Math.floor(Math.random() * list.length)];
-const fillText = text => text.replaceAll('{monstro}', () => def(G.activeMonsters(App.state)[0].id).name).replaceAll('{foco}', formatDuration(App.state.totalMinutes));
+const fillText = text => text.replaceAll('{monstro}', () => def((G.activeMonsters(App.state)[0] || App.state.monsters[0]).id).name).replaceAll('{foco}', formatDuration(App.state.totalMinutes));
 
 // Conversa curta, uma fala por vez. `then` roda no fim ou ao pular.
 function openTalk(lines, label, then, cup = false) {
@@ -724,6 +778,8 @@ function talkSheet({ lines, index, label, cup }) {
 // ---------- história ----------
 
 const heardNow = new Set();
+// Conversa com variações é uma lista de versões: sorteia uma. As boas-vindas têm uma versão só, sempre a mesma.
+const talkLines = id => { const talk = C.story.talks[id]; return Array.isArray(talk?.[0]) ? pickText(talk) : talk; };
 const heard = id => heardNow.has(id) || App.state.talks.includes(id);
 // Marca a conversa como vista e segue em frente, mesmo se a conexão falhar (aí ela volta na próxima visita).
 async function hear(id) {
@@ -737,14 +793,14 @@ function tellStory() {
   if (App.sheet || Battle.stage || state.focus || state.demoStartedAt) return;
   const id = !heard('boas-vindas') ? 'boas-vindas' : state.starter && !state.demoDone && !heard('primeiro-monstro') ? 'primeiro-monstro' : null;
   if (!id) return;
-  openTalk(C.story.talks[id], 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
+  openTalk(talkLines(id), 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
   App.sheet.must = true;
 }
 // O que abre ao tocar numa parada: a conversa dela, se ainda não foi vista, ou a própria parada.
 function stopEntry(id) {
   const stop = G.stopById(C.region, id);
   const talk = `parada-${id}`;
-  const lines = C.story.talks[talk];
+  const lines = talkLines(talk);
   if (!lines || heard(talk) || !G.isOpen(App.state, stop) || G.progressOf(App.state, id).done) return ['parada', { id }];
   return ['fala', { lines, index: 0, label: 'Continuar', then: async () => { await hear(talk); openSheet('parada', { id }); } }];
 }
@@ -1088,7 +1144,7 @@ const handlers = {
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
   async 'start-focus'() { G.newDay(App.state, context().today); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
-  rest(data) { const now = chosenRest(); App.rest = now.includes(data.id) ? now.filter(id => id !== data.id) : [...now, data.id]; $('#restBox').innerHTML = restHtml(); $('#focusGain').innerHTML = focusGainHtml(); $(`#restBox [data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
+  rest(data) { const now = chosenRest(); App.rest = now.includes(data.id) ? now.filter(id => id !== data.id) : [...now, data.id]; draw($('#restBox'), restHtml()); $('#focusGain').innerHTML = focusGainHtml(); $(`#restBox [data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
   async heal(data) {
     const result = await act('item.use', { item: data.item, instanceId: data.id });
     if (!result) return;
@@ -1261,6 +1317,7 @@ async function boot() {
     if (['unauthorized', 'no_profile'].includes(error.code)) return location.replace(MC2Net.LOGIN);
     throw error;
   }
+  await firstImages().catch(() => {});
   render();
   PushNotices.sync();
   retryEnded();

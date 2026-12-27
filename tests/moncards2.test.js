@@ -467,7 +467,9 @@ test('MonCards2: cada conversa da história aparece uma vez, com pessoas e parad
   const npcs = read('npcs').npcs;
   assert.deepEqual(Object.keys(story.talks).sort(), [...G.TALKS].sort());
   for (const [id, lines] of Object.entries(story.talks)) {
-    for (const line of lines) assert.ok(npcs.some(npc => npc.id === line.npc && npc.image), id);
+    // Só as boas-vindas têm uma versão única (decisão do dono); as outras têm variações.
+    assert.equal(Array.isArray(lines[0]), id !== 'boas-vindas', id);
+    for (const line of lines.flat()) assert.ok(npcs.some(npc => npc.id === line.npc && npc.image), id);
     if (id.startsWith('parada-')) assert.ok(Number(id.slice(7)) <= story.until);
   }
   const ctx = { now: 0, today: '2026-12-27', yesterday: '2026-12-26' };

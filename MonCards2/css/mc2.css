@@ -60,9 +60,11 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 .start-focus { text-align: center; } .start-focus .study-dial { margin: 14px auto 18px; } .mc2 main > .panel { max-width: 620px; margin: 18px auto; } @media (max-width: 660px) { .mc2 main > .panel { margin: 14px 12px; } }
 .focus-gain { font-size: 18px; } .focus-gain b { color: var(--gold-light); font-size: 21px; }
 
+/* Sem zoom no mapa: só rolar. */
+.no-zoom body { touch-action: pan-x pan-y; }
 /* mapa: a arte inteira cabe na largura da tela; as paradas acompanham o tamanho dela */
 .map { position: relative; width: min(100%, 640px); aspect-ratio: 1024 / 7680; margin: 0 auto; overflow: hidden; container-type: inline-size; }
-.map-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-art { position: absolute; left: 0; width: 100%; height: calc(20% + 1px); }
 .mc2[data-view="mapa"] { background: linear-gradient(90deg, #041a35, #0a3563 30% 70%, #041a35); }
 .map-roads { position: absolute; inset: 0; width: 100%; height: 100%; } .map-roads path { fill: none; stroke: #7a4a0e; stroke-width: 10; stroke-dasharray: 1 26; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
 .map-part { position: absolute; z-index: 1; left: 50%; margin: 0; padding: 8px 26px; background: #06284d; color: var(--gold-light) !important; font-size: 25px !important; text-align: center; transform: translate(-50%, -50%); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); white-space: nowrap; } .map-part small { display: block; color: var(--muted); font: 700 13px/1.2 var(--body); text-transform: none; }

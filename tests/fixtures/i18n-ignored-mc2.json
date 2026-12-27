@@ -98,6 +98,9 @@
   "{}/{} HP",
   "parada-{}",
   "{selvagem}",
-  "RECOMECAR"
+  "RECOMECAR",
+  "<img",
+  "./Assets/{}",
+  "(max-width: 600px)"
  ]
 }

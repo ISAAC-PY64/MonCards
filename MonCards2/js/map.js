@@ -1,10 +1,11 @@
 'use strict';
 
-// Mapa da região 1. O cenário (MonCards2/art/mapa-1.webp, 1024 x 7680: as 5 partes do dono, uma sobre a outra) é a arte do dono, com as estradas já desenhadas.
+// Mapa da região 1. O cenário (MonCards2/art/mapa-1/, 1024 x 7680: 5 partes, da 1 embaixo à 5 em cima) é a arte do dono, com as estradas já desenhadas.
 // As paradas, os custos e os adversários vêm de data/region-1.json;
 // aqui fica só a posição de cada parada na arte, em pixels [x, y]. Trocou a arte, meça a estrada de novo.
 const MAP_WIDTH = 1024;
 const MAP_HEIGHT = 7680;
+const MAP_PARTS = 5;
 const MAP_PLACES = {
   0: [417, 7425], 1: [496, 7240], 2: [520, 7030], 3: [483, 6690], 4: [510, 6460], 5: [513, 6240], 6: [519, 5960], 7: [523, 5640], 8: [515, 5143],
   9: [490, 4800], 10: [505, 4530], 11: [649, 4060], 12: [282, 4240], 13: [103, 4050], 14: [272, 3870], 15: [494, 3778], 16: [665, 3772],
@@ -37,8 +38,8 @@ const topOf = y => `${(100 * y / MAP_HEIGHT).toFixed(3)}%`;
 // Portal trancado na arena do fim: mostra que existe outro mundo.
 const portalPlace = () => ({ x: 50, y: 128 });
 
-// No celular, a mesma arte com menos pixels. Trocou a arte, aumente o ?v= dela.
-const sceneryHtml = () => '<picture><source media="(max-width: 600px)" srcset="../MonCards2/art/mapa-1-celular.webp?v=2"><img class="map-art" src="../MonCards2/art/mapa-1.webp?v=2" alt=""></picture>';
+// Em partes, para o aparelho abrir só as que aparecem na tela. No celular, a mesma arte com menos pixels. Trocou a arte, aumente o ?v= dela.
+const sceneryHtml = () => [5, 4, 3, 2, 1].map((part, index) => `<img class="map-art" style="top:${20 * index}%" src="../MonCards2/art/mapa-1/${part}${matchMedia('(max-width: 600px)').matches ? '-celular' : ''}.webp?v=1" alt="">`).join('');
 const partHtml = part => `<h2 class="map-part" style="left:${100 * PART_PLACES[part.id][0] / MAP_WIDTH}%;top:${topOf(PART_PLACES[part.id][1])}"><small>Parte ${part.id}</small>${esc(part.name)}</h2>`;
 
 // Trecho da estrada entre duas alturas (ela sempre sobe).

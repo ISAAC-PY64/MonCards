@@ -9,25 +9,79 @@
       { "npc": "lina", "text": "Ninguém faz essa jornada sozinho: os monstros lutam ao seu lado." }
   ],
   "primeiro-monstro": [
-   { "npc": "lina", "text": "{monstro} gostou de você! Aqui, o seu foco vira energia para a jornada. Vamos experimentar?" }
+      [
+        { "npc": "lina", "text": "{monstro} gostou de você! Aqui, cada sessão de foco vira energia para a jornada. Vamos experimentar?" }
+      ],
+      [
+        { "npc": "lina", "text": "Que bela dupla, você e {monstro}! Aqui, cada sessão de foco vira energia. Quer tentar?" }
+      ],
+      [
+        { "npc": "lina", "text": "{monstro} já confia em você. A cada sessão de foco, vocês dois ganham força. Vamos começar com uma bem curta?" }
+      ]
   ],
   "parada-1": [
-   { "npc": "lina", "text": "Os monstros daqui são selvagens, mas não são maus. Lutar com eles é um ótimo treino. Boa sorte!" }
+      [
+        { "npc": "lina", "text": "Os monstros daqui são selvagens, mas não são maus. Lutar com eles é um ótimo treino. Boa sorte!" }
+      ],
+      [
+        { "npc": "lina", "text": "Sua primeira luta! Os monstros daqui só querem defender o cantinho deles. Vá com calma e confie em {monstro}." }
+      ],
+      [
+        { "npc": "lina", "text": "Não tenha medo: por aqui o Sussurro ainda não chegou. São só monstros selvagens, e lutar com eles ensina muito." }
+      ]
   ],
   "parada-4": [
-   { "npc": "bento", "text": "Você é um dos voluntários? Que coragem! Eu sou o Bento." },
-   { "npc": "bento", "text": "Dizem que ninguém vê o Sussurro chegar. Só se percebe quando os monstros começam a mudar." }
+      [
+        { "npc": "bento", "text": "Você é um dos voluntários? Que coragem! Eu sou o Bento." },
+        { "npc": "bento", "text": "Dizem que ninguém vê o Sussurro chegar. Só se percebe quando os monstros começam a mudar." }
+      ],
+      [
+        { "npc": "bento", "text": "Ei, espere! Você veio ajudar contra o Sussurro, não é? Eu sou o Bento." },
+        { "npc": "bento", "text": "Tome cuidado. Ele não faz barulho: um dia o monstro é manso e, no outro, já não reconhece ninguém." }
+      ],
+      [
+        { "npc": "bento", "text": "Que bom ver gente nova na estrada! Meu nome é Bento." },
+        { "npc": "bento", "text": "Ninguém sabe como é o Sussurro. Só sabemos o que ele deixa para trás." }
+      ]
   ],
   "parada-5": [
-   { "npc": "bento", "text": "Um ovo! Cuide bem de quem nascer. Toda jornada fica mais leve com companhia." }
+      [
+        { "npc": "bento", "text": "Um ovo! Cuide bem de quem nascer. Toda jornada fica mais leve com companhia." }
+      ],
+      [
+        { "npc": "bento", "text": "Olhe só o que apareceu no caminho: um ovo! Quem será que vai nascer?" }
+      ],
+      [
+        { "npc": "bento", "text": "Este ovo parece esperar por você. Abra com carinho: é mais um amigo para a jornada." }
+      ]
   ],
   "parada-6": [
-   { "npc": "faisca", "text": "Oi! Eu sou a Faísca. Cuidado, daqui em diante eles andam em dupla!" },
-   { "npc": "faisca", "text": "Um viajante me contou que, longe daqui, até monstros mansos passaram a atacar. Ainda bem que você veio." }
+      [
+        { "npc": "faisca", "text": "Oi! Eu sou a Faísca. Cuidado, daqui em diante eles andam em dupla!" },
+        { "npc": "faisca", "text": "Um viajante me contou que, longe daqui, até monstros mansos passaram a atacar. Ainda bem que você veio." }
+      ],
+      [
+        { "npc": "faisca", "text": "Você chegou até aqui? Gostei! Sou a Faísca. Agora eles vêm de dois em dois, então prepare a equipe!" },
+        { "npc": "faisca", "text": "Ouvi histórias estranhas de longe: monstros mansos atacando do nada. Isso é coisa do Sussurro." }
+      ],
+      [
+        { "npc": "faisca", "text": "Pare aí! Brincadeira, eu sou a Faísca. Só vim avisar que os próximos andam em dupla." },
+        { "npc": "faisca", "text": "Minha avó dizia que os monstros nunca atacavam as pessoas. Hoje, longe daqui, isso mudou." }
+      ]
   ],
   "parada-7": [
-   { "npc": "lina", "text": "Olha só até onde você chegou! A cidade está logo ali, e vai ter um torneio." },
-   { "npc": "lina", "text": "Participe! Quem vai enfrentar o Sussurro precisa de bons treinos." }
+      [
+        { "npc": "lina", "text": "Olha só até onde você chegou! A cidade está logo ali, e vai ter um torneio." },
+        { "npc": "lina", "text": "Participe! Quem vai enfrentar o Sussurro precisa de bons treinos." }
+      ],
+      [
+        { "npc": "lina", "text": "Eu sabia que você conseguiria! Está vendo os muros? É a cidade, e hoje tem torneio." },
+        { "npc": "lina", "text": "Vá lutar com os melhores daqui. Contra o Sussurro, todo treino conta." }
+      ],
+      [
+        { "npc": "lina", "text": "Nós nos encontramos de novo! Você e {monstro} estão bem mais fortes." },
+        { "npc": "lina", "text": "Logo à frente há um torneio na cidade. É a chance de mostrar o que vocês aprenderam!" }
+      ]
   ]
  },
  "wild": [
