@@ -156,7 +156,7 @@ function profileSheet(sheet) {
     <div class="pick-preview"><img src="./Assets/${esc(cardArt({ monster, variant }).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml({ monster, variant }, 'is-big')}</div>
     <h3>Monstro</h3><div class="pick-row">${owned.map(id => `<button type="button" data-act="pick-monster" data-id="${esc(id)}" aria-pressed="${id === monster}">${avatarHtml({ monster: id, variant: id === monster ? variant : '1' })}<small>${esc(def(id).name)}</small></button>`).join('')}</div>
     <h3>Carta</h3><div class="pick-row is-cards">${def(monster).variants.map((item, index) => `<button type="button" data-act="pick-variant" data-id="${esc(item.id)}" aria-pressed="${item.id === variant}" aria-label="Carta ${index + 1}">${avatarHtml({ monster, variant: item.id }, 'is-big')}</button>`).join('')}</div>
-    <button class="btn gold big" type="button" data-act="save-profile">Usar este</button>`;
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="save-profile">Usar este</button></div>`;
 }
 
 const cheerSheet = ({ name }) => `${closeButton}<header class="sheet-head"><h2>Torcer</h2></header>${avatarHtml(personOf(name).profile, 'is-big')}<p>Mande uma mensagem para ${nameHtml(personOf(name))}. Dá para mandar uma por dia.</p>
@@ -166,7 +166,7 @@ function duelSheet({ name }) {
   const person = personOf(name);
   return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header><div class="versus is-duel">${avatarHtml(G.profileOf(App.state), 'is-big')}<span>×</span>${avatarHtml(person.profile, 'is-big')}</div>
     <p>Luta contra a equipe de ${nameHtml(person)}, com o mesmo número de monstros dos dois lados. É grátis e sem prêmio: só conta no placar entre vocês.</p><p>No duelo, todos lutam com a vida cheia.</p>
-    <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml({ duel: true })}<button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button>`;
+    <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml({ duel: true })}<div class="sheet-foot"><button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button></div>`;
 }
 
 // Conversa. Links ficam como texto simples, sem virar atalho.

@@ -29,8 +29,23 @@
    { "npc": "lina", "text": "Participe! Quem vai enfrentar o Sussurro precisa de bons treinos." }
   ]
  },
- "wild": ["{selvagem} selvagem!!! {monstro}, me ajude a vencer!", "Cuidado, {monstro}! {selvagem} apareceu no caminho!"],
- "wildPair": ["São dois! {monstro}, vamos com calma!"],
+ "wild": [
+  "{selvagem} selvagem!!! {monstro}, me ajude a vencer!",
+  "Cuidado, {monstro}! {selvagem} apareceu no caminho!",
+  "Você ouviu isso, {monstro}? Tem alguém no mato… É {selvagem}!",
+  "{selvagem} não quer deixar a gente passar. Vamos mostrar nossa força, {monstro}!",
+  "Opa! Acho que acordamos {selvagem}. Prepare-se, {monstro}!",
+  "{selvagem} está encarando você, {monstro}. Não pisque!",
+  "Que susto! {selvagem} surgiu do nada! {monstro}, é com você!",
+  "Respire fundo, {monstro}. {selvagem} parece forte, mas nós treinamos para isso.",
+  "Parece que {selvagem} quer brincar de lutar. Topa, {monstro}?",
+  "Olhe só, {monstro}: {selvagem}! Um bom treino para enfrentar o Sussurro."
+ ],
+ "wildPair": [
+  "São dois! {monstro}, vamos com calma!",
+  "{selvagem} trouxe companhia! Fique perto de mim, {monstro}!",
+  "Dois de uma vez? {monstro}, hoje o treino vai ser puxado!"
+ ],
  "lose": ["Não foi desta vez. Descansar durante um foco recupera a vida.", "Foi por pouco! Veja qual elemento leva vantagem."],
  "loseTeam": ["Que tal trocar quem começa lutando?"]
 }
