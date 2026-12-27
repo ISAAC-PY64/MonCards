@@ -246,7 +246,7 @@ function plateHtml(monster, stage) {
       <div class="bf-plate-row">${icon ? `<img class="bf-el" src="./Assets/Cards/Elements/${icon}.svg" alt="">` : `<span class="bf-el">${esc(definition?.emoji || '◈')}</span>`}
         <b class="bf-name">${esc(monster.name)}</b><span class="bf-lv">N${Number(monster.level)}</span><span class="bf-adv" hidden></span></div>
       <div class="bf-hp"><i class="bf-hp-lag"></i><i class="bf-hp-fill"></i><i class="bf-hp-shield"></i></div>
-      <div class="bf-plate-row bf-plate-sub"><small class="bf-hp-text">${Math.round(monster.maxHp)}/${Math.round(monster.maxHp)}</small><small class="bf-evo">${esc(stage.name)}</small></div>
+      <div class="bf-plate-row bf-plate-sub"><small class="bf-hp-text">${Math.round(monster.maxHp)}/${Math.round(monster.maxHp)}</small>${hasStages() ? `<small class="bf-evo">${esc(stage.name)}</small>` : ''}</div>
     </div>`;
 }
 
