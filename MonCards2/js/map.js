@@ -36,7 +36,8 @@ const topOf = y => `${(100 * y / MAP_HEIGHT).toFixed(3)}%`;
 // Portal trancado na arena do fim: mostra que existe outro mundo.
 const portalPlace = () => ({ x: 50, y: 128 });
 
-const sceneryHtml = () => '<img class="map-art" src="../MonCards2/art/mapa-1.webp" alt="">';
+// No celular, a mesma arte com menos pixels.
+const sceneryHtml = () => '<picture><source media="(max-width: 600px)" srcset="../MonCards2/art/mapa-1-celular.webp"><img class="map-art" src="../MonCards2/art/mapa-1.webp" alt=""></picture>';
 const partHtml = part => `<h2 class="map-part" style="left:${100 * PART_PLACES[part.id][0] / MAP_WIDTH}%;top:${topOf(PART_PLACES[part.id][1])}"><small>Parte ${part.id}</small>${esc(part.name)}</h2>`;
 
 // Trecho da estrada entre duas alturas (ela sempre sobe).

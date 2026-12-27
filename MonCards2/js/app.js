@@ -8,7 +8,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const N = MC2Numbers;
 const G = MC2Game;
 let Net = null;
-const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'mapa', minutes: 30, rest: [], clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
+const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'mapa', minutes: 30, rest: [], repeated: new Set(), clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
 let C = null;
 
 const def = id => C.monsters.find(monster => monster.id === id);
@@ -55,7 +55,8 @@ async function act(action, payload = {}) {
   return answer ? answer.result || {} : null;
 }
 
-async function ask(request) {
+// `onError`: mostra a mensagem perto de onde a pessoa está; sem ele, ou sem conexão, ela sai no aviso.
+async function ask(request, onError = null) {
   if (App.busy) return null;
   App.busy = true;
   const slow = setTimeout(() => document.body.classList.add('is-busy'), 250);
@@ -71,7 +72,8 @@ async function ask(request) {
     if (error.code === 'network') App.stale = true;
     else if (error.code !== 'wait') await reload().catch(() => {});
     if (!error.code) console.error('MonCards2:', error);
-    toast(error.message && (error.code || error instanceof MC2Server.ServerError || Net.mode === 'local') ? error.message : 'Algo deu errado aqui. Tente de novo.');
+    const message = error.message && (error.code || error instanceof MC2Server.ServerError || Net.mode === 'local') ? error.message : 'Algo deu errado aqui. Tente de novo.';
+    if (onError && !['network', 'wait'].includes(error.code)) onError(message); else toast(message);
     return null;
   } finally {
     clearTimeout(slow);
@@ -157,8 +159,28 @@ const formatClock = seconds => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}
 
 // ---------- desenho geral ----------
 
+// A tela é refeita com innerHTML: sem isto, quem usa teclado ou leitor de tela perde o lugar a cada ação.
+function focusKey(element = document.activeElement) {
+  if (!element || element === document.body || !element.closest('#app, #tabs, #hud, #sheet')) return null;
+  const box = `#${element.closest('#app, #tabs, #hud, #sheet').id}`;
+  if (element.id) return element.id === 'sheet' ? null : `#${CSS.escape(element.id)}`;
+  const data = Object.entries(element.dataset).filter(([name]) => name !== 'taps');
+  return data.length ? `${box} ${data.map(([name, value]) => `[data-${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}="${CSS.escape(value)}"]`).join('')}` : null;
+}
+function refocus(key) {
+  const target = key && document.querySelector(key);
+  if (!target || target.disabled) return false;
+  target.focus({ preventScroll: true });
+  return document.activeElement === target;
+}
+
 let painted = '';
 function render() {
+  const key = focusKey();
+  paint();
+  if (key && (!document.activeElement || document.activeElement === document.body)) refocus(key);
+}
+function paint() {
   const state = G.newDay(App.state, context().today);
   const focusing = Boolean(state.focus || state.demoStartedAt);
   const onboarding = !state.demoDone;
@@ -182,7 +204,8 @@ function render() {
 
 function paintTabs() { $('#tabs').innerHTML = !App.state.demoDone || App.state.focus || App.state.demoStartedAt ? '' : tabsHtml(); }
 const countBadge = count => (count ? `<i class="count-badge">${Math.min(count, 99)}</i>` : '');
-const unreadTotal = () => Object.values(App.social?.unread || {}).reduce((sum, count) => sum + count, 0);
+// Mensagens sem ler e convites esperando resposta.
+const unreadTotal = () => Object.values(App.social?.unread || {}).reduce((sum, count) => sum + count, 0) + (App.social?.incoming?.length || 0);
 
 function hudHtml() {
   const state = App.state;
@@ -191,10 +214,10 @@ function hudHtml() {
   const base = N.player.levels[level - 1];
   const progress = next ? 100 * (state.xp - base) / (next - base) : 100;
   const streak = G.streakNow(state, context());
-  return `<div class="hud-level" title="${next ? `${state.xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}"><small>Nível</small><b>${level}</b><span class="hud-bar"><i style="width:${progress}%"></i></span></div>
-    <div class="hud-item hud-energy" aria-label="${G.energyOf(state)} de energia">${BOLT}<b>${G.energyOf(state)}</b></div>
-    <div class="hud-item" aria-label="${state.gold} de ouro">${COIN}<b>${state.gold}</b></div>
-    <div class="hud-item" aria-label="Sequência de ${streak} dias">${FLAME}<b>${streak}</b></div>
+  return `<button class="hud-level" type="button" data-go="meunivel" aria-label="Seu nível: ${level}"><small>Nível</small><b>${level}</b><span class="hud-bar"><i style="width:${progress}%"></i></span></button>
+    <div class="hud-item hud-energy" role="img" aria-label="${G.energyOf(state)} de energia">${BOLT}<b>${G.energyOf(state)}</b></div>
+    <div class="hud-item" role="img" aria-label="${state.gold} de ouro">${COIN}<b>${state.gold}</b></div>
+    <div class="hud-item" role="img" aria-label="Sequência de ${streak} dias">${FLAME}<b>${streak}</b></div>
     <button class="hud-dev" type="button" data-go="conta" aria-label="Conta e opções">${icon('menu')}</button>`;
 }
 
@@ -216,7 +239,7 @@ function onboardingHtml() {
   }
   return `<section class="start"><h1>${esc(def(starter).name)} está com você!</h1>
     <img class="start-hero" src="${esc(art(starter, App.state.monsters[0].variant))}" alt="">
-    <p>Enquanto você foca, seus monstros descansam e treinam. O foco vira <b>energia</b> para você e <b>XP</b> para eles.</p>
+    <p>Enquanto você foca, seus monstros treinam. O foco vira <b>energia</b> para você e <b>XP</b> para eles.</p>
     <button class="btn gold big" type="button" data-act="demo">Focar por ${N.demo.seconds} segundos</button></section>`;
 }
 
@@ -230,8 +253,14 @@ function focusClock() {
   return { demo, total, elapsed: Math.min(total, elapsed), remaining: Math.max(0, Math.ceil(total - elapsed)) };
 }
 
-// 1/3 descansando, 1/3 treinando, 1/3 descansando. É só visual.
-const PHASES = [['descanso', 'Descansando'], ['treino', 'Treinando'], ['descanso', 'Descansando de novo'], ['treino', 'Descansando e treinando']];
+// Carta de recuperação: a arte do dono escurecida, com o símbolo de cura e a vida subindo. Quando a vida enche, ela clareia.
+// Estados: `rest` (descansando), `train` (vida cheia, já treinando), `full` (vida cheia, fora da equipe), `faint` e `hurt`.
+const HEAL_LABELS = { rest: 'Descansando', train: 'Treinando', full: 'Vida cheia', faint: 'Desmaiado', hurt: '' };
+const CROSS = '<svg class="heal-cross" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3.500h6V9h5.500v6H15v5.500H9V15H3.500V9H9Z"/></svg>';
+function healCard(monster, state, life, from = null) {
+  const image = cardArt({ monster: monster.id, variant: monster.variant }).replace(/^\.\/Assets\//, '');
+  return `<span class="heal-card" data-state="${state}" style="--life:${life}${from === null ? '' : `;--from:${from}`}"><img src="./Assets/${esc(image)}" alt=""><i class="heal-fill"></i><span class="heal-mark">${CROSS}${icon('check')}</span><b class="heal-label">${HEAL_LABELS[state]}</b></span>`;
+}
 
 // O boneco fica à direita, então todos treinam virados para a direita.
 const camperArt = monster => `<span class="camper-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt=""></span>`;
@@ -248,16 +277,17 @@ function focusHint(clock) {
 function focusHtml() {
   const clock = focusClock();
   const rest = App.state.focus?.rest || [];
-  // Quem descansa aparece sem o boneco; quem treina, com ele.
-  const team = [...G.activeMonsters(App.state).filter(monster => !rest.includes(monster.instanceId)), ...App.state.monsters.filter(monster => rest.includes(monster.instanceId))];
+  // Quem descansa aparece na carta de recuperação; quem treina, com o boneco.
+  const team = G.activeMonsters(App.state);
+  const resting = App.state.monsters.filter(monster => rest.includes(monster.instanceId));
   return `<section class="focus study-focus" aria-labelledby="focusTitle">
     <h1 id="focusTitle" class="focus-kicker">Hora de focar</h1>
     <div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="focus-ring-track" cx="60" cy="60" r="54"/><circle class="focus-ring-fill" id="focusRing" cx="60" cy="60" r="54" pathLength="100"/></svg>
       <div class="focus-ring-text"><b id="focusTime" role="timer"></b><small>restantes de ${clock.demo ? `${clock.total} segundos` : formatDuration(clock.total / 60)}</small></div></div>
     <p class="focus-hint" id="focusHint"></p>
-    <div class="training" id="camp" role="img" aria-label="Seus monstros descansam e treinam enquanto você foca">
-      <img class="camp-fire" src="./Assets/Ornaments/fogueira.webp" alt="">
-      ${team.map((monster, index) => `<div class="trainer${rest.includes(monster.instanceId) ? ' is-resting' : ''}" data-id="${esc(monster.instanceId)}" style="--train-delay:${(-1.4 * index).toFixed(1)}s"><span class="trainer-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt="" draggable="false"></span><span class="trainer-dummy"><img src="./Assets/UI/boneco-treino.webp" alt="" draggable="false"></span><span class="camper-z" aria-hidden="true">z</span></div>`).join('')}
+    ${resting.length ? `<div class="heal-now" id="healNow">${resting.map(monster => `<figure data-id="${esc(monster.instanceId)}">${healCard(monster, 'rest', G.lifeOf(monster))}<figcaption><b>${esc(def(monster.id).name)}</b><small>${hpText(monster)}</small></figcaption></figure>`).join('')}</div>` : ''}
+    <div class="training" id="camp" role="img" aria-label="Seus monstros treinam enquanto você foca">
+      ${team.map((monster, index) => `<div class="trainer" data-id="${esc(monster.instanceId)}" style="--train-delay:${(-1.4 * index).toFixed(1)}s"><span class="trainer-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt="" draggable="false"></span><span class="trainer-dummy"><img src="./Assets/UI/boneco-treino.webp" alt="" draggable="false"></span></div>`).join('')}
     </div>
     <p id="focusPhase" class="focus-phase" aria-live="polite"></p>
     ${clock.demo ? '' : `<button class="btn alt focus-stop" type="button" data-act="stop-focus">Encerrar foco</button>
@@ -274,16 +304,22 @@ function updateFocus() {
   $('#focusRing').style.strokeDashoffset = String(100 * clock.elapsed / clock.total);
   $('#focusHint').textContent = focusHint(clock);
   const resting = App.state.focus?.rest || [];
-  // Com alguém descansando, a cena mostra o que cada um faz: quem fica com a vida cheia começa a treinar.
-  const tired = G.restPlan(App.state.monsters.filter(monster => resting.includes(monster.instanceId)), clock.elapsed / 60).filter(entry => entry.life < 1 || !App.state.team.includes(entry.instanceId)).map(entry => entry.instanceId);
-  document.querySelectorAll('#camp .trainer').forEach(element => element.classList.toggle('is-resting', tired.includes(element.dataset.id)));
-  const phase = !resting.length ? Math.min(2, Math.floor(clock.elapsed / clock.total * 3)) : App.state.team.every(id => tired.includes(id)) ? 0 : tired.length ? 3 : 1;
-  const camp = $('#camp');
-  if (camp.dataset.phase !== String(phase)) {
-    camp.dataset.phase = String(phase);
-    camp.dataset.mode = PHASES[phase][0];
-    $('#focusPhase').textContent = PHASES[phase][1];
+  const plan = G.restPlan(App.state.monsters.filter(monster => resting.includes(monster.instanceId)), clock.elapsed / 60);
+  const tired = plan.filter(entry => entry.life < 1).map(entry => entry.instanceId);
+  for (const entry of plan) {
+    const figure = document.querySelector(`#healNow [data-id="${CSS.escape(entry.instanceId)}"]`);
+    const card = figure.querySelector('.heal-card');
+    const state = entry.life < 1 ? 'rest' : App.state.team.includes(entry.instanceId) ? 'train' : 'full';
+    card.style.setProperty('--life', entry.life);
+    figure.querySelector('small').textContent = hpText(App.state.monsters.find(monster => monster.instanceId === entry.instanceId), entry.life);
+    if (card.dataset.state !== state) { card.dataset.state = state; card.querySelector('.heal-label').textContent = HEAL_LABELS[state]; }
   }
+  // Na cena do treino ficam só os da equipe que já não estão descansando.
+  document.querySelectorAll('#camp .trainer').forEach(element => { element.hidden = tired.includes(element.dataset.id); });
+  const training = App.state.team.some(id => !tired.includes(id));
+  $('#camp').hidden = !training;
+  const phase = !tired.length ? 'Treinando' : training ? 'Descansando e treinando' : 'Descansando';
+  if (App.phase !== phase || !$('#focusPhase').textContent) { App.phase = phase; $('#focusPhase').textContent = phase; }
   if (!clock.remaining) finishFocus();
 }
 
@@ -337,10 +373,14 @@ function focusDialHtml() {
 function focusGainHtml() {
   const points = G.pointsFor(App.minutes, G.minutesToday(App.state, context().today));
   const energy = Math.floor((App.state.energyPoints % N.energy.pointsPerEnergy + points) / N.energy.pointsPerEnergy);
+  const gold = G.focusCoins(App.minutes, G.minutesToday(App.state, context().today));
+  return `${focusMainGain(energy)}${gold ? `<br>${COIN}<b>+${gold}</b> de ouro` : ''}`;
+}
+function focusMainGain(energy) {
   const resting = chosenRest();
-  if (!resting.length) return `${BOLT}<b>+${energy}</b> de energia <span>e</span> <b>+${App.minutes} XP</b> para cada monstro da equipe`;
+  if (!resting.length) return `${BOLT}<b>+${energy}</b> de energia e <b>+${App.minutes} XP</b> para cada monstro da equipe`;
   if (App.state.team.every(id => resting.includes(id))) return `${BOLT}<b>+${energy}</b> de energia`;
-  return `${BOLT}<b>+${energy}</b> de energia <span>e</span> <b>+${App.minutes} XP</b> para quem só treina`;
+  return `${BOLT}<b>+${energy}</b> de energia e <b>+${App.minutes} XP</b> para quem só treina`;
 }
 
 // Descanso: escolhido antes do foco, só entre os machucados.
@@ -357,7 +397,7 @@ function restHtml() {
     const on = resting.includes(monster.instanceId);
     const entry = plan.find(item => item.instanceId === monster.instanceId);
     const xp = on && team.includes(monster.instanceId) ? Math.floor(App.minutes - entry.rested + 1e-6) * N.focus.xpPerMinute : 0;
-    return `<button type="button" data-act="rest" data-id="${esc(monster.instanceId)}" aria-pressed="${on}" ${!on && resting.length >= N.rest.max ? 'disabled' : ''}><img src="${esc(art(monster.id, monster.variant))}" alt=""><span><b>${esc(def(monster.id).name)}</b>${lifeHtml(monster, on ? entry.life : null)}${xp ? `<small class="rest-xp">+${xp} XP</small>` : ''}</span></button>`;
+    return `<button type="button" data-act="rest" data-id="${esc(monster.instanceId)}" aria-pressed="${on}" ${!on && resting.length >= N.rest.max ? 'disabled' : ''}>${healCard(monster, on ? 'rest' : G.lifeOf(monster) ? 'hurt' : 'faint', on ? entry.life : G.lifeOf(monster))}<b>${esc(def(monster.id).name)}</b>${lifeHtml(monster, on ? entry.life : null, false)}${xp ? `<small class="rest-xp">+${xp} XP</small>` : ''}</button>`;
   }).join('')}</div>`;
 }
 
@@ -397,7 +437,7 @@ function startFocusHtml() {
     ${focusDialHtml()}
     <div class="rest-box" id="restBox">${restHtml()}</div>
     <p class="focus-gain" id="focusGain">${focusGainHtml()}</p>
-    <button class="btn gold big" type="button" data-act="start-focus">Começar</button>${ended.saved ? `<p class="muted" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>
+    <div class="start-bar"><button class="btn gold big" type="button" data-act="start-focus">Começar</button></div>${ended.saved ? `<p class="muted" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>
   <section class="panel"><h2>Hoje</h2><p><b>${formatDuration(today)}</b> de foco. ${streakLeft > 0 ? `Faltam ${streakLeft} min para a sequência de hoje.` : 'A sequência de hoje está garantida.'}</p>
     <p class="muted">Agora, cada ${N.energy.pointsPerEnergy / tier.points} minutos dão 1 de energia. Ela vem mais devagar conforme o foco do dia aumenta; o XP dos monstros não muda.</p></section>`;
 }
@@ -417,7 +457,7 @@ function mapHtml() {
   const done = id => G.progressOf(state, id).done;
   const open = stop => G.isOpen(state, stop);
   const current = currentStop();
-  return `<section class="map" aria-label="Mapa: ${esc(C.region.name)}">${sceneryHtml()}${roadsHtml(C.region, done, open)}
+  return `<h1 class="sr-only">Mapa</h1>${current ? '<button class="skip-link" type="button" data-act="skip-map">Ir para a parada atual</button>' : ''}<section class="map" aria-label="Mapa: ${esc(C.region.name)}">${sceneryHtml()}${roadsHtml(C.region, done, open)}
     ${C.region.parts.map(partHtml).join('')}
     ${C.region.stops.map(stop => nodeHtml(stop, current)).join('')}${portalHtml(done(C.region.stops[C.region.stops.length - 1].id))}</section>`;
 }
@@ -437,7 +477,7 @@ function nodeHtml(stop, current) {
   const badge = progress.platinum ? `<span class="node-badge is-platinum">${GEM}</span>` : progress.done ? `<span class="node-badge">${icon('check')}</span>` : open ? '' : `<span class="node-badge is-lock">${icon('lock')}</span>`;
   const label = `${stop.id ? `Parada ${stop.id}: ` : ''}${KIND_NAMES[stop.kind]}${progress.done ? ', concluída' : open ? ', aberta' : ', fechada'}`;
   return `<button type="button" class="node node--${stop.kind}${stop.kind === 'tournament' ? ' node--boss' : ''} ${status}${current?.id === stop.id ? ' is-current' : ''}" style="left:${place.x}%;top:${topOf(place.y)}" data-stop="${stop.id}" aria-label="${label}">
-    <span class="node-face">${picture}</span>${badge}${pips}${boss ? `<span class="node-crown">${icon('crown')}</span>` : ''}${ROUTE_NAMES[stop.route] && ![19, 31].includes(stop.id) ? `<small class="node-route">${ROUTE_NAMES[stop.route]}</small>` : ''}</button>`;
+    <span class="node-face">${picture}</span>${badge}${pips}${boss ? `<span class="node-crown">${icon('crown')}</span>` : ''}${ROUTE_NAMES[stop.route] && ![19, 31].includes(stop.id) ? `<small class="node-route${place.x > 50 ? ' is-right' : ' is-left'}">${ROUTE_NAMES[stop.route]}</small>` : ''}</button>`;
 }
 
 function scrollToCurrent(smooth = true) {
@@ -450,9 +490,11 @@ function scrollToCurrent(smooth = true) {
 // ---------- janelas ----------
 
 function openSheet(kind, data = {}) {
+  const sheet = $('#sheet');
+  // Quem abriu a primeira janela recebe o foco de volta quando a última fechar.
+  if (!sheet.open) App.opener = focusKey() || App.opener;
   App.sheet = { kind, ...data };
   drawSheet();
-  const sheet = $('#sheet');
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
@@ -461,9 +503,13 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet }[App.sheet.kind];
+  const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   sheet.innerHTML = build(App.sheet);
+  const title = sheet.querySelector('h2');
+  if (title) { title.id = 'sheetTitle'; sheet.setAttribute('aria-labelledby', 'sheetTitle'); } else sheet.removeAttribute('aria-labelledby');
+  if (sheet.open && !refocus(key)) sheet.focus({ preventScroll: true });
   if (toastBox.style.display === 'block') sheet.append(toastBox);
 }
 
@@ -475,6 +521,7 @@ function closeSheet() {
   sheet.close();
   sheet.innerHTML = '';
   render();
+  if (!App.pending.length) { refocus(App.opener); App.opener = null; }
   // Prêmios em fila (ex.: subir de nível depois de vencer).
   if (App.pending.length) { const [kind, data] = App.pending.shift(); openSheet(kind, data); }
 }
@@ -482,18 +529,21 @@ function closeSheet() {
 const closeButton = '<button class="sheet-close" type="button" data-act="close" aria-label="Fechar">×</button>';
 const costHtml = energy => `<span class="cost">${BOLT}${energy}</span>`;
 
+const strongAgainst = element => [].concat(C.elements.advantages[element] || []);
+const weakAgainst = element => Object.keys(C.elements.advantages).filter(other => strongAgainst(other).includes(element));
 function foeHtml(foe, seen, boss = false) {
   if (!seen) return `<div class="foe is-unknown"><span class="unknown">?</span><b>Desconhecido</b></div>`;
   const monster = def(foe.monsterId);
-  return `<div class="foe"><img src="${esc(art(foe.monsterId))}" alt=""><b>${esc(monster.name)}</b><small>${elementIcon(monster.element)} Nível ${foe.level}${boss ? ' · Chefe' : ''}</small></div>`;
+  return `<div class="foe"><img src="${esc(art(foe.monsterId))}" alt=""><b>${esc(monster.name)}</b><small>${elementIcon(monster.element)} Nível ${foe.level}${boss ? ' · Chefe' : ''}</small>${weakAgainst(monster.element).length ? `<small class="foe-weak">Fraco contra ${weakAgainst(monster.element).map(elementIcon).join('')}</small>` : ''}</div>`;
 }
 
 // Vida que continua de uma luta para a outra. Os números são os mesmos da luta. `after`: até onde o descanso leva.
-function lifeHtml(monster, after = null) {
+const maxHp = monster => Math.round(monsterStats(monster).hp);
+const hpAt = (monster, life) => (life > 0 ? Math.max(1, Math.round(maxHp(monster) * life)) : 0);
+const hpText = (monster, life = G.lifeOf(monster)) => `${hpAt(monster, life)}/${maxHp(monster)} HP`;
+function lifeHtml(monster, after = null, label = true) {
   const life = G.lifeOf(monster);
-  const max = Math.round(monsterStats(monster).hp);
-  const hp = part => (part > 0 ? Math.max(1, Math.round(max * part)) : 0);
-  return `<div class="life" data-hp="${life <= .25 ? 'low' : life <= .5 ? 'mid' : 'high'}"><span class="hud-bar">${after ? `<i class="life-after" style="width:${100 * after}%"></i>` : ''}<i style="width:${100 * life}%"></i></span><small>${life ? '' : '<b>Desmaiado</b> '}${hp(life)}${after ? ` → ${hp(after)}` : ''}/${max} HP</small></div>`;
+  return `<div class="life" data-hp="${life <= .25 ? 'low' : life <= .5 ? 'mid' : 'high'}"><span class="hud-bar">${after ? `<i class="life-after" style="width:${100 * after}%"></i>` : ''}<i style="width:${100 * life}%"></i></span><small>${life || !label ? '' : '<b>Desmaiado</b> '}${after ? `${hpAt(monster, life)} → ` : ''}${hpText(monster, after || life)}</small></div>`;
 }
 // Curativo para quem está machucado, Reviver para quem desmaiou.
 function careButton(monster) {
@@ -506,9 +556,10 @@ function careButton(monster) {
 // Quem pode lutar: desmaiado fica de fora.
 const fighters = () => G.activeMonsters(App.state).filter(monster => G.lifeOf(monster) > 0);
 
-function teamOrderHtml() {
+// `duel`: nos duelos todos lutam com a vida cheia, então a vida e a cura do mapa não aparecem.
+function teamOrderHtml({ duel = false } = {}) {
   const team = G.activeMonsters(App.state);
-  return `<ol class="order">${team.map((monster, index) => `<li><img src="${esc(art(monster.id, monster.variant))}" alt=""><div><b>${esc(def(monster.id).name)}</b><small>${elementIcon(def(monster.id).element)} Nível ${monster.level}</small>${lifeHtml(monster)}${careButton(monster)}</div>
+  return `<ol class="order">${team.map((monster, index) => `<li><img src="${esc(art(monster.id, monster.variant))}" alt=""><div><b>${esc(def(monster.id).name)}</b><small>${elementIcon(def(monster.id).element)} Nível ${monster.level}</small>${duel ? '' : `${lifeHtml(monster)}${careButton(monster)}`}</div>
     ${team.length > 1 ? `<span class="order-buttons"><button type="button" data-move="${index}" data-by="-1" ${index ? '' : 'disabled'} aria-label="${esc(def(monster.id).name)} luta antes">${icon('up')}</button><button type="button" data-move="${index}" data-by="1" ${index < team.length - 1 ? '' : 'disabled'} aria-label="${esc(def(monster.id).name)} luta depois">${icon('down')}</button></span>` : ''}</li>`).join('')}</ol>`;
 }
 
@@ -524,14 +575,41 @@ const itemIcon = id => `<svg class="item-icon item-${id}" viewBox="0 0 24 24" ar
 function shopHtml() {
   const state = App.state;
   const open = G.unlocked(state, 'shop');
-  const rows = list => `<div class="shop">${list.map(item => `<article class="shop-item">${itemIcon(item.id)}<div><b>${esc(item.name)}</b><small>${esc(item.text)}</small><small class="muted">Você tem ${state.items?.[item.id] || 0}</small></div>
+  // O motivo de um botão apagado fica escrito ao lado dele.
+  const missing = price => (open && state.gold < price ? `<small class="need">Faltam ${price - state.gold} de ouro</small>` : '');
+  const rows = list => `<div class="shop">${list.map(item => `<article class="shop-item">${itemIcon(item.id)}<div><b>${esc(item.name)}</b><small>${esc(item.text)}</small><small class="muted">Você tem ${state.items?.[item.id] || 0}</small>${missing(item.price)}</div>
       <button class="btn gold" type="button" data-act="buy" data-item="${item.id}" ${open && state.gold >= item.price ? '' : 'disabled'} aria-label="Comprar ${esc(item.name)} por ${item.price} de ouro">${COIN}${item.price}</button></article>`).join('')}</div>`;
   return `<section class="collection"><h1>Loja</h1>    ${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
-    <div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small></div>
-      <button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button></article></div>
+    <div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
+      ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" ${open ? '' : 'disabled'} aria-label="Abrir ovo grátis">Grátis</button>` : `<button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div>
     <h2>Cura</h2><p class="muted">Use fora da luta, na aba Monstros ou antes de lutar.</p>${rows(N.care)}
-    <h2>Para as lutas</h2><p class="muted">Itens de uso único: ajudam um monstro em uma luta e acabam, ganhando ou perdendo.</p>${rows(N.items)}</section>`;
+    <h2>Para as lutas</h2><p class="muted">Itens de uso único: ajudam um monstro em uma luta e acabam, ganhando ou perdendo.</p>${rows(N.items)}
+    ${repeatedHtml(open)}</section>`;
 }
+
+// Cartas repetidas, como na Loja do MonCards: fica sempre uma de cada monstro, e as da equipe não entram.
+function repeatedHtml(open) {
+  const { state } = App;
+  const count = id => state.monsters.filter(monster => monster.id === id).length;
+  const list = state.monsters.filter(monster => count(monster.id) > 1).sort((a, b) => a.id.localeCompare(b.id) || b.level - a.level);
+  const picked = App.repeated;
+  for (const id of picked) if (state.team.includes(id) || !list.some(monster => monster.instanceId === id)) picked.delete(id);
+  const entry = monster => {
+    const id = monster.instanceId;
+    const active = state.team.includes(id);
+    const checked = picked.has(id);
+    const last = !checked && list.filter(item => item.id === monster.id && !picked.has(item.instanceId)).length === 1;
+    return `<div class="tile repeated-tile${checked ? ' is-picked' : ''}">${monsterCard(monster, 'small', { selectionId: id })}<button type="button" class="btn ${checked ? 'gold' : 'alt'}" data-act="pick-repeated" data-id="${esc(id)}" aria-pressed="${checked}" ${active || last || !open ? 'disabled' : ''}>${active ? 'Na equipe' : last ? 'Fica com você' : checked ? 'Vai trocar' : 'Trocar esta'}</button></div>`;
+  };
+  return `<h2>Cartas repetidas</h2>${list.length
+    ? `<p class="muted">Escolha as cartas que quer trocar. Cada uma vale ${N.repeated.gold} de ouro, e você sempre fica com pelo menos uma de cada monstro.</p><div class="tiles">${list.map(entry).join('')}</div>
+      <button class="btn gold big" type="button" data-act="sell-repeated" ${picked.size ? '' : 'disabled'}>${picked.size ? `<span>${picked.size === 1 ? 'Trocar 1 carta' : `Trocar ${picked.size} cartas`}</span> ${COIN}${picked.size * N.repeated.gold}` : 'Nenhuma carta escolhida'}</button>`
+    : '<p class="muted">Você ainda não tem cartas repetidas. Quando um ovo trouxer um monstro que você já tem, ele aparece aqui.</p>'}`;
+}
+
+// Pergunta antes de algo que não se desfaz. `back`: janela que volta ao cancelar.
+const confirmSheet = ({ question, note, label }) => `<header class="sheet-head"><h2>${esc(question)}</h2></header><p>${esc(note)}</p>
+  <div class="row"><button class="btn" type="button" data-act="confirm-no">Cancelar</button><button class="btn gold" type="button" data-act="confirm-yes">${esc(label)}</button></div>`;
 
 // Escolha do item da próxima luta: toca no item e depois em quem vai usar.
 function chosenItem() {
@@ -553,12 +631,13 @@ function itemPickerHtml() {
     ${use ? `<p class="item-note">${esc(nameInTeam(team.find(monster => monster.instanceId === use.instanceId)))} vai usar ${esc(G.itemById(use.id).name)}. O item é gasto mesmo se você perder.</p>` : ''}`;
 }
 
-function payButton(label, cost, action, extra = '') {
-  if (['fight', 'platinum'].includes(action) && !fighters().length) return '<p class="need">Sua equipe está desmaiada. Use Reviver, troque a equipe ou ponha os monstros para descansar durante um foco.</p><button class="btn gold big" type="button" data-act="go-focus">Descansar em um foco</button><button class="btn alt" type="button" data-act="go-team">Trocar a equipe</button>';
+// Rodapé fixo da janela: o motivo de não dar para seguir fica sempre junto do botão.
+function payButton(label, cost, action, extra = '', note = '') {
+  if (['fight', 'platinum'].includes(action) && !fighters().length) return '<div class="sheet-foot"><p class="need">Sua equipe está desmaiada. Use Reviver, troque a equipe ou ponha os monstros para descansar durante um foco.</p><button class="btn gold big" type="button" data-act="rest-focus">Descansar em um foco</button><button class="btn alt" type="button" data-act="go-team">Trocar a equipe</button></div>';
   const enough = G.energyOf(App.state) >= cost;
   return enough
-    ? `<button class="btn gold big" type="button" data-act="${action}" ${extra}>${label}${cost ? costHtml(cost) : ''}</button>`
-    : `<p class="need">${cost - G.energyOf(App.state) === 1 ? 'Falta 1' : `Faltam ${cost - G.energyOf(App.state)}`} de energia para isso.</p><button class="btn gold big" type="button" data-act="go-focus">Focar para ganhar energia</button>`;
+    ? `${note ? `<p class="muted">${note}</p>` : ''}<div class="sheet-foot"><button class="btn gold big" type="button" data-act="${action}" ${extra}>${label}${cost ? costHtml(cost) : ''}</button></div>`
+    : `<div class="sheet-foot"><p class="need">${cost - G.energyOf(App.state) === 1 ? 'Falta 1' : `Faltam ${cost - G.energyOf(App.state)}`} de energia para isso.</p><button class="btn gold big" type="button" data-act="go-focus">Focar para ganhar energia</button></div>`;
 }
 
 function stopSheet({ id }) {
@@ -595,8 +674,7 @@ function stopSheet({ id }) {
     const seen = progress.seen.includes(index);
     return `${head}${track}<div class="foes ${boss ? 'is-boss' : ''}">${fights[index].foes.map(foe => foeHtml(foe, seen, boss)).join('')}</div>
       <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}${itemPickerHtml()}
-      ${payButton('Lutar', stop.cost, 'fight', `data-id="${id}"`)}
-      <p class="muted">Se perder, a energia desta luta é gasta. As lutas vencidas ficam salvas.</p>`;
+      ${payButton('Lutar', stop.cost, 'fight', `data-id="${id}"`, 'Se perder, a energia desta luta é gasta. As lutas vencidas ficam salvas.')}`;
   }
   if (boss) return `${head}<div class="foes is-boss">${foeHtml(fights[0].foes[0], true, true)}</div><p class="done-note">Chefe derrotado!</p>`;
   if (progress.platinum) return `${head}${track}<p class="done-note">Platina conquistada! Não há mais nada para vencer aqui.</p>`;
@@ -651,8 +729,7 @@ function tournamentSheet(stop, progress) {
   return `${head}${cupArt(npcOf(fight.npc))}<p class="cup-round"><b>${esc(fight.round)}</b> contra <b>${esc(npcOf(fight.npc).name)}</b><small>${stop.participants} participantes começaram, restam ${stop.participants / 2 ** index}</small></p>
     <div class="foes">${fight.foes.map(foe => foeHtml(foe, seen)).join('')}</div>
     <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}${itemPickerHtml()}
-    ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`)}
-    <p class="muted">Se perder, a energia desta luta é gasta e você pode pedir revanche. As vitórias ficam salvas.</p>`;
+    ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`, 'Se perder, a energia desta luta é gasta e você pode pedir revanche. As vitórias ficam salvas.')}`;
 }
 
 const championSheet = ({ gold, xp, cards = [] }) => `<header class="sheet-head"><small>Torneio da cidade</small><h2>Você venceu!</h2></header><div class="champion">${icon('trophy')}</div>
@@ -663,7 +740,7 @@ const levelUpsHtml = list => (list?.length ? `<ul class="gains">${list.map(item 
 function trainedSheet({ xp, levelUps }) {
   const [monster] = G.activeMonsters(App.state);
   return `<header class="sheet-head"><h2>Treino concluído!</h2></header><img class="prize-art" src="${esc(art(monster.id, monster.variant))}" alt="">
-    <p class="big-gain"><b>+${xp}</b><span>XP</span></p>${levelUpsHtml(levelUps)}<button class="btn gold big" type="button" data-act="close">Ir para a primeira luta</button>`;
+    <p class="big-gain"><b>+${xp}</b><span>XP</span></p>${levelUpsHtml(levelUps)}<button class="btn gold big" type="button" data-act="first-fight">Ir para a primeira luta</button>`;
 }
 
 function portalSheet() {
@@ -676,8 +753,9 @@ function portalSheet() {
 function focusSheet(data) {
   return `<header class="sheet-head"><h2>${data.demo ? 'Muito bem!' : data.complete ? 'Foco concluído!' : 'Foco encerrado'}</h2></header>
     <p class="big-gain">${BOLT}<b>+${data.energy}</b><span>de energia</span></p>
+    ${data.gold ? `<p class="focus-gold">${COIN}<b>+${data.gold}</b> <span>de ouro</span></p>` : ''}
     <p>${data.demo ? '' : `${formatDuration(data.minutes)} de foco. `}${data.trained === 0 ? '' : `${data.rested?.length ? 'Cada monstro que treinou ganhou' : 'Cada monstro da equipe ganhou'} <b>${data.xp} XP</b>.`}</p>${levelUpsHtml(data.levelUps)}
-    ${data.rested?.length ? `<ul class="gains">${data.rested.map(item => `<li><span>${esc(def(item.id).name)} descansou: vida de ${Math.round(item.from * 100)}% para ${Math.round(item.to * 100)}%</span>${item.xp ? ` <b>+${item.xp} XP</b>` : ''}</li>`).join('')}</ul>` : ''}
+    ${data.rested?.length ? `<div class="heal-now is-summary">${data.rested.map(item => { const monster = App.state.monsters.find(own => own.id === item.id && G.lifeOf(own) === item.to) || { id: item.id }; return `<figure>${healCard(monster, item.to < 1 ? 'rest' : 'full', item.to, item.from)}<figcaption><b>${esc(def(item.id).name)}</b><small>HP ${Math.round(item.from * 100)}% → ${Math.round(item.to * 100)}%</small>${item.xp ? `<small class="rest-xp">+${item.xp} XP</small>` : ''}</figcaption></figure>`; }).join('')}</div>` : ''}
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
     ${data.demo ? '<p>Agora, um treino antes da primeira luta!</p>' : ''}
@@ -691,8 +769,30 @@ function stopFocusSheet() {
 
 const UNLOCK_TEXT = {
   effectCards: 'Cartas de efeito para equipar nos monstros', secondSlot: '2º lugar na equipe', platinum: 'Lutas de platina nas paradas concluídas',
-  thirdSlot: '3º lugar na equipe', shop: 'Loja, com ovos, cura e itens para as lutas'
+  thirdSlot: '3º lugar na equipe', shop: 'Loja, com ovos, cura e itens para as lutas', freeEgg: '1 ovo grátis, esperando na Loja'
 };
+// Aberta pelo nível, no alto da tela.
+function myLevelSheet() {
+  const { xp } = App.state;
+  const level = G.playerLevel(xp);
+  const next = N.player.levels[level];
+  const base = N.player.levels[level - 1];
+  const coming = Object.entries(N.player.unlocks).filter(([, at]) => at > level).sort((a, b) => a[1] - b[1]);
+  return `${closeButton}<header class="sheet-head"><h2>Nível ${level}</h2></header>
+    <div class="xp"><span class="hud-bar"><i style="width:${next ? 100 * (xp - base) / (next - base) : 100}%"></i></span></div>
+    <p>${next ? `${xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}</p><p class="muted">Você ganha XP de jogador vencendo lutas.</p>
+    ${coming.length ? `<h3>O que vem depois</h3><ul class="unlocks">${coming.map(([name, at]) => `<li><b>Nível ${at}</b><span>${UNLOCK_TEXT[name]}</span></li>`).join('')}</ul>` : ''}`;
+}
+
+// Regras que a pessoa precisa para montar a equipe. Os elementos vêm dos mesmos dados da luta.
+function helpSheet() {
+  return `${closeButton}<header class="sheet-head"><h2>Como funciona</h2></header><div class="help">
+    <h3>Elementos</h3><p>Cada elemento bate mais forte em alguns e mais fraco em quem leva vantagem sobre ele.</p>
+    <ul class="help-elements">${Object.keys(C.elements.advantages).map(element => `<li>${elementIcon(element)}<b>${esc(element)}</b><span>vence</span>${strongAgainst(element).map(other => `${elementIcon(other)}<b>${esc(other)}</b>`).join('')}</li>`).join('')}</ul>
+    <h3>Atributos</h3><dl class="help-stats"><div><dt>HP</dt><dd>Quanto dano o monstro aguenta.</dd></div><div><dt>ATQ</dt><dd>Força dos golpes.</dd></div><div><dt>DEF</dt><dd>Reduz o dano recebido.</dd></div><div><dt>VEL</dt><dd>Mais chance de agir primeiro e de acertar golpes críticos em quem é mais lento.</dd></div></dl>
+    <h3>Vida</h3><p>A vida continua de uma luta para a outra. Vencer devolve metade, descansar durante um foco recupera e, a cada dia novo, todos acordam com a vida cheia.</p></div>`;
+}
+
 function levelSheet({ to, unlocks }) {
   return `<header class="sheet-head"><small>Você subiu de nível</small><h2>Nível ${to}</h2></header>
     ${unlocks.length ? `<p>Você desbloqueou:</p><ul class="unlocks">${unlocks.map(name => `<li>${UNLOCK_TEXT[name]}</li>`).join('')}</ul>` : ''}
@@ -745,9 +845,9 @@ function monstersHtml() {
   const reserve = state.monsters.filter(monster => !state.team.includes(monster.instanceId));
   const empty = Array.from({ length: 3 - state.team.length }, (_, index) => {
     const slot = state.team.length + index + 1;
-    return `<div class="slot-empty">${slot > slots ? `${icon('lock')}<small>Abre no nível ${slot === 2 ? N.player.unlocks.secondSlot : N.player.unlocks.thirdSlot}</small>` : '<small>Lugar livre</small>'}</div>`;
+    return `<div class="slot-empty">${slot > slots ? `${icon('lock')}<small>Abre no seu nível ${slot === 2 ? N.player.unlocks.secondSlot : N.player.unlocks.thirdSlot}</small>` : '<small>Lugar livre</small>'}</div>`;
   }).join('');
-  const tile = monster => `<div class="tile">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${lifeHtml(monster)}${xpHtml(monster)}</div>`;
+  const tile = monster => `<div class="tile${G.lifeOf(monster) ? '' : ' is-faint'}"><div class="tile-card">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${G.lifeOf(monster) ? '' : '<b class="faint-tag">Desmaiado</b>'}</div>${lifeHtml(monster, null, false)}${xpHtml(monster)}</div>`;
   return `<section class="collection"><h1>Sua equipe</h1><div class="tiles is-team">${G.activeMonsters(state).map(tile).join('')}${empty}</div>
     ${reserve.length ? `<h2>Na reserva</h2><div class="tiles">${reserve.map(tile).join('')}</div>` : ''}
     <h2>Cartas de efeito</h2>${Object.keys(state.cards).length ? `<div class="chips">${Object.entries(state.cards).map(([id, count]) => cardChip(cardDef(id), count > 1 ? `<span class="count">×${count}</span>` : '')).join('')}</div><p class="muted">Toque em um monstro para equipar.</p>` : '<p class="muted">Você ainda não tem cartas livres. Elas vêm dos baús e das platinas.</p>'}</section>`;
@@ -757,19 +857,32 @@ function monsterSheet({ id }) {
   const state = App.state;
   const monster = state.monsters.find(item => item.instanceId === id);
   const active = state.team.includes(id);
+  // Com a equipe cheia, quem entra ocupa o lugar do último: o botão diz de quem.
+  const full = state.team.length >= G.teamSlots(state);
+  const last = G.activeMonsters(state).at(-1);
   const slots = G.cardSlots(monster.level);
   const free = slots - monster.equipment.length;
   const nextSlot = N.cardSlotLevels.find(level => level > monster.level);
   const canUse = G.unlocked(state, 'effectCards');
   return `${closeButton}<div class="monster-layout"><div class="reveal-card">${monsterCard(monster, 'large')}${xpHtml(monster)}</div><div>
-    <button class="btn ${active ? 'alt' : 'gold'}" type="button" data-act="toggle-team" data-id="${esc(id)}">${active ? 'Tirar da equipe' : 'Pôr na equipe'}</button>
+    <button class="btn ${active ? 'alt' : 'gold'}" type="button" data-act="toggle-team" data-id="${esc(id)}">${active ? 'Tirar da equipe' : full ? `Entrar no lugar de ${esc(def(last.id).name)}` : 'Pôr na equipe'}</button>
     <h3>Vida</h3>${lifeHtml(monster)}${careButton(monster)}
     <h3>Cartas de efeito <small>${monster.equipment.length}/${slots}</small></h3>
     ${monster.equipment.map((cardId, index) => cardChip(cardDef(cardId), `<button type="button" data-act="unequip" data-id="${esc(id)}" data-index="${index}">Tirar</button>`)).join('')}
     ${!canUse ? `<p class="muted">Abrem no seu nível ${N.player.unlocks.effectCards}.</p>` : free > 0
       ? (Object.keys(state.cards).length ? `<p class="muted">Toque em uma carta para equipar:</p>${Object.keys(state.cards).map(cardId => cardChip(cardDef(cardId), `<button type="button" data-act="equip" data-id="${esc(id)}" data-card="${esc(cardId)}">Equipar</button>`)).join('')}` : '<p class="muted">Você não tem cartas livres.</p>')
       : nextSlot ? `<p class="muted">Um espaço abre no nível ${nextSlot} deste monstro.</p>` : ''}
+    ${feedHtml(monster)}
   </div></div>`;
+}
+
+// Outras cartas do mesmo monstro que podem virar XP para esta (opcional), como no MonCards.
+function feedHtml(monster) {
+  const others = App.state.monsters.filter(item => item.id === monster.id && item !== monster);
+  if (!others.length) return '';
+  const maxed = monster.level >= N.maxMonsterLevel;
+  return `<h3>Dar XP com outra carta</h3><p class="muted">${maxed ? 'Esta carta já está no nível máximo.' : 'A carta usada some, e as cartas de efeito equipadas nela voltam para a sua coleção.'}</p>
+    ${maxed ? '' : `<div class="feed-list">${others.map(item => `<div class="card-chip"><img src="${esc(art(item.id, item.variant))}" alt=""><div><b>${esc(def(item.id).name)}</b><small>Nível ${item.level}</small>${App.state.team.includes(item.instanceId) ? '<small>Na equipe</small>' : ''}</div><button type="button" data-act="feed" data-id="${esc(monster.instanceId)}" data-source="${esc(item.instanceId)}">+${G.feedXpOf(item)} XP</button></div>`).join('')}</div>`}`;
 }
 
 // ---------- lutas ----------
@@ -790,7 +903,7 @@ async function fight(id, platinum = false) {
   const cupLine = cup ? `<div class="npc-line">${npcFace(npcOf(cup.npc))}<p><b>${esc(npcOf(cup.npc).name)}:</b> ${esc(fillText(pickText(won ? cup.lines.win : cup.lines.lose)))}</p></div>` : '';
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
   const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
-    ? `<ul class="bf-rewards">${rewards.gold ? `<li>${COIN}<span>+${rewards.gold} de ouro</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
+    ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   const healedHtml = won ? '<p>Sua equipe recuperou metade da vida.</p>' : '';
   const actionsHtml = won
@@ -803,10 +916,12 @@ async function fight(id, platinum = false) {
   openBattle({ cup: Boolean(cup), sides, result: result.battle, title: `${cup ? cup.round : stop.kind === 'boss' ? 'Chefe' : `Parada ${id} · ${platinum ? 'Platina' : `Luta ${result.index + 1}`}`}`, resultHtml: resultHtml + healedHtml, actionsHtml });
 }
 
+function closeBattle() { if ($('#bfResult').hidden) skipToEnd(); else leaveBattle(); }
 function leaveBattle(nextStop) {
   closeReplay();
   render();
   if (App.view === 'mapa' && !nextStop) scrollToCurrent();
+  if (!nextStop && !App.pending.length) { refocus(App.opener); App.opener = null; }
   if (nextStop) App.pending.push(['parada', { id: nextStop }]);
   if (App.pending.length) { const [kind, data] = App.pending.shift(); openSheet(kind, data); }
 }
@@ -820,6 +935,7 @@ function accountSheet() {
     <p class="muted">A conta e os amigos são os mesmos nos dois. O progresso de cada um é separado.</p>
     <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
     <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
+    <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
     ${noticesHtml()}
     ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}</div>`;
 }
@@ -890,6 +1006,7 @@ function jumpTo(id) {
 
 const handlers = {
   close: closeSheet,
+  'skip-map'() { scrollToCurrent(false); $('.node.is-current')?.focus({ preventScroll: true }); },
   ...friendHandlers,
   ...noticeHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
@@ -902,12 +1019,42 @@ const handlers = {
     if (App.sheet) drawSheet(); else render();
     toast(`${def(App.state.monsters.find(monster => monster.instanceId === data.id).id).name}: vida em ${Math.round(result.to * 100)}%.`);
   },
+  'confirm-no'() { const { back } = App.sheet; if (back) openSheet(...back); else closeSheet(); },
+  'confirm-yes'() { App.sheet?.yes?.(); },
+  feed(data) {
+    const source = App.state.monsters.find(monster => monster.instanceId === data.source);
+    openSheet('confirmar', {
+      question: `Usar esta carta de ${def(source.id).name} (nível ${source.level}) para dar ${G.feedXpOf(source)} XP?`, note: 'Ela vai sumir da sua coleção. Não dá para desfazer.', label: 'Usar carta', back: ['monstro', { id: data.id }],
+      async yes() {
+        const result = await act('monster.feed', { targetId: data.id, sourceId: data.source });
+        openSheet('monstro', { id: data.id });
+        if (result) toast(result.levelUp ? `+${result.xp} XP! Subiu para o nível ${result.level}.` : `+${result.xp} XP!`);
+      }
+    });
+  },
+  'pick-repeated'(data) { if (!App.repeated.delete(data.id)) App.repeated.add(data.id); render(); document.querySelector(`[data-act="pick-repeated"][data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
+  'sell-repeated'() {
+    const ids = [...App.repeated];
+    const gold = ids.length * N.repeated.gold;
+    openSheet('confirmar', {
+      question: ids.length === 1 ? `Trocar 1 carta repetida por ${gold} de ouro?` : `Trocar ${ids.length} cartas repetidas por ${gold} de ouro?`,
+      note: 'Elas somem da sua coleção, com o nível e o XP que têm. As cartas de efeito equipadas voltam para você. Não dá para desfazer.', label: 'Trocar',
+      async yes() { const result = await act('monster.sellRepeated', { instanceIds: ids }); if (result) App.repeated.clear(); closeSheet(); if (result) toast(`+${result.gold} de ouro!`); }
+    });
+  },
   'go-team'() { App.view = 'monstros'; App.pending = []; closeSheet(); },
   async 'buy-egg'() { const result = await act('shop.egg'); if (result) { render(); openSheet('ovo', { monster: result.monster }); } },
   'stop-focus'() { openSheet('encerrar'); },
   'confirm-stop'() { App.sheet = null; $('#sheet').close(); finishFocus(); },
+  'first-fight'() { App.pending.push(['parada', { id: C.region.stops.find(stop => stop.kind === 'fight').id }]); closeSheet(); },
   'to-map'() { App.view = 'mapa'; closeSheet(); },
   'go-focus'() { App.view = 'focar'; App.pending = []; closeSheet(); },
+  // Vindo de uma equipe desmaiada: ela já chega marcada para descansar, e a pessoa pode mudar.
+  'rest-focus'() {
+    App.rest = G.activeMonsters(App.state).filter(monster => G.lifeOf(monster) < 1).slice(0, N.rest.max).map(monster => monster.instanceId);
+    handlers['go-focus']();
+    $('#restBox')?.scrollIntoView({ block: 'center' });
+  },
   fight(data) {
     const id = Number(data.id);
     const stop = G.stopById(C.region, id);
@@ -971,7 +1118,8 @@ document.addEventListener('click', async event => {
   const target = event.target.closest('button, [data-monster-select]');
   if (!target || !App.state) return;
   const data = target.dataset;
-  if (target.id === 'bfClose') return leaveBattle();
+  // Durante a luta, o primeiro toque em Fechar leva ao resultado; o segundo sai.
+  if (target.id === 'bfClose') return closeBattle();
   if (data.act) return handlers[data.act]?.(data);
   if (data.person) return openPerson(data.person);
   if (data.view) { App.view = data.view; App.people = []; App.person = null; painted = ''; render(); if (data.view === 'amigos') refreshSocial(); return; }

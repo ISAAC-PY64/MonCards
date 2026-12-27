@@ -76,6 +76,9 @@
   "UTC",
   "sv-SE",
   "thirdSlot",
+  "freeEgg",
+  "monster.sellRepeated",
+  "[data-act=\"pick-repeated\"][data-id=\"{}\"]",
   "secondSlot",
   "ServerError",
   "Let’s focus!",
@@ -87,6 +90,11 @@
   "Sylvi",
   "Voltik",
   "Terrak",
-  "Nébulo"
+  "Nébulo",
+  "[data-{}=\"{}\"]",
+  ";--from:{}",
+  "#healNow [data-id=\"{}\"]",
+  "sheetTitle",
+  "{}/{} HP"
  ]
 }

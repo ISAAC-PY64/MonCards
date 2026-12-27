@@ -26,7 +26,7 @@
   function createState(ctx) {
     return {
       schema: SCHEMA, createdAt: ctx.now, starter: null, demoStartedAt: null, demoDone: false,
-      monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, gold: 0, xp: 0, energyPoints: 0,
+      monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}
     };
@@ -37,7 +37,13 @@
     // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
     const items = { ...state.items };
     if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
-    return { ...state, items, kit: true, profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {} };
+    return giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {} });
+  }
+
+  // Prêmio do nível 6: um ovo grátis na Loja, uma vez por conta (também para quem já tinha chegado lá).
+  function giveLevelGift(state) {
+    if (!state.levelGift && unlocked(state, 'freeEgg')) { state.levelGift = true; state.freeEggs++; }
+    return state;
   }
 
   // Hoje e ontem no calendário do jogador.
@@ -127,6 +133,12 @@
     return points;
   }
 
+  // Ouro do foco: conta os minutos somados no dia, para dois focos curtos valerem o mesmo que um longo.
+  function focusCoins(minutes, before) {
+    const blocks = total => Math.floor(Math.min(total, N.focus.coinLimit) / N.focus.coinMinutes);
+    return (blocks(before + minutes) - blocks(before)) * N.focus.coins;
+  }
+
   // ---------- mudanças ----------
 
 
@@ -143,6 +155,18 @@
     return monster;
   }
 
+  // XP que uma carta repetida dá ao ser usada em outra igual.
+  function feedXpOf(monster) {
+    let earned = monster.xp;
+    for (let level = 1; level < monster.level; level++) earned += engine.xpForNext(level);
+    return N.repeated.baseXp + Math.floor(earned * N.repeated.refundShare);
+  }
+  // Tira um monstro da coleção; as cartas de efeito equipadas nele voltam a ficar livres.
+  function removeMonster(state, monster) {
+    for (const cardId of monster.equipment) state.cards[cardId] = (state.cards[cardId] || 0) + 1;
+    state.monsters.splice(state.monsters.indexOf(monster), 1);
+    state.team = state.team.filter(id => id !== monster.instanceId);
+  }
   const sameSpecies = (monsters, id) => monsters.filter(monster => monster.id === id).length;
   // Lugar livre na equipe é ocupado por quem está esperando: primeiro as espécies que faltam, depois as repetidas.
   function fillTeam(state) {
@@ -170,6 +194,7 @@
     if (after === before) return null;
     // O lugar novo na equipe é ocupado na hora por quem já estava esperando.
     fillTeam(state);
+    giveLevelGift(state);
     const names = Object.entries(N.player.unlocks).filter(([, level]) => level > before && level <= after).map(([name]) => name);
     return { from: before, to: after, unlocks: names };
   }
@@ -316,6 +341,8 @@
       const energyBefore = energyOf(state);
       // Os minutos contam no dia em que o foco começou.
       state.energyPoints += pointsFor(minutes, state.day.minutes);
+      const gold = focusCoins(minutes, state.day.minutes);
+      state.gold += gold;
       state.day.minutes += minutes;
       state.totalMinutes += minutes;
       const week = weekStart(state.day.date);
@@ -340,7 +367,7 @@
         state.streak = { count: state.streak.lastDate === dayBefore(state.day.date) ? state.streak.count + 1 : 1, lastDate: state.day.date };
         streakGrew = true;
       }
-      return { minutes, complete, energy: energyOf(state) - energyBefore, xp, trained: trained.length, rested, levelUps, streakGrew, streak: state.streak.count };
+      return { minutes, complete, energy: energyOf(state) - energyBefore, gold, xp, trained: trained.length, rested, levelUps, streakGrew, streak: state.streak.count };
     },
 
     'team.set'(state, { ids }) {
@@ -401,11 +428,44 @@
     // Ovo da loja: qualquer monstro Comum, com a mesma chance, mesmo que a pessoa já tenha. Nasce no nível da parada mais avançada que ela já concluiu (1 a mais ou a menos).
     'shop.egg'(state, _, ctx) {
       if (!unlocked(state, 'shop')) fail(`A loja abre no nível ${N.player.unlocks.shop}.`);
-      if (state.gold < N.shopEgg.price) fail(`Faltam ${N.shopEgg.price - state.gold} de ouro para comprar este ovo.`);
-      state.gold -= N.shopEgg.price;
+      if (state.freeEggs > 0) state.freeEggs--;
+      else {
+        if (state.gold < N.shopEgg.price) fail(`Faltam ${N.shopEgg.price - state.gold} de ouro para comprar este ovo.`);
+        state.gold -= N.shopEgg.price;
+      }
       const level = Math.max(1, ...ctx.data.region.stops.filter(stop => progressOf(state, stop.id).done).map(stop => stop.level || 1));
       const species = eggSpecies(ctx);
       return { monster: addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, { level })) };
+    },
+
+    // Usa uma carta repetida para dar XP a outra igual. A usada some.
+    'monster.feed'(state, { targetId, sourceId }) {
+      if (state.focus) fail('Encerre o foco antes de usar uma carta repetida.');
+      const target = state.monsters.find(monster => monster.instanceId === targetId);
+      const source = state.monsters.find(monster => monster.instanceId === sourceId);
+      if (!target || !source) fail('Monstro não encontrado.');
+      if (target === source) fail('Escolha outra carta deste monstro.');
+      if (target.id !== source.id) fail('Só dá para usar uma carta do mesmo monstro.');
+      if (target.level >= N.maxMonsterLevel) fail('Este monstro já está no nível máximo.');
+      const xp = feedXpOf(source);
+      // Se a carta usada estava na equipe, a que recebe o XP fica no lugar dela.
+      if (!state.team.includes(target.instanceId)) state.team = state.team.map(id => (id === source.instanceId ? target.instanceId : id));
+      removeMonster(state, source);
+      return { xp, levelUp: addMonsterXp(target, xp), level: target.level };
+    },
+
+    // Vende cartas repetidas. Fica sempre pelo menos uma de cada monstro, e as da equipe não entram.
+    'monster.sellRepeated'(state, { instanceIds }) {
+      if (state.focus) fail('Encerre o foco antes de trocar uma carta repetida.');
+      if (!Array.isArray(instanceIds) || !instanceIds.length || new Set(instanceIds).size !== instanceIds.length) fail('Escolha as cartas repetidas que quer trocar.');
+      const sold = instanceIds.map(id => state.monsters.find(monster => monster.instanceId === id));
+      if (sold.some(monster => !monster)) fail('Monstro não encontrado.');
+      if (sold.some(monster => state.team.includes(monster.instanceId))) fail('Tire a carta da equipe antes de trocá-la.');
+      if (sold.some(monster => !state.monsters.some(other => other.id === monster.id && !sold.includes(other)))) fail('Você precisa ficar com pelo menos uma carta de cada monstro.');
+      for (const monster of sold) removeMonster(state, monster);
+      const gold = sold.length * N.repeated.gold;
+      state.gold += gold;
+      return { count: sold.length, gold };
     },
 
     // Curativo e Reviver, usados fora da luta.
@@ -466,8 +526,9 @@
       if (progress.done) fail('Este ovo já foi aberto.');
       pay(state, stop.cost);
       const partner = stop.partner && N.partnerOf[state.starter];
-      const species = missingSpecies(state, ctx);
-      if (!species.length) fail('Você já tem todos os monstros deste ovo.');
+      // Quem já tem todos recebe um repetido: o ovo nunca pode travar o caminho.
+      const missing = missingSpecies(state, ctx);
+      const species = missing.length ? missing : eggSpecies(ctx);
       const chosen = species.includes(partner) ? partner : species[ctx.randomInt(species.length)];
       progress.done = true;
       return { monster: addMonster(state, ctx, chosen, bornLevel(ctx, stop)) };
@@ -529,7 +590,7 @@
   const api = {
     SCHEMA, GameError, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
-    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan
+    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

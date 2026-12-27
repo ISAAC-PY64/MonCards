@@ -13,14 +13,16 @@
         Object.freeze({ untilMinute: null, points: 1 })
       ])
     }),
-    focus: Object.freeze({ minMinutes: 10, maxMinutes: 120, stepMinutes: 5, streakMinutes: 20, xpPerMinute: 1 }),
+    focus: Object.freeze({ minMinutes: 10, maxMinutes: 120, stepMinutes: 5, streakMinutes: 20, xpPerMinute: 1,
+      // Ouro: `coins` a cada `coinMinutes` minutos somados no dia, só até `coinLimit` minutos.
+      coins: 5, coinMinutes: 10, coinLimit: 120 }),
     demo: Object.freeze({ seconds: 10, energy: 3, xp: 10 }),
     // Treino antes da primeira luta: leva o monstro do nível 1 ao 2 (precisa de 36 XP). Uma vez só, grátis.
     training: Object.freeze({ seconds: 6, xp: 36 }),
     player: Object.freeze({
       // XP total para chegar a cada nível (posição 0 = nível 1).
       levels: Object.freeze([0, 30, 90, 140, 250, 350]),
-      unlocks: Object.freeze({ effectCards: 2, secondSlot: 3, shop: 2, platinum: 4, thirdSlot: 5 })
+      unlocks: Object.freeze({ effectCards: 2, secondSlot: 3, shop: 2, platinum: 4, thirdSlot: 5, freeEgg: 6 })
     }),
     rewards: Object.freeze({ fight: Object.freeze({ xp: 10 }), platinum: Object.freeze({ xp: 20, gold: 30 }) }),
     // Prêmio surpresa de cada luta normal vencida: sai um só (pesos em 100).
@@ -46,6 +48,8 @@
     // Quantos monstros da mesma espécie podem lutar juntos.
     sameSpecies: 2,
     shopEgg: Object.freeze({ price: 100 }),
+    // Repetidos, como no MonCards: vender rende ouro; usar como XP dá `baseXp` e parte do XP que a carta usada já tinha.
+    repeated: Object.freeze({ gold: 50, baseXp: 400, refundShare: .5 }),
     platinumRarity: Object.freeze({ Prata: 80, Ouro: 20 }),
     // Níveis do monstro que abrem cada espaço de carta de efeito.
     cardSlotLevels: Object.freeze([5, 15, 30]),

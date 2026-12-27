@@ -29,8 +29,9 @@ const life = game.lifeOf;
 const restGain = (minutes, count) => minutes * N.rest.lifePerMinute / count;
 
 // Um jogador que foca só o necessário, equipa as cartas que ganha e troca a ordem da equipe quando perde.
-// `fit`: vida mínima que ele quer em cada monstro da equipe antes de lutar. Primeiro usa os itens que tem, depois compra e,
-// se não der, põe os mais machucados para descansar no próximo foco.
+// `fit`: vida mínima que ele quer em cada monstro da equipe antes de lutar. As moedas são para ovos, como faria uma pessoa:
+// a cura vem dos itens que ganha, de trocar o machucado por um da reserva de nível parecido e do descanso no foco.
+// `thrifty`: o contrário, gasta primeiro em cura e só compra ovo com dinheiro sobrando.
 export class Player {
   constructor(data, starter, minutesPerDay, seed) {
     this.next = random(seed);
@@ -41,6 +42,10 @@ export class Player {
     this.losses = 0;
     this.focused = 0;
     this.fit = .8;
+    this.thrifty = false;
+    this.bought = 0;
+    this.extras = 'xp';
+    this.extrasUsed = 0;
     this.eggs = 0;
     this.cared = 0;
 
@@ -84,20 +89,53 @@ export class Player {
       if (life(monster) >= this.fit) continue;
       const item = life(monster) ? 'curativo' : 'reviver';
       const { price } = game.itemById(item);
-      if (!this.state.items[item] && game.unlocked(this.state, 'shop') && this.state.gold >= price) this.act('shop.buy', { item });
+      if (this.thrifty && !this.state.items[item] && game.unlocked(this.state, 'shop') && this.state.gold >= price) this.act('shop.buy', { item });
       if (this.state.items[item]) { this.act('item.use', { item, instanceId: monster.instanceId }); this.cared++; return true; }
     }
     return false;
   }
+  // Troca os machucados por quem está inteiro na reserva, se o nível for parecido (até 1 abaixo).
+  rotate() {
+    const { state } = this;
+    const team = [...state.team];
+    const get = id => state.monsters.find(monster => monster.instanceId === id);
+    team.forEach((id, index) => {
+      const hurt = get(id);
+      if (life(hurt) >= this.fit) return;
+      const others = team.filter(other => other !== id).map(get);
+      const best = state.monsters.filter(monster => !team.includes(monster.instanceId) && life(monster) >= this.fit && monster.level >= hurt.level - 1 && others.filter(other => other.id === monster.id).length < N.sameSpecies).sort((a, b) => b.level - a.level)[0];
+      if (best) team[index] = best.instanceId;
+    });
+    if (team.some((id, index) => id !== state.team[index])) this.act('team.set', { ids: team });
+  }
   // Deixa a equipe pronta para lutar.
   ready() {
+    this.useExtras();
+    if (!this.thrifty) { this.buyEggs(); this.useExtras(); this.rotate(); }
     while (game.activeMonsters(this.state).some(monster => life(monster) < this.fit)) {
       // Já focou o que queria hoje: para e volta amanhã, com todos de vida cheia.
       if (game.minutesToday(this.state, this.date()) >= this.perDay) { this.day++; this.clock = 0; game.newDay(this.state, this.date()); }
       else if (!this.care()) this.focus(true);
     }
     // Com dinheiro sobrando para a cura, compra um ovo.
-    if (game.unlocked(this.state, 'shop') && this.state.gold >= N.shopEgg.price + 75) { this.act('shop.egg'); this.eggs++; }
+    if (this.thrifty) this.buyEggs(75);
+  }
+  // Repetidos fora da equipe: viram XP para o mais forte da mesma espécie (`xp`) ou são vendidos (`gold`).
+  useExtras() {
+    for (const { id, instanceId } of [...this.state.monsters].sort((a, b) => a.level - b.level)) {
+      if (this.extras === 'none' || this.state.team.includes(instanceId)) continue;
+      const target = this.state.monsters.filter(monster => monster.id === id && monster.instanceId !== instanceId).sort((a, b) => b.level - a.level)[0];
+      if (!target) continue;
+      if (this.extras === 'gold') this.act('monster.sellRepeated', { instanceIds: [instanceId] }); else this.act('monster.feed', { targetId: target.instanceId, sourceId: instanceId });
+      this.extrasUsed++;
+    }
+  }
+  buyEggs(keep = 0) {
+    while (game.unlocked(this.state, 'shop') && (this.state.freeEggs || this.state.gold >= N.shopEgg.price + keep)) {
+      if (!this.state.freeEggs) this.bought++;
+      this.act('shop.egg');
+      this.eggs++;
+    }
   }
   // Depois de perder de novo, foca mais uma vez com a equipe já curada, só para ganhar XP.
   train() { this.ready(); this.training = true; this.focus(); this.training = false; }
@@ -244,7 +282,7 @@ function report() {
   for (const [route, minutes] of [['curto', 45], ['longo', 45], ['tudo', 30], ['tudo', 45], ['tudo', 90], ['tudo', 240]]) {
     const runs = N.starters.flatMap((starter, i) => Array.from({ length: 12 }, (_, k) => campaign(data, starter, minutes, route, 7000 * (i + 1) + k)));
     const by = N.starters.map((starter, i) => `${starter} ${mean(runs.slice(i * 12, i * 12 + 12).map(run => run.days)).toFixed(0)}`).join(', ');
-    console.log(`${route.padEnd(6)} ${String(minutes).padStart(3)} min/dia: ${mean(runs.map(run => run.days)).toFixed(1)} dias (de ${Math.min(...runs.map(run => run.days))} a ${Math.max(...runs.map(run => run.days))}; ${by}) · ${mean(runs.map(run => run.hours)).toFixed(1)} h · ${mean(runs.map(run => run.losses)).toFixed(0)} derrotas · nível ${mean(runs.map(run => run.level)).toFixed(1)} · ${mean(runs.map(run => run.player.eggs)).toFixed(1)} ovos da loja, ${mean(runs.map(run => run.player.cared)).toFixed(0)} curas`);
+    console.log(`${route.padEnd(6)} ${String(minutes).padStart(3)} min/dia: ${mean(runs.map(run => run.days)).toFixed(1)} dias (de ${Math.min(...runs.map(run => run.days))} a ${Math.max(...runs.map(run => run.days))}; ${by}) · ${mean(runs.map(run => run.hours)).toFixed(1)} h · ${mean(runs.map(run => run.losses)).toFixed(0)} derrotas · nível ${mean(runs.map(run => run.level)).toFixed(1)} · ${mean(runs.map(run => run.player.eggs)).toFixed(1)} ovos da loja (${mean(runs.map(run => run.player.bought)).toFixed(1)} comprados), ${mean(runs.map(run => run.player.cared)).toFixed(0)} curas`);
   }
 }
 

@@ -196,6 +196,7 @@ function buildStage() {
   closeStageInternals();
   root.innerHTML = stageHtml();
   document.body.classList.add('battle-stage-open');
+  setBehind(true);
   const { result } = Battle.replay;
   const near = 0;
   const stage = {
@@ -629,9 +630,11 @@ function showResult() {
       <h3>${won ? 'Vitória!' : result.winner === null ? 'Empate' : 'Derrota'}</h3>
       ${resultHtml}
       <div class="bf-survivors"><div><small>Sua equipe</small>${team(0)}</div><div><small>Adversários</small>${team(1)}</div></div>
-      <div class="row">${actionsHtml}<button class="btn alt" type="button" id="bfReplay">Assistir de novo</button></div>
+      <div class="row">${actionsHtml}</div>
+      <button class="bf-again" type="button" id="bfReplay">Assistir de novo</button>
     </div>`;
   box.hidden = false;
+  $('#bfSkip').hidden = $('#bfSpeed').hidden = true;
   requestAnimationFrame(() => box.querySelector('.btn')?.focus({ preventScroll: true }));
 }
 
@@ -646,11 +649,15 @@ function startReplay() {
   requestAnimationFrame(() => { if (token === Battle.playback) playReplay(token); });
 }
 
+// A página atrás da luta não recebe foco nem leitor de tela.
+function setBehind(inert) { for (const id of ['hud', 'app', 'tabs']) document.getElementById(id).inert = inert; }
+
 function closeReplay() {
   Battle.playback++;
   closeStageInternals();
   $('#battle-stage-root').innerHTML = '';
   document.body.classList.remove('battle-stage-open');
+  setBehind(false);
   Battle.replay = null;
 }
 
@@ -685,3 +692,22 @@ document.addEventListener('click', event => {
     target.textContent = `${Battle.speed}×`;
   } else if (target.dataset.unit) toggleInspect(target.dataset.unit);
 });
+
+// O palco é um diálogo, como no MonCards: Esc fecha (primeiro os detalhes, depois a luta) e o foco fica preso dentro dele.
+document.addEventListener('keydown', event => {
+  const dialog = $('#battle-stage-root .bf-stage');
+  if (!dialog) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    const inspect = $('#bfInspect');
+    if (!inspect.hidden) { inspect.hidden = true; inspect.dataset.unit = ''; } else closeBattle();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = [...dialog.querySelectorAll('button:not([disabled]), summary')].filter(element => element.offsetParent !== null);
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (!dialog.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+  else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+}, true);

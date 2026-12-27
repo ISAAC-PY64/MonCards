@@ -54,17 +54,24 @@ function friendsHtml() {
   const me = meAsPerson();
   const { friends, incoming, sent, received } = social();
   const list = [...friends].sort((a, b) => b.started - a.started || (b.todayMinutes > 0) - (a.todayMinutes > 0) || (b.streak || 0) - (a.streak || 0));
-  return `<section class="friends"><h1>Amigos</h1>
-    ${heroHtml(me, '<button class="btn hero-edit" type="button" data-act="edit-profile">Trocar monstro</button>')}
-    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}
-    ${incoming.length ? `<h2>Convites</h2>${incoming.map(person => `<article class="friend-row is-invite"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile)}<span>${nameHtml(person)}<small>quer fazer amizade com você</small></span></button>
+  return `<section class="friends friends-home"><h1>Amigos</h1>
+    <div class="friends-me">${meStripHtml(me)}
+    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}</div>
+    <div class="friends-main">${incoming.length ? `<h2>Convites</h2>${incoming.map(person => `<article class="friend-row is-invite"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile)}<span>${nameHtml(person)}<small>quer fazer amizade com você</small></span></button>
       <div class="friend-answer"><button class="btn gold" type="button" data-act="answer" data-id="${esc(person.userId)}" data-accept="1">Aceitar</button><button class="btn alt" type="button" data-act="answer" data-id="${esc(person.userId)}">Recusar</button></div></article>`).join('')}` : ''}
-    ${podiumHtml([me, ...list.filter(person => person.started)])}
     <h2>Seus amigos <small>${list.length}</small></h2>
     ${list.length ? `<div class="friend-list">${list.map(friendRow).join('')}</div>` : '<p class="muted">Adicione alguém pelo nome de usuário. Quem já é seu amigo no MonCards aparece aqui sozinho.</p>'}
-    <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" required><button class="btn gold">Convidar</button></div>
+    <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" aria-describedby="friendError" required><button class="btn gold">Convidar</button></div><p class="field-error" id="friendError" role="alert"></p>
       ${sent.length ? `<small>Convites enviados: <span translate="no">${sent.map(person => esc(person.displayName)).join(', ')}</span></small>` : ''}</form>
-    ${Net.mode === 'local' ? '<p class="friends-note">Versão de teste: estas pessoas são exemplos.</p>' : ''}</section>`;
+    ${Net.mode === 'local' ? '<p class="friends-note">Versão de teste: estas pessoas são exemplos.</p>' : ''}</div>
+    <div class="friends-podium">${podiumHtml([me, ...list.filter(person => person.started)])}</div></section>`;
+}
+
+// O próprio perfil: uma faixa, porque o assunto da aba são os amigos.
+function meStripHtml(me) {
+  const monster = def(me.profile.monster);
+  return `<header class="me-strip"><img src="./Assets/${esc(cardArt(me.profile).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml(me.profile)}<div><h2>${nameHtml(me)}</h2><p>${FLAME}<b>${me.streak}</b> ${me.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p><small>${elementIcon(monster.element)} ${esc(monster.name)} · Nível ${me.profile.level}</small></div>
+    <button class="btn alt" type="button" data-act="edit-profile">Trocar monstro</button></header>`;
 }
 
 function friendRow(person) {
@@ -87,11 +94,11 @@ function podiumHtml(people) {
 
 // ---------- perfil ----------
 
-function heroHtml(person, actions = '') {
+function heroHtml(person) {
   const monster = def(person.profile.monster);
-  return `<header class="hero" style="--ring:${ELEMENT_COLORS[monster.element]}"><img class="hero-art" src="./Assets/${esc(cardArt(person.profile).replace(/^\.\/Assets\//, ''))}" alt="${esc(monster.name)}">
+  return `<header class="hero" style="--ring:${ELEMENT_COLORS[monster.element]}"><div class="hero-pic"><img class="hero-art" src="./Assets/${esc(cardArt(person.profile).replace(/^\.\/Assets\//, ''))}" alt="${esc(monster.name)}"></div>
     <span class="hero-monster">${elementIcon(monster.element)} ${esc(monster.name)} <small>Nível ${person.profile.level}</small></span>
-    <div class="hero-id">${avatarHtml(person.profile, 'is-big')}<div><h2>${nameHtml(person)}</h2><p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p></div>${actions}</div></header>`;
+    <div class="hero-id"><div><h1>${nameHtml(person)}</h1><p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p></div></div></header>`;
 }
 
 function personHtml(person) {
@@ -111,7 +118,7 @@ function personHtml(person) {
   const badges = [person.stop >= cup && ['trophy', 'Venceu o torneio da cidade'], person.streak >= 30 && ['flame', '30 dias seguidos'], person.platinums && ['gem', `${person.platinums} ${person.platinums === 1 ? 'platina' : 'platinas'}`], person.focus50 && ['clock', '50 horas de foco']].filter(Boolean);
   const symbol = { flame: FLAME, gem: GEM };
   const actions = friend
-    ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn" type="button" data-act="open-chat" data-name="${esc(person.username)}">${icon('chat')} Conversar${countBadge(social().unread[person.username])}</button><button class="btn" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
+    ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn alt" type="button" data-act="open-chat" data-name="${esc(person.username)}">${icon('chat')} Conversar${countBadge(social().unread[person.username])}</button><button class="btn alt" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
     : invite;
   const others = person.friends;
   return `<section class="friends">${back}
@@ -153,13 +160,13 @@ function profileSheet(sheet) {
 }
 
 const cheerSheet = ({ name }) => `${closeButton}<header class="sheet-head"><h2>Torcer</h2></header>${avatarHtml(personOf(name).profile, 'is-big')}<p>Mande uma mensagem para ${nameHtml(personOf(name))}. Dá para mandar uma por dia.</p>
-    <div class="cheer-picks">${N.cheers.map(item => `<button class="btn" type="button" data-act="cheer" data-name="${esc(name)}" data-cheer="${item.id}">${esc(item.text)}</button>`).join('')}</div>`;
+    <div class="cheer-picks">${N.cheers.map(item => `<button class="btn alt" type="button" data-act="cheer" data-name="${esc(name)}" data-cheer="${item.id}">${esc(item.text)}</button>`).join('')}</div>`;
 
 function duelSheet({ name }) {
   const person = personOf(name);
   return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header><div class="versus is-duel">${avatarHtml(G.profileOf(App.state), 'is-big')}<span>×</span>${avatarHtml(person.profile, 'is-big')}</div>
-    <p>Luta contra a equipe de ${nameHtml(person)}, com o mesmo número de monstros dos dois lados. É grátis e sem prêmio: só conta no placar entre vocês.</p>
-    <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}<button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button>`;
+    <p>Luta contra a equipe de ${nameHtml(person)}, com o mesmo número de monstros dos dois lados. É grátis e sem prêmio: só conta no placar entre vocês.</p><p>No duelo, todos lutam com a vida cheia.</p>
+    <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml({ duel: true })}<button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button>`;
 }
 
 // Conversa. Links ficam como texto simples, sem virar atalho.
@@ -234,18 +241,20 @@ const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer ami
 // ---------- ações ----------
 
 // Convites e amizades são os mesmos do MonCards. Depois de cada mudança, a lista é buscada de novo.
-async function friendAction(action, payload, message) {
+async function friendAction(action, payload, message, onError = null) {
   const answer = await ask(async () => {
     const result = await Net.friend(action, payload);
     // O pedido já foi feito: se só a lista falhar, ela é buscada de novo depois.
     return { ...await Net.act('social').catch(() => { App.stale = true; return {}; }), result };
-  });
+  }, onError);
   if (!answer) return false;
   toast(typeof message === 'function' ? message(answer.result) : message);
   return true;
 }
 async function addFriend(username) {
-  if (!await friendAction('request', { username }, result => (result.status === 'accepted' ? 'Agora vocês são amigos!' : 'Convite enviado.'))) return;
+  const field = $('#friendError');
+  if (field) field.textContent = '';
+  if (!await friendAction('request', { username }, result => (result.status === 'accepted' ? 'Agora vocês são amigos!' : 'Convite enviado.'), field && (message => { field.textContent = message; $('#friendName').focus(); }))) return;
   if (App.person) return openPerson(App.person.username, { keep: true });
   render();
 }

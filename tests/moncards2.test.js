@@ -120,7 +120,11 @@ test('MonCards2: o Granito novo é só adversário, e principal apenas na primei
   p.state.energyPoints = 9999;
   for (const stop of [1, 2, 3, 4]) p.state.stops[stop] = { wins: 3, seen: [], done: true, platinum: false, platinumSeen: false };
   for (const monster of data.monsters) if (monster.cardRarity === 'Comum' && !monster.foeOnly && monster.id !== 'Ignis') p.state.monsters.push({ ...p.state.monsters[0], instanceId: monster.id, id: monster.id });
-  assert.throws(() => p.act('stop.egg', { stop: 5 }), /todos os monstros/);
+  for (let i = 0; i < 200; i++) {
+    const before = p.state;
+    assert.notEqual(p.act('stop.egg', { stop: 5 }).monster.id, id);
+    p.state = before;
+  }
   // Os nomes na tela não se repetem.
   assert.equal(new Set(data.monsters.map(monster => monster.name)).size, data.monsters.length);
 });
@@ -614,4 +618,65 @@ test('MonCards2: vencer cura metade da vida da equipe, inclusive de quem desmaio
   assert.deepEqual([won, fainted, reserve], [true, .5, .1], 'a reserva não muda');
   const lost = [1, 2, 3].map(() => run(1)).find(([win]) => !win);
   assert.deepEqual(lost, [false, 0, 0, .1]);
+});
+
+test('MonCards2: ouro do foco soma os minutos do dia e para nos 120', () => {
+  assert.equal(G.focusCoins(30, 0), 15);
+  assert.equal(G.focusCoins(15, 0) + G.focusCoins(15, 15), 15, 'dois focos de 15 valem um de 30');
+  assert.equal(G.focusCoins(120, 0), 60);
+  assert.equal(G.focusCoins(60, 100), 10);
+  assert.equal(G.focusCoins(60, 120), 0);
+  const p = player().start();
+  assert.equal(p.focus(30, 25).gold, 10);
+  assert.equal(p.state.gold, 10);
+});
+
+test('MonCards2: o nível 6 dá um ovo grátis, uma vez só, também a quem já estava lá', () => {
+  const p = player().start();
+  p.act('stop.training', { stop: 0 });
+  p.state.xp = N.player.levels[5] - 1;
+  p.state.levelGift = false;
+  p.state.monsters[0].level = 40;
+  const { levelUp } = p.act('stop.fight', { stop: 1 });
+  assert.deepEqual(levelUp.unlocks, ['freeEgg']);
+  assert.equal(p.state.freeEggs, 1);
+  p.state.gold = 0;
+  p.act('shop.egg');
+  assert.equal(p.state.monsters.length, 2);
+  assert.equal(p.state.freeEggs, 0);
+  assert.throws(() => p.act('shop.egg'), /Faltam 100/);
+  assert.equal(G.upgradeState(p.state).freeEggs, 0, 'não ganha de novo');
+  const old = { ...p.state }; delete old.freeEggs; delete old.levelGift;
+  assert.equal(G.upgradeState(G.upgradeState(old)).freeEggs, 1);
+  assert.equal(G.upgradeState({ ...old, xp: 0 }).freeEggs, 0);
+});
+
+test('MonCards2: repetidos viram ouro ou XP, e o ovo do mapa nunca trava', () => {
+  const p = player().start();
+  const card = data.cards.find(item => item.compatibility === 'universal').id;
+  const [main] = p.state.monsters;
+  const add = (instanceId, extra = {}) => p.state.monsters.push({ instanceId, id: 'Ignis', level: 1, xp: 0, variant: null, equipment: [], ...extra });
+  add('a', { level: 5, equipment: [card] }); add('b'); add('c', { id: 'Aquilo' });
+  const sell = instanceIds => p.act('monster.sellRepeated', { instanceIds });
+  for (const ids of [[], 'a', ['a', 'a'], ['nada'], ['c'], [main.instanceId]]) assert.throws(() => sell(ids), G.GameError);
+  const gold = p.state.gold;
+  assert.deepEqual(sell(['a']), { count: 1, gold: 50 });
+  assert.equal(p.state.gold, gold + 50);
+  assert.equal(p.state.cards[card], 1, 'a carta de efeito volta');
+  assert.throws(() => p.act('monster.feed', { targetId: 'c', sourceId: 'b' }), /mesmo monstro/);
+  assert.throws(() => p.act('monster.feed', { targetId: 'b', sourceId: 'b' }), /outra carta/);
+  // A carta usada estava na equipe: a outra fica no lugar dela.
+  const result = p.act('monster.feed', { targetId: 'b', sourceId: main.instanceId });
+  assert.equal(result.xp, 400 + Math.floor(N.demo.xp / 2));
+  assert.deepEqual(p.state.team, ['b']);
+  assert.ok(result.level > 5);
+  assert.throws(() => sell(['b']), G.GameError, 'a última não sai');
+  // Com todas as espécies, o ovo do mapa ainda abre.
+  p.state.monsters = data.monsters.filter(item => item.cardRarity === 'Comum' && !item.foeOnly).map((item, i) => ({ instanceId: `t${i}`, id: item.id, level: 1, xp: 0, variant: null, equipment: [] }));
+  p.state.team = ['t0'];
+  p.state.energyPoints = 9999;
+  const egg = data.region.stops.find(stop => stop.kind === 'egg');
+  for (const id of egg.after) p.state.stops[id] = { wins: 3, seen: [], done: true };
+  p.act('stop.egg', { stop: egg.id });
+  assert.equal(p.state.stops[egg.id].done, true);
 });
