@@ -25,6 +25,14 @@ const MonCardsEnglish = (() => {
     'Carta compatível com monstros de {}.': 'Works with {1} monsters.',
     'Bônus de {n} em {}.': '+{1} {2}.', hp: 'HP',
 
+    // ----- MonCards2 (o app ainda está só em português) -----
+    'Por onde você quer começar?': 'Where do you want to start?',
+    'Estude com cronômetro e flashcards, cuide do santuário e batalhe com outros jogadores.': 'Study with a timer and flashcards, care for your sanctuary and battle other players.',
+    'Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.': 'Focus to earn energy and travel across a map of battles, chests and eggs. In Portuguese for now.',
+    'A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.': 'Your account and friends are the same in both. Progress is separate, and you can switch at any time.',
+    'Um mapa de aventuras movido pelo seu foco': 'A map of adventures powered by your focus (in Portuguese)',
+    Jogar: 'Play', 'Ir para o MonCards2': 'Go to MonCards2',
+
     // ----- cartas de monstro -----
     'Patrulha as encostas de um vulcão em erupção, caminhando sobre rochas ainda quentes de lava.': 'Patrols the slopes of an erupting volcano, walking over rocks still hot with lava.',
     'Ao entardecer, sobrevoa os campos de lava e solta labaredas que iluminam o céu roxo.': 'At dusk, it flies over the lava fields, breathing flames that light up the purple sky.',

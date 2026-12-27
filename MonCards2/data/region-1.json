@@ -1,0 +1,1670 @@
+{
+ "id": "region-1",
+ "name": "Região 1",
+ "parts": [
+  {
+   "id": 1,
+   "name": "Campina"
+  },
+  {
+   "id": 2,
+   "name": "Bosque"
+  },
+  {
+   "id": 3,
+   "name": "Montanha"
+  }
+ ],
+ "stops": [
+  {
+   "id": 0,
+   "kind": "training",
+   "after": [],
+   "part": 1,
+   "cost": 0,
+   "level": 1
+  },
+  {
+   "id": 1,
+   "kind": "fight",
+   "after": [
+    0
+   ],
+   "part": 1,
+   "cost": 1,
+   "level": 2,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "GranitoNormal",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 1
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 2,
+    "foes": [
+     {
+      "monsterId": "Ignis",
+      "level": 8
+     },
+     {
+      "monsterId": "Sylvi",
+      "level": 8
+     },
+     {
+      "monsterId": "Cryon",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": 2,
+   "kind": "fight",
+   "after": [
+    1
+   ],
+   "part": 1,
+   "cost": 1,
+   "level": 2,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 2
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 2,
+    "foes": [
+     {
+      "monsterId": "Ignis",
+      "level": 8
+     },
+     {
+      "monsterId": "Granito",
+      "level": 8
+     },
+     {
+      "monsterId": "Aquilo",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": 3,
+   "kind": "chest",
+   "after": [
+    2
+   ],
+   "part": 1,
+   "cost": 2,
+   "level": 3
+  },
+  {
+   "id": 4,
+   "kind": "fight",
+   "after": [
+    3
+   ],
+   "part": 1,
+   "cost": 1,
+   "level": 3,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 2
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Cryon",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Magmor",
+       "level": 1
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 2,
+    "foes": [
+     {
+      "monsterId": "Terrak",
+      "level": 9
+     },
+     {
+      "monsterId": "Glacius",
+      "level": 9
+     },
+     {
+      "monsterId": "Voltik",
+      "level": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "kind": "egg",
+   "after": [
+    4
+   ],
+   "partner": true,
+   "part": 1,
+   "cost": 5,
+   "level": 3
+  },
+  {
+   "id": 6,
+   "kind": "fight",
+   "after": [
+    5
+   ],
+   "part": 1,
+   "cost": 1,
+   "level": 4,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Polektor",
+       "level": 2
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 2
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 3
+      },
+      {
+       "monsterId": "GranitoNormal",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Zaptor",
+       "level": 3
+      },
+      {
+       "monsterId": "Magmor",
+       "level": 2
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 2,
+    "foes": [
+     {
+      "monsterId": "Cryon",
+      "level": 6
+     },
+     {
+      "monsterId": "Sylvi",
+      "level": 5
+     },
+     {
+      "monsterId": "Nébulo",
+      "level": 5
+     }
+    ]
+   }
+  },
+  {
+   "id": 7,
+   "kind": "fight",
+   "after": [
+    6
+   ],
+   "part": 1,
+   "cost": 1,
+   "level": 4,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Cryon",
+       "level": 3
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Glacius",
+       "level": 2
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 1
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 3
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 3
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 2,
+    "foes": [
+     {
+      "monsterId": "Aquilo",
+      "level": 6
+     },
+     {
+      "monsterId": "Voltik",
+      "level": 5
+     },
+     {
+      "monsterId": "Polektor",
+      "level": 5
+     }
+    ]
+   }
+  },
+  {
+   "id": 8,
+   "kind": "tournament",
+   "after": [
+    7
+   ],
+   "reward": {
+    "xp": 30,
+    "gold": 50,
+    "card": "Prata"
+   },
+   "part": 1,
+   "cost": 1,
+   "level": 4,
+   "fights": [
+    {
+     "round": "Primeira rodada",
+     "npc": "toby",
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 4
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "round": "Oitavas de final",
+     "npc": "lina",
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 4
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "round": "Quartas de final",
+     "npc": "bento",
+     "foes": [
+      {
+       "monsterId": "Nébulo",
+       "level": 5
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "round": "Semifinal",
+     "npc": "faisca",
+     "foes": [
+      {
+       "monsterId": "Zaptor",
+       "level": 4
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "round": "Final",
+     "npc": "finalista",
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 5
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 5
+      }
+     ]
+    }
+   ],
+   "name": "Torneio da cidade",
+   "participants": 32
+  },
+  {
+   "id": 9,
+   "kind": "story",
+   "after": [
+    8
+   ],
+   "part": 2,
+   "cost": 0,
+   "level": 5
+  },
+  {
+   "id": 10,
+   "kind": "fight",
+   "after": [
+    9
+   ],
+   "part": 2,
+   "cost": 1,
+   "level": 5,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 4
+      },
+      {
+       "monsterId": "Bronti",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 4
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 4
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 4
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Cryon",
+      "level": 6
+     },
+     {
+      "monsterId": "Bronti",
+      "level": 6
+     },
+     {
+      "monsterId": "Magmor",
+      "level": 6
+     }
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "kind": "fight",
+   "after": [
+    10
+   ],
+   "route": "atalho",
+   "part": 2,
+   "cost": 1,
+   "level": 5,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 5
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Glacius",
+       "level": 5
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 5
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 5
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Zaptor",
+      "level": 7
+     },
+     {
+      "monsterId": "Ignis",
+      "level": 6
+     },
+     {
+      "monsterId": "Glacius",
+      "level": 6
+     }
+    ]
+   }
+  },
+  {
+   "id": 12,
+   "kind": "fight",
+   "after": [
+    10
+   ],
+   "route": "longo",
+   "part": 2,
+   "cost": 1,
+   "level": 6,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 3
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Zaptor",
+       "level": 3
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 3
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 4
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 4
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Polektor",
+      "level": 8
+     },
+     {
+      "monsterId": "Bronti",
+      "level": 7
+     },
+     {
+      "monsterId": "Voltik",
+      "level": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": 13,
+   "kind": "chest",
+   "after": [
+    12
+   ],
+   "route": "longo",
+   "part": 2,
+   "cost": 3,
+   "level": 6
+  },
+  {
+   "id": 14,
+   "kind": "fight",
+   "after": [
+    13
+   ],
+   "route": "longo",
+   "part": 2,
+   "cost": 1,
+   "level": 6,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 5
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 5
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 5
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 5
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 5
+      },
+      {
+       "monsterId": "Terrak",
+       "level": 5
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Aquilo",
+      "level": 9
+     },
+     {
+      "monsterId": "Polektor",
+      "level": 9
+     },
+     {
+      "monsterId": "Cryon",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": 15,
+   "kind": "fight",
+   "after": [
+    11,
+    14
+   ],
+   "part": 2,
+   "cost": 1,
+   "level": 6,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 5
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 5
+      },
+      {
+       "monsterId": "GranitoNormal",
+       "level": 4
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Glacius",
+       "level": 5
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 5
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Voltik",
+      "level": 9
+     },
+     {
+      "monsterId": "Terrak",
+      "level": 9
+     },
+     {
+      "monsterId": "Aquilo",
+      "level": 8
+     }
+    ]
+   }
+  },
+  {
+   "id": 16,
+   "kind": "egg",
+   "after": [
+    15
+   ],
+   "part": 2,
+   "cost": 8,
+   "level": 6
+  },
+  {
+   "id": 17,
+   "kind": "fight",
+   "after": [
+    16
+   ],
+   "part": 2,
+   "cost": 1,
+   "level": 7,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 6
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 6
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 5
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 6
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 5
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 5
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 7
+      },
+      {
+       "monsterId": "Magmor",
+       "level": 6
+      },
+      {
+       "monsterId": "Granito",
+       "level": 6
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Nébulo",
+      "level": 11
+     },
+     {
+      "monsterId": "Polektor",
+      "level": 11
+     },
+     {
+      "monsterId": "Terrak",
+      "level": 10
+     }
+    ]
+   }
+  },
+  {
+   "id": 18,
+   "kind": "fight",
+   "after": [
+    17
+   ],
+   "route": "lateral",
+   "part": 2,
+   "cost": 1,
+   "level": 7,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Cryon",
+       "level": 7
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 7
+      },
+      {
+       "monsterId": "Bronti",
+       "level": 6
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 7
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 7
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 6
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 7
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 6
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 6
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 3,
+    "foes": [
+     {
+      "monsterId": "Granito",
+      "level": 10
+     },
+     {
+      "monsterId": "Sylvi",
+      "level": 9
+     },
+     {
+      "monsterId": "Cryon",
+      "level": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": 19,
+   "kind": "chest",
+   "after": [
+    18
+   ],
+   "route": "lateral",
+   "part": 2,
+   "cost": 3,
+   "level": 8
+  },
+  {
+   "id": 20,
+   "kind": "boss",
+   "after": [
+    17
+   ],
+   "reward": {
+    "xp": 40,
+    "gold": 75
+   },
+   "part": 2,
+   "cost": 3,
+   "level": 8,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Zaptor",
+       "level": 9,
+       "hpScale": 2.6,
+       "boss": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "kind": "story",
+   "after": [
+    20
+   ],
+   "part": 3,
+   "cost": 0,
+   "level": 8
+  },
+  {
+   "id": 22,
+   "kind": "fight",
+   "after": [
+    21
+   ],
+   "part": 3,
+   "cost": 2,
+   "level": 8,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 7
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 7
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 6
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 7
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 7
+      },
+      {
+       "monsterId": "GranitoNormal",
+       "level": 7
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 7
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 7
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 7
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Zaptor",
+      "level": 13
+     },
+     {
+      "monsterId": "Nébulo",
+      "level": 13
+     },
+     {
+      "monsterId": "Polektor",
+      "level": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": 23,
+   "kind": "fight",
+   "after": [
+    22
+   ],
+   "part": 3,
+   "cost": 2,
+   "level": 8,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Glacius",
+       "level": 8
+      },
+      {
+       "monsterId": "Magmor",
+       "level": 7
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 7
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 8
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 8
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 7
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 8
+      },
+      {
+       "monsterId": "Magmor",
+       "level": 7
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 7
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Granito",
+      "level": 12
+     },
+     {
+      "monsterId": "Magmor",
+      "level": 12
+     },
+     {
+      "monsterId": "Bronti",
+      "level": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": 24,
+   "kind": "fight",
+   "after": [
+    23
+   ],
+   "route": "atalho",
+   "part": 3,
+   "cost": 2,
+   "level": 9,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 9
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 8
+      },
+      {
+       "monsterId": "Granito",
+       "level": 8
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Glacius",
+       "level": 8
+      },
+      {
+       "monsterId": "Terrak",
+       "level": 8
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 8
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Polektor",
+       "level": 9
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 9
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 8
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Polektor",
+      "level": 13
+     },
+     {
+      "monsterId": "Granito",
+      "level": 13
+     },
+     {
+      "monsterId": "Sylvi",
+      "level": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": 25,
+   "kind": "fight",
+   "after": [
+    23
+   ],
+   "route": "longo",
+   "part": 3,
+   "cost": 2,
+   "level": 9,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 8
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 8
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 8
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 8
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 8
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 7
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 9
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 8
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 8
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Aquilo",
+      "level": 14
+     },
+     {
+      "monsterId": "Terrak",
+      "level": 14
+     },
+     {
+      "monsterId": "Polektor",
+      "level": 13
+     }
+    ]
+   }
+  },
+  {
+   "id": 26,
+   "kind": "chest",
+   "after": [
+    25
+   ],
+   "route": "longo",
+   "part": 3,
+   "cost": 3,
+   "level": 9
+  },
+  {
+   "id": 27,
+   "kind": "fight",
+   "after": [
+    26
+   ],
+   "route": "longo",
+   "part": 3,
+   "cost": 2,
+   "level": 10,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 9
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 9
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 9
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Ignis",
+       "level": 9
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 8
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 8
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Zaptor",
+       "level": 9
+      },
+      {
+       "monsterId": "Ignis",
+       "level": 9
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 8
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Zaptor",
+      "level": 12
+     },
+     {
+      "monsterId": "Cryon",
+      "level": 12
+     },
+     {
+      "monsterId": "Granito",
+      "level": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": 28,
+   "kind": "egg",
+   "after": [
+    24,
+    27
+   ],
+   "route": "lateral",
+   "part": 3,
+   "cost": 10,
+   "level": 10
+  },
+  {
+   "id": 29,
+   "kind": "fight",
+   "after": [
+    24,
+    27
+   ],
+   "part": 3,
+   "cost": 2,
+   "level": 10,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Ignis",
+       "level": 9
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 9
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 9
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Polektor",
+       "level": 9
+      },
+      {
+       "monsterId": "Sylvi",
+       "level": 9
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 8
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 10
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 9
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 9
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Bronti",
+      "level": 15
+     },
+     {
+      "monsterId": "Glacius",
+      "level": 14
+     },
+     {
+      "monsterId": "Zaptor",
+      "level": 14
+     }
+    ]
+   }
+  },
+  {
+   "id": 30,
+   "kind": "fight",
+   "after": [
+    29
+   ],
+   "route": "lateral",
+   "part": 3,
+   "cost": 2,
+   "level": 11,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Terrak",
+       "level": 11
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 10
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 10
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Granito",
+       "level": 10
+      },
+      {
+       "monsterId": "Cryon",
+       "level": 10
+      },
+      {
+       "monsterId": "Nébulo",
+       "level": 10
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Sylvi",
+       "level": 11
+      },
+      {
+       "monsterId": "Polektor",
+       "level": 10
+      },
+      {
+       "monsterId": "Glacius",
+       "level": 10
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Ignis",
+      "level": 16
+     },
+     {
+      "monsterId": "Terrak",
+      "level": 15
+     },
+     {
+      "monsterId": "Bronti",
+      "level": 15
+     }
+    ]
+   }
+  },
+  {
+   "id": 31,
+   "kind": "chest",
+   "after": [
+    30
+   ],
+   "route": "lateral",
+   "part": 3,
+   "cost": 3,
+   "level": 11
+  },
+  {
+   "id": 32,
+   "kind": "fight",
+   "after": [
+    29
+   ],
+   "part": 3,
+   "cost": 2,
+   "level": 11,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Polektor",
+       "level": 10
+      },
+      {
+       "monsterId": "Aquilo",
+       "level": 10
+      },
+      {
+       "monsterId": "Bronti",
+       "level": 10
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Bronti",
+       "level": 10
+      },
+      {
+       "monsterId": "Voltik",
+       "level": 9
+      },
+      {
+       "monsterId": "GranitoNormal",
+       "level": 9
+      }
+     ]
+    },
+    {
+     "foes": [
+      {
+       "monsterId": "Magmor",
+       "level": 10
+      },
+      {
+       "monsterId": "Zaptor",
+       "level": 9
+      },
+      {
+       "monsterId": "Granito",
+       "level": 9
+      }
+     ]
+    }
+   ],
+   "platinum": {
+    "cost": 4,
+    "foes": [
+     {
+      "monsterId": "Glacius",
+      "level": 16
+     },
+     {
+      "monsterId": "Sylvi",
+      "level": 16
+     },
+     {
+      "monsterId": "Magmor",
+      "level": 15
+     }
+    ]
+   }
+  },
+  {
+   "id": 33,
+   "kind": "boss",
+   "after": [
+    32
+   ],
+   "reward": {
+    "xp": 60,
+    "gold": 100
+   },
+   "part": 3,
+   "cost": 5,
+   "level": 11,
+   "fights": [
+    {
+     "foes": [
+      {
+       "monsterId": "Voltik",
+       "level": 12,
+       "hpScale": 2.85,
+       "boss": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

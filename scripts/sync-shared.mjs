@@ -14,6 +14,10 @@ export const targets = {
   // Store em memória usado pelo teste de runtime Deno.
   'supabase/functions/tests': ['memory-store']
 };
+// MonCards2: a fonte é MonCards2/rules e MonCards2/data; a cópia é da Edge Function "moncards2".
+export const mc2Target = 'supabase/functions/_shared/moncards2';
+export const mc2Rules = ['numbers', 'engine', 'game', 'server'];
+export const mc2Data = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1'];
 export const dataTargets = ['MonCards/data', 'supabase/functions/_shared/moncards/data'];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -26,5 +30,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mkdirSync(join(root, dir), { recursive: true });
     for (const file of dataFiles) copyFileSync(join(root, 'data', file), join(root, dir, file));
   }
+  mkdirSync(join(root, mc2Target, 'data'), { recursive: true });
+  for (const name of mc2Rules) copyFileSync(join(root, 'MonCards2/rules', `${name}.js`), join(root, mc2Target, `${name}.js`));
+  for (const name of mc2Data) copyFileSync(join(root, 'MonCards2/data', `${name}.json`), join(root, mc2Target, 'data', `${name}.json`));
   console.log('Cópias de shared/ e data/ atualizadas.');
 }

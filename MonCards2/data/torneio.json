@@ -1,0 +1,51 @@
+{
+ "intro": [
+  { "npc": "toby", "text": "Oi! Você também veio para o torneio?" },
+  { "npc": "toby", "text": "A cidade reuniu os melhores aventureiros daqui. São 32 participantes, cada um com seus monstros!" },
+  { "npc": "bento", "text": "Funciona assim: quem vence avança na chave. Primeira rodada, oitavas, quartas, semifinal e, então, a grande final." },
+  { "npc": "faisca", "text": "Tem luta acontecendo na cidade inteira! No fim, só uma pessoa leva o prêmio." },
+  { "npc": "lina", "text": "Saiu o sorteio! A sua primeira luta é contra o Toby. Boa sorte!" }
+ ],
+ "fights": [
+  {
+   "before": [{ "npc": "toby", "text": "Que coragem, viajar para enfrentar aquele mal! Mas primeiro você passa por mim. {monstro} parece forte… vamos ver!" }],
+   "again": ["Revanche? Claro! Eu estava esperando.", "De novo? Gostei da sua coragem!"],
+   "win": ["Uau, você luta bem! Agora vou torcer por você nas oitavas."],
+   "lose": ["Foi por pouco! Experimente trocar quem começa lutando.", "Calma, acontece! Foque mais um pouco e volte mais forte."]
+  },
+  {
+   "before": [{ "npc": "lina", "text": "Metade da chave já foi para casa. Meus monstros são calmos, mas não se engane: eles aguentam bastante!" }],
+   "again": ["Que bom que você voltou! Vamos mais uma vez.", "Respire fundo. Quando quiser, começamos."],
+   "win": ["Que luta linda! Você está nas quartas de final."],
+   "lose": ["Monstros de fogo dão trabalho aos meus de natureza. Fica a dica!", "Quase! Olhe os elementos antes de escolher quem começa."]
+  },
+  {
+   "before": [{ "npc": "bento", "text": "Só restam oito na chave. Pescar me ensinou uma coisa: quem tem paciência vence. Vamos ver a sua." }],
+   "again": ["Voltou? Paciência é metade da vitória.", "A água continua no mesmo lugar, e eu também. Vamos lá!"],
+   "win": ["Que pescaria! Desta vez, o peixe fui eu. Boa sorte na semifinal."],
+   "lose": ["Sem pressa. Monstros elétricos se dão bem contra os meus de água.", "Hoje a maré estava comigo. Treine e tente de novo."]
+  },
+  {
+   "before": [
+    { "npc": "faisca", "text": "Semifinal! Espera… você está bem mais forte do que quando chegou à cidade!" },
+    { "npc": "faisca", "text": "O quê? Você treinou por {foco}?! Então eu vou ter que usar tudo o que tenho!", "needsFocus": true }
+   ],
+   "again": ["Troquei umas engrenagens e estou com tudo. Vamos!", "Mais uma? Meus monstros estão carregados!"],
+   "win": ["Curto-circuito! Você está na final. Mostre para todo mundo do que é capaz!"],
+   "lose": ["Meus monstros são rápidos. Alguém que aguente pancada pode ajudar!", "Monstros de terra seguram bem a eletricidade. Pense nisso!"]
+  },
+  {
+   "before": [
+    { "npc": "toby", "text": "É a final! Eram 32 e agora só restam vocês dois. A cidade inteira está olhando!" },
+    { "npc": "finalista", "text": "Então é você de quem todos estão falando. Mostre do que é capaz." }
+   ],
+   "again": ["Ainda de pé? Ótimo. Vamos terminar isso.", "A cidade quer ver mais uma luta."],
+   "win": ["Você mereceu este título."],
+   "lose": ["Você chegou longe. Ajuste a equipe e volte.", "Ainda não. Mas falta pouco."]
+  }
+ ],
+ "champion": [
+  { "npc": "lina", "text": "Você venceu o torneio! Foram cinco lutas, e nenhuma foi fácil." },
+  { "npc": "toby", "text": "Eu sabia! Bom… eu torcia. Este prêmio é seu, e a cidade inteira vai se lembrar de você." }
+ ]
+}

@@ -2,6 +2,7 @@
   "name": "MonCards",
   "short_name": "MonCards",
   "start_url": "./index.html",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#06284d",
   "theme_color": "#06284d",

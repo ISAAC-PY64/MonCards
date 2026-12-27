@@ -1,0 +1,286 @@
+{
+ "_aviso": "Pessoas de exemplo, só para a versão de teste no computador do dono. No app publicado, os amigos vêm do servidor.",
+ "start": {
+  "friends": [
+   "bia_estuda",
+   "leo_foca",
+   "nina_livros",
+   "duda_mapa"
+  ],
+  "incoming": [
+   "rafa_quimica"
+  ],
+  "received": [
+   {
+    "username": "bia_estuda",
+    "cheer": "foco"
+   }
+  ]
+ },
+ "people": [
+  {
+   "username": "bia_estuda",
+   "profile": {
+    "monster": "Sylvi",
+    "variant": "2",
+    "level": 12
+   },
+   "streak": 34,
+   "level": 6,
+   "totalMinutes": 2890,
+   "weekMinutes": 310,
+   "todayMinutes": 60,
+   "stop": 25,
+   "platinums": 3,
+   "team": [
+    {
+     "monsterId": "Sylvi",
+     "level": 9,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Nébulo",
+     "level": 8,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Terrak",
+     "level": 8,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "leo_foca",
+    "nina_livros",
+    "duda_mapa",
+    "tom_medicina"
+   ]
+  },
+  {
+   "username": "leo_foca",
+   "profile": {
+    "monster": "Ignis",
+    "variant": "3",
+    "level": 7
+   },
+   "streak": 5,
+   "level": 5,
+   "totalMinutes": 940,
+   "weekMinutes": 175,
+   "todayMinutes": 25,
+   "stop": 15,
+   "platinums": 0,
+   "team": [
+    {
+     "monsterId": "Ignis",
+     "level": 6,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Voltik",
+     "level": 5,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "bia_estuda",
+    "rafa_quimica",
+    "lu_idiomas"
+   ]
+  },
+  {
+   "username": "nina_livros",
+   "profile": {
+    "monster": "Aquilo",
+    "variant": "1",
+    "level": 5
+   },
+   "streak": 12,
+   "level": 4,
+   "totalMinutes": 615,
+   "weekMinutes": 240,
+   "todayMinutes": 0,
+   "stop": 9,
+   "platinums": 1,
+   "team": [
+    {
+     "monsterId": "Aquilo",
+     "level": 5,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Terrak",
+     "level": 4,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "bia_estuda",
+    "duda_mapa",
+    "caio_provas"
+   ]
+  },
+  {
+   "username": "duda_mapa",
+   "profile": {
+    "monster": "Voltik",
+    "variant": "3",
+    "level": 3
+   },
+   "streak": 0,
+   "level": 3,
+   "totalMinutes": 260,
+   "weekMinutes": 45,
+   "todayMinutes": 0,
+   "stop": 6,
+   "platinums": 0,
+   "team": [
+    {
+     "monsterId": "Voltik",
+     "level": 3,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Sylvi",
+     "level": 3,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "bia_estuda",
+    "nina_livros"
+   ]
+  },
+  {
+   "username": "tom_medicina",
+   "profile": {
+    "monster": "Costantheon",
+    "variant": "3",
+    "level": 18
+   },
+   "streak": 61,
+   "level": 6,
+   "totalMinutes": 5720,
+   "weekMinutes": 520,
+   "todayMinutes": 90,
+   "stop": 33,
+   "platinums": 9,
+   "team": [
+    {
+     "monsterId": "Costantheon",
+     "level": 13,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Glacius",
+     "level": 12,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Magmor",
+     "level": 12,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "bia_estuda",
+    "rafa_quimica"
+   ]
+  },
+  {
+   "username": "rafa_quimica",
+   "profile": {
+    "monster": "Nébulo",
+    "variant": "3",
+    "level": 6
+   },
+   "streak": 8,
+   "level": 5,
+   "totalMinutes": 870,
+   "weekMinutes": 150,
+   "todayMinutes": 15,
+   "stop": 14,
+   "platinums": 0,
+   "team": [
+    {
+     "monsterId": "Nébulo",
+     "level": 6,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Ignis",
+     "level": 5,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "leo_foca",
+    "tom_medicina",
+    "lu_idiomas"
+   ]
+  },
+  {
+   "username": "lu_idiomas",
+   "profile": {
+    "monster": "Polektor",
+    "variant": "1",
+    "level": 9
+   },
+   "streak": 19,
+   "level": 6,
+   "totalMinutes": 1980,
+   "weekMinutes": 205,
+   "todayMinutes": 0,
+   "stop": 22,
+   "platinums": 2,
+   "team": [
+    {
+     "monsterId": "Polektor",
+     "level": 8,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Bronti",
+     "level": 7,
+     "cardIds": []
+    },
+    {
+     "monsterId": "Cryon",
+     "level": 7,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "leo_foca",
+    "rafa_quimica",
+    "caio_provas"
+   ]
+  },
+  {
+   "username": "caio_provas",
+   "profile": {
+    "monster": "Glacius",
+    "variant": "2",
+    "level": 2
+   },
+   "streak": 2,
+   "level": 2,
+   "totalMinutes": 95,
+   "weekMinutes": 60,
+   "todayMinutes": 20,
+   "stop": 2,
+   "platinums": 0,
+   "team": [
+    {
+     "monsterId": "Glacius",
+     "level": 2,
+     "cardIds": []
+    }
+   ],
+   "friends": [
+    "nina_livros",
+    "lu_idiomas"
+   ]
+  }
+ ]
+}

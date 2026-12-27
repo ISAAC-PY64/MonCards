@@ -1,0 +1,151 @@
+// Edge Function "moncards2": única porta de entrada para o progresso do MonCards2.
+// Separada da função "game" de propósito: uma falha aqui não atinge o MonCards.
+// As regras são cópias de MonCards2/rules e MonCards2/data (npm run sync).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { DEFAULT_ALLOWED_ORIGINS } from '../game/origins.ts';
+import '../_shared/moncards2/numbers.js';
+import '../_shared/moncards2/engine.js';
+import '../_shared/moncards2/game.js';
+import '../_shared/moncards2/server.js';
+import monsters from '../_shared/moncards2/data/monsters.json' with { type: 'json' };
+import abilities from '../_shared/moncards2/data/abilities.json' with { type: 'json' };
+import cards from '../_shared/moncards2/data/cards.json' with { type: 'json' };
+import elements from '../_shared/moncards2/data/elements.json' with { type: 'json' };
+import rules from '../_shared/moncards2/data/combat_rules.json' with { type: 'json' };
+import battleEffects from '../_shared/moncards2/data/battle_effects.json' with { type: 'json' };
+import region from '../_shared/moncards2/data/region-1.json' with { type: 'json' };
+
+// deno-lint-ignore no-explicit-any
+const Server = (globalThis as any).MC2Server;
+const data = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region };
+
+// Chave de servidor: a antiga (service_role) ou a primeira chave secreta nova. Nunca sai da função.
+function serverKey(): string {
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (legacy) return legacy;
+  try {
+    const first = Object.values(JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')).find(value => typeof value === 'string');
+    if (first) return first as string;
+  } catch { /* formato inesperado: cai no erro abaixo */ }
+  throw new Error('Chave de servidor do Supabase ausente na Edge Function.');
+}
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || DEFAULT_ALLOWED_ORIGINS.join(',') || '*').split(',').map(origin => origin.trim()).filter(Boolean);
+
+function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get('origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes('*') ? '*' : ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': request.headers.get('access-control-request-headers') || 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin, Access-Control-Request-Headers'
+  };
+}
+
+const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict' });
+
+// deno-lint-ignore no-explicit-any
+function check<T>(result: { data: T; error: any }): T {
+  if (result.error) {
+    if (result.error.code === '23505') throw conflict();
+    // Conta sem perfil: o cadastro do MonCards precisa ser concluído antes.
+    if (result.error.code === '23503') throw new Server.ServerError('Crie seu perfil antes de jogar.', 'no_profile');
+    throw new Error(`Banco de dados: ${result.error.message || result.error}`);
+  }
+  return result.data;
+}
+
+const store = {
+  async getState(userId: string) {
+    const row = check(await admin.from('mc2_state').select('state, version').eq('user_id', userId).maybeSingle());
+    return row ? { state: row.state, version: Number(row.version) } : null;
+  },
+  async createState(userId: string, state: unknown) {
+    check(await admin.from('mc2_state').insert({ user_id: userId, state }));
+  },
+  async saveState(userId: string, state: unknown, version: number) {
+    const rows = check(await admin.from('mc2_state').update({ state, version: version + 1, updated_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('version', version).select('version'));
+    if (!rows?.length) throw conflict();
+  },
+  async people(ids: string[]) {
+    const [profiles, states] = await Promise.all([
+      admin.from('profiles').select('user_id, username, display_name').in('user_id', ids).then(check),
+      admin.from('mc2_state').select('user_id, state').in('user_id', ids).then(check)
+    ]);
+    const byId = new Map((states || []).map(row => [row.user_id, row.state]));
+    return (profiles || []).map(row => ({ userId: row.user_id, username: row.username, displayName: row.display_name, state: byId.get(row.user_id) || null }));
+  },
+  async personByUsername(username: string) {
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return null;
+    const row = check(await admin.from('profiles').select('user_id, username, display_name').eq('username', username).maybeSingle());
+    return row ? { userId: row.user_id, username: row.username, displayName: row.display_name } : null;
+  },
+  async friendships(userId: string) {
+    return check(await admin.from('friendships').select('requester_id, addressee_id, status').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)) || [];
+  },
+  async cheers(userId: string, since: string) {
+    return check(await admin.from('mc2_cheers').select('from_id, to_id, day, cheer').or(`from_id.eq.${userId},to_id.eq.${userId}`)
+      .gte('day', since).order('created_at', { ascending: false }).limit(300)) || [];
+  },
+  async addCheer({ from, to, day, cheer }: { from: string; to: string; day: string; cheer: string }) {
+    check(await admin.from('mc2_cheers').insert({ from_id: from, to_id: to, day, cheer }));
+  },
+  async duels(userId: string) {
+    return check(await admin.from('mc2_duels').select('low_id, high_id, low_wins, high_wins').or(`low_id.eq.${userId},high_id.eq.${userId}`)) || [];
+  },
+  async addDuel(winnerId: string, loserId: string) {
+    check(await admin.rpc('mc2_add_duel', { p_winner: winnerId, p_loser: loserId }));
+  }
+};
+
+function randomInt(max: number) {
+  if (!Number.isSafeInteger(max) || max < 1 || max > 0x100000000) throw new Error('Intervalo aleatório inválido.');
+  const buffer = new Uint32Array(1);
+  const ceiling = Math.floor(0x100000000 / max) * max;
+  do crypto.getRandomValues(buffer); while (buffer[0] >= ceiling);
+  return buffer[0] % max;
+}
+
+// Mesma validação da função "game": assinatura do token e, se não der, consulta ao Auth.
+async function authenticatedUserId(token: string): Promise<string | null> {
+  if (!token) return null;
+  // deno-lint-ignore no-explicit-any
+  const auth = admin.auth as any;
+  if (typeof auth.getClaims === 'function') {
+    try {
+      const { data: found, error } = await auth.getClaims(token);
+      const claims = found?.claims;
+      if (!error && claims?.role === 'authenticated' && typeof claims.sub === 'string' && UUID.test(claims.sub)) return claims.sub;
+      if (!error && claims) return null;
+    } catch { /* cai no getUser */ }
+  }
+  const { data: found, error } = await admin.auth.getUser(token);
+  return !error && found?.user?.id ? found.user.id : null;
+}
+
+Deno.serve(async request => {
+  const headers = { ...corsHeaders(request), 'Content-Type': 'application/json' };
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+  if (request.method === 'OPTIONS') return new Response('ok', { headers });
+  if (request.method !== 'POST') return answer({ ok: false, error: 'Método não permitido.' }, 405);
+
+  let action: unknown;
+  try {
+    const userId = await authenticatedUserId((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
+    if (!userId) return answer({ ok: false, code: 'unauthorized', error: 'Sua sessão expirou. Entre novamente.' }, 401);
+    let body: { action?: unknown; payload?: unknown };
+    try { body = await request.json(); } catch { return answer({ ok: false, code: 'invalid', error: 'Pedido inválido.' }, 400); }
+    action = body?.action;
+    const result = await Server.handleAction(store, userId, action, body?.payload, { now: Date.now(), data, randomInt, uuid: () => crypto.randomUUID() });
+    return answer({ ok: true, ...result });
+  } catch (error) {
+    // deno-lint-ignore no-explicit-any
+    const failure = error as any;
+    if (failure?.name === 'ServerError') return answer({ ok: false, code: failure.code, error: failure.message });
+    console.error('moncards2: erro inesperado', action, failure);
+    return answer({ ok: false, code: 'server', error: 'Erro no servidor. Tente novamente em instantes.' }, 500);
+  }
+});

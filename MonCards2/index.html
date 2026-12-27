@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#041a35">
+  <meta name="robots" content="noindex">
+  <title>MonCards2</title>
+  <!-- As artes, as cartas e os efeitos da arena são os mesmos arquivos do MonCards, só lidos. -->
+  <base href="../MonCards/">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="monster-cards.css">
+  <link rel="stylesheet" href="battle.css">
+  <link rel="stylesheet" href="visual.css">
+  <link rel="stylesheet" href="../MonCards2/css/mc2.css?v=1">
+</head>
+<body class="mc2">
+  <div id="hud"></div>
+  <main id="app"><p class="mc2-loading" role="status">Carregando…</p></main>
+  <nav id="tabs" aria-label="Seções"></nav>
+  <dialog id="sheet" class="sheet"></dialog>
+  <div id="battle-stage-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="js/backend.js"></script>
+  <script src="monster-card.js"></script>
+  <script src="js/battle-particles.js"></script>
+  <script src="js/battle-effects.js"></script>
+  <script src="js/battle-animator.js"></script>
+  <script src="../MonCards2/rules/numbers.js?v=1"></script>
+  <script src="../MonCards2/rules/engine.js?v=1"></script>
+  <script src="../MonCards2/rules/game.js?v=1"></script>
+  <script src="../MonCards2/rules/server.js?v=1"></script>
+  <script src="../MonCards2/js/local.js?v=1"></script>
+  <script src="../MonCards2/js/net.js?v=1"></script>
+  <script src="../MonCards2/js/map.js?v=1"></script>
+  <script src="../MonCards2/js/arena.js?v=1"></script>
+  <script src="../MonCards2/js/amigos.js?v=1"></script>
+  <script src="../MonCards2/js/app.js?v=1"></script>
+</body>
+</html>

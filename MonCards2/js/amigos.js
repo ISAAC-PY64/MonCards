@@ -1,0 +1,219 @@
+'use strict';
+
+// Aba Amigos do MonCards2: perfil, lista, ranking de foco da semana, torcida e duelos.
+// Os amigos são os mesmos do MonCards. No computador do dono, são as pessoas de exemplo de data/pessoas-teste.json.
+// A equipe de outra pessoa nunca aparece antes da luta: só o monstro que ela escolheu para o perfil.
+
+const ELEMENT_COLORS = { Fogo: '#ff7a3c', Água: '#4bb4ff', Natureza: '#7fd257', Elétrico: '#ffd23f', Terra: '#d6a06a', Gelo: '#8fe3ff', Normal: '#e9dcc0' };
+const social = () => App.social;
+const cardArt = profile => MonCardsMonsterCard.cardImageFor(def(profile.monster), 'jovem', profile.variant);
+const faceUrl = (monster, variant) => `../MonCards2/art/rostos/${monster}-${variant}.webp`;
+const avatarHtml = (profile, extra = '') => (!profile || !def(profile.monster) ? `<span class="avatar is-empty ${extra}" style="--ring:#8fa6c2">${icon('friends')}</span>` : `<span class="avatar ${extra}" style="--ring:${ELEMENT_COLORS[def(profile.monster).element]}"><img src="${esc(faceUrl(profile.monster, profile.variant))}" alt="" loading="lazy"></span>`);
+const daysText = count => `${count} ${count === 1 ? 'dia' : 'dias'}`;
+
+function meAsPerson() {
+  const state = App.state;
+  const today = context().today;
+  const profile = G.profileOf(state);
+  return {
+    username: 'você', me: true, started: true, streakDays: state.streak, focus50: state.totalMinutes >= 3000, streak: G.streakNow(state, context()), level: G.playerLevel(state.xp), totalMinutes: state.totalMinutes,
+    weekMinutes: G.minutesThisWeek(state, today), todayMinutes: G.minutesToday(state, today),
+    profile: { ...profile, level: Math.max(...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) },
+    stop: Math.max(0, ...Object.entries(state.stops).filter(([, item]) => item.done).map(([id]) => Number(id))),
+    platinums: Object.values(state.stops).filter(item => item.platinum).length
+  };
+}
+const personOf = name => (name === 'você' ? meAsPerson() : [App.person, ...social().friends, ...social().incoming, ...social().sent].find(person => person?.username === name));
+const nameHtml = person => (person.me ? 'Você' : `<b class="name" translate="no">${esc(person.displayName)}</b>`);
+const duoWith = person => G.duoStreak(App.state.streak, person.streakDays, context().yesterday);
+// Duplas que já garantiram o dia de hoje, da maior para a menor.
+const duosToday = () => { const today = context().today; return (App.state.streak.lastDate !== today ? [] : social().friends.filter(person => person.started && person.streakDays.lastDate === today)).map(person => ({ person, count: duoWith(person) })).filter(duo => duo.count).sort((a, b) => b.count - a.count); };
+
+// Atualiza a lista sem bloquear a tela; se falhar, fica a última que chegou.
+async function refreshSocial() {
+  if (App.busy) return;
+  try { receive({ social: (await Net.act('social')).social }); } catch { return; }
+  if (App.view === 'amigos' && !App.person && !App.sheet && !App.state.focus && document.activeElement?.id !== 'friendName') { const y = scrollY; render(); scrollTo(0, y); }
+}
+
+async function openPerson(username, { keep = false } = {}) {
+  const answer = await ask(() => Net.act('person', { username }));
+  if (!answer) return;
+  if (!keep) App.people.push(username);
+  App.view = 'amigos';
+  App.person = answer.person;
+  if (App.sheet) closeSheet(); else render();
+}
+
+// ---------- lista ----------
+
+function friendsHtml() {
+  if (App.person) return personHtml(App.person);
+  const me = meAsPerson();
+  const { friends, incoming, sent, received } = social();
+  const list = [...friends].sort((a, b) => b.started - a.started || (b.todayMinutes > 0) - (a.todayMinutes > 0) || (b.streak || 0) - (a.streak || 0));
+  return `<section class="friends"><h1>Amigos</h1>
+    ${heroHtml(me, '<button class="btn hero-edit" type="button" data-act="edit-profile">Trocar monstro</button>')}
+    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}
+    ${incoming.length ? `<h2>Convites</h2>${incoming.map(person => `<article class="friend-row is-invite"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile)}<span>${nameHtml(person)}<small>quer fazer amizade com você</small></span></button>
+      <div class="friend-answer"><button class="btn gold" type="button" data-act="answer" data-id="${esc(person.userId)}" data-accept="1">Aceitar</button><button class="btn alt" type="button" data-act="answer" data-id="${esc(person.userId)}">Recusar</button></div></article>`).join('')}` : ''}
+    ${podiumHtml([me, ...list.filter(person => person.started)])}
+    <h2>Seus amigos <small>${list.length}</small></h2>
+    ${list.length ? `<div class="friend-list">${list.map(friendRow).join('')}</div>` : '<p class="muted">Adicione alguém pelo nome de usuário. Quem já é seu amigo no MonCards aparece aqui sozinho.</p>'}
+    <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" required><button class="btn gold">Convidar</button></div>
+      ${sent.length ? `<small>Convites enviados: <span translate="no">${sent.map(person => esc(person.displayName)).join(', ')}</span></small>` : ''}</form>
+    ${Net.mode === 'local' ? '<p class="friends-note">Versão de teste: estas pessoas são exemplos.</p>' : ''}</section>`;
+}
+
+function friendRow(person) {
+  if (!person.started) return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml()}<span>${nameHtml(person)}<small>Ainda não começou o MonCards2</small></span></button></article>`;
+  const duo = duoWith(person);
+  return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.todayMinutes ? 'is-active' : '')}
+      <span>${nameHtml(person)}<small>${person.todayMinutes ? 'Já focou hoje' : 'Ainda não focou hoje'}</small>${duo ? `<small class="duo-tag">Em dupla: ${daysText(duo)}</small>` : ''}</span>
+      <span class="friend-streak ${person.streak ? '' : 'is-off'}" aria-label="Sequência de ${daysText(person.streak)}">${FLAME}<b>${person.streak}</b></span></button></article>`;
+}
+
+// Pódio do foco da semana: os três primeiros em destaque e os outros em lista.
+function podiumHtml(people) {
+  const order = [...people].sort((a, b) => b.weekMinutes - a.weekMinutes);
+  if (order.length < 3) return '';
+  const place = (person, index) => `<li class="place-${index + 1} ${person.me ? 'is-me' : ''}"><button type="button" ${person.me ? 'data-act="edit-profile"' : `data-person="${esc(person.username)}"`} aria-label="${index + 1}º lugar: ${esc(person.displayName || 'você')}, ${formatDuration(person.weekMinutes)}">${index ? '' : `<i class="podium-crown">${icon('crown')}</i>`}${avatarHtml(person.profile)}<b class="name">${nameHtml(person)}</b><span class="podium-step"><strong>${index + 1}</strong><small>${formatDuration(person.weekMinutes)}</small></span></button></li>`;
+  return `<section class="podium-panel"><h2>Foco da semana</h2><ol class="podium">${[1, 0, 2].map(index => place(order[index], index)).join('')}</ol>
+    ${order.length > 3 ? `<ol class="podium-rest" start="4">${order.slice(3, 10).map((person, index) => `<li class="${person.me ? 'is-me' : ''}"><i>${index + 4}</i>${avatarHtml(person.profile)}<b class="name">${nameHtml(person)}</b><span>${formatDuration(person.weekMinutes)}</span></li>`).join('')}</ol>` : ''}</section>`;
+}
+
+// ---------- perfil ----------
+
+function heroHtml(person, actions = '') {
+  const monster = def(person.profile.monster);
+  return `<header class="hero" style="--ring:${ELEMENT_COLORS[monster.element]}"><img class="hero-art" src="./Assets/${esc(cardArt(person.profile).replace(/^\.\/Assets\//, ''))}" alt="${esc(monster.name)}">
+    <span class="hero-monster">${elementIcon(monster.element)} ${esc(monster.name)} <small>Nível ${person.profile.level}</small></span>
+    <div class="hero-id">${avatarHtml(person.profile, 'is-big')}<div><h2>${nameHtml(person)}</h2><p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p></div>${actions}</div></header>`;
+}
+
+function personHtml(person) {
+  const state = social();
+  const friend = person.relation === 'friend';
+  const invited = person.relation === 'incoming';
+  const score = state.duels[person.username] || { wins: 0, losses: 0 };
+  const cheered = state.cheered.includes(person.username);
+  const invite = invited ? `<button class="btn gold" type="button" data-act="answer" data-id="${esc(person.userId)}" data-accept="1">Aceitar convite</button>`
+    : person.relation === 'sent' ? '<p class="muted">Convite enviado.</p>'
+    : `<button class="btn gold" type="button" data-act="invite" data-name="${esc(person.username)}">${icon('plus')} Convidar</button>`;
+  const back = `<button class="friends-back" type="button" data-act="person-back">${icon('back')} Voltar</button>`;
+  const remove = friend ? `<button class="friends-remove" type="button" data-act="ask-remove" data-name="${esc(person.username)}">Desfazer amizade</button>` : '';
+  if (!person.started) return `<section class="friends">${back}<div class="person-new">${avatarHtml(null, 'is-big')}<h1>${nameHtml(person)}</h1><p>Ainda não começou o MonCards2. Quando começar, o monstro e a sequência aparecem aqui.</p>${friend ? '' : invite}</div>${remove}</section>`;
+  const part = C.region.parts.find(item => item.id === G.stopById(C.region, person.stop).part);
+  const cup = C.region.stops.find(stop => stop.kind === 'tournament').id;
+  const badges = [person.stop >= cup && ['trophy', 'Venceu o torneio da cidade'], person.streak >= 30 && ['flame', '30 dias seguidos'], person.platinums && ['gem', `${person.platinums} ${person.platinums === 1 ? 'platina' : 'platinas'}`], person.focus50 && ['clock', '50 horas de foco']].filter(Boolean);
+  const symbol = { flame: FLAME, gem: GEM };
+  const actions = friend
+    ? `<button class="btn gold" type="button" data-act="open-duel" data-name="${esc(person.username)}">${icon('swords')} Duelar</button><button class="btn" type="button" data-act="open-cheer" data-name="${esc(person.username)}" ${cheered ? 'disabled' : ''}>${icon('heart')} ${cheered ? 'Você já torceu hoje' : 'Torcer'}</button>`
+    : invite;
+  const others = person.friends;
+  return `<section class="friends">${back}
+    ${heroHtml(person)}<div class="person-actions">${actions}</div>
+    <dl class="person-stats"><div><dt>Nível</dt><dd>${person.level}</dd></div>${friend ? `<div><dt>Esta semana</dt><dd>${formatDuration(person.weekMinutes)}</dd></div><div><dt>Foco total</dt><dd>${Math.floor(person.totalMinutes / 60)} h</dd></div>` : ''}<div><dt>No mapa</dt><dd>${esc(part.name)}<small>${person.stop ? `Parada ${person.stop}` : 'No começo'}</small></dd></div></dl>
+    ${badges.length ? `<h2>Conquistas</h2><ul class="badges">${badges.map(([name, text]) => `<li>${symbol[name] || icon(name)}<span>${text}</span></li>`).join('')}</ul>` : ''}
+    ${friend ? duoHtml(person) : ''}
+    ${friend ? `<h2>Duelos entre vocês</h2><div class="versus">${avatarHtml(G.profileOf(App.state))}<b>${score.wins}</b><span>×</span><b>${score.losses}</b>${avatarHtml(person.profile)}</div>` : ''}
+    <h2>Amigos <small>${person.friendCount}</small></h2>
+    ${friend ? `<ul class="friend-grid">${others.map(other => `<li><button type="button" ${other.me ? 'disabled' : `data-person="${esc(other.username)}"`}>${avatarHtml(other.profile)}${other.me ? '<b class="name">Você</b>' : nameHtml(other)}<small>${FLAME}${other.streak || 0}</small></button></li>`).join('')}</ul>` : '<p class="muted">Vocês precisam ser amigos para ver esta lista.</p>'}
+    ${remove}</section>`;
+}
+
+// Sequência em dupla: cresce nos dias em que os dois focam o mínimo da sequência.
+function duoHtml(person) {
+  const goal = N.focus.streakMinutes;
+  const count = duoWith(person);
+  const missing = goal - G.minutesToday(App.state, context().today);
+  const theyDid = person.todayMinutes >= goal;
+  const name = nameHtml(person);
+  const text = missing <= 0 && theyDid ? 'O dia de hoje já está garantido!'
+    : missing <= 0 ? `Você já fez a sua parte. Falta ${name} chegar a ${goal} minutos hoje.`
+    : theyDid ? `${name} já fez a parte de hoje. ${missing === 1 ? 'Falta 1 minuto seu' : `Faltam ${missing} minutos seus`}.`
+    : `Foquem ${goal} minutos cada um no mesmo dia para a sequência crescer.`;
+  const side = (profile, done) => `<span class="duo-side ${done ? 'is-done' : ''}">${avatarHtml(profile, 'is-big')}${done ? `<i>${icon('check')}</i>` : ''}</span>`;
+  return `<h2>Sequência em dupla</h2><div class="duo ${count ? '' : 'is-off'}"><div class="duo-pair">${side(G.profileOf(App.state), missing <= 0)}<div class="duo-count">${FLAME}<b>${count}</b><small>${count === 1 ? 'dia' : 'dias'}</small></div>${side(person.profile, theyDid)}</div><p>${text}</p></div>`;
+}
+
+// ---------- janelas ----------
+
+function profileSheet(sheet) {
+  const owned = [...new Set(App.state.monsters.map(monster => monster.id))];
+  const { monster, variant } = sheet;
+  return `${closeButton}<header class="sheet-head"><h2>Seu monstro</h2><small>Ele aparece no seu perfil, e o rosto dele é o seu ícone.</small></header>
+    <div class="pick-preview"><img src="./Assets/${esc(cardArt({ monster, variant }).replace(/^\.\/Assets\//, ''))}" alt="">${avatarHtml({ monster, variant }, 'is-big')}</div>
+    <h3>Monstro</h3><div class="pick-row">${owned.map(id => `<button type="button" data-act="pick-monster" data-id="${esc(id)}" aria-pressed="${id === monster}">${avatarHtml({ monster: id, variant: id === monster ? variant : '1' })}<small>${esc(def(id).name)}</small></button>`).join('')}</div>
+    <h3>Carta</h3><div class="pick-row is-cards">${def(monster).variants.map((item, index) => `<button type="button" data-act="pick-variant" data-id="${esc(item.id)}" aria-pressed="${item.id === variant}" aria-label="Carta ${index + 1}">${avatarHtml({ monster, variant: item.id }, 'is-big')}</button>`).join('')}</div>
+    <button class="btn gold big" type="button" data-act="save-profile">Usar este</button>`;
+}
+
+const cheerSheet = ({ name }) => `${closeButton}<header class="sheet-head"><h2>Torcer</h2></header>${avatarHtml(personOf(name).profile, 'is-big')}<p>Mande uma mensagem para ${nameHtml(personOf(name))}. Dá para mandar uma por dia.</p>
+    <div class="cheer-picks">${N.cheers.map(item => `<button class="btn" type="button" data-act="cheer" data-name="${esc(name)}" data-cheer="${item.id}">${esc(item.text)}</button>`).join('')}</div>`;
+
+function duelSheet({ name }) {
+  const person = personOf(name);
+  return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header><div class="versus is-duel">${avatarHtml(G.profileOf(App.state), 'is-big')}<span>×</span>${avatarHtml(person.profile, 'is-big')}</div>
+    <p>Luta contra a equipe de ${nameHtml(person)}, com o mesmo número de monstros dos dois lados. É grátis e sem prêmio: só conta no placar entre vocês.</p>
+    <h3>Sua equipe <small>o primeiro começa lutando</small></h3>${teamOrderHtml()}<button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button>`;
+}
+
+const unfriendSheet = ({ name }) => `<header class="sheet-head"><h2>Desfazer amizade?</h2></header><p>${nameHtml(personOf(name))} sai da sua lista, e você sai da lista dessa pessoa. Vale também para o MonCards.</p>
+    <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-act="remove-friend" data-name="${esc(name)}">Desfazer</button></div>`;
+
+// ---------- ações ----------
+
+// Convites e amizades são os mesmos do MonCards. Depois de cada mudança, a lista é buscada de novo.
+async function friendAction(action, payload, message) {
+  const answer = await ask(async () => {
+    const result = await Net.friend(action, payload);
+    return { ...await Net.act('social'), result };
+  });
+  if (!answer) return false;
+  toast(typeof message === 'function' ? message(answer.result) : message);
+  return true;
+}
+async function addFriend(username) {
+  if (!await friendAction('request', { username }, result => (result.status === 'accepted' ? 'Agora vocês são amigos!' : 'Convite enviado.'))) return;
+  if (App.person) return openPerson(App.person.username, { keep: true });
+  render();
+}
+
+const friendHandlers = {
+  async 'person-back'() {
+    App.people.pop();
+    const last = App.people.at(-1);
+    App.person = null;
+    if (last) await openPerson(last, { keep: true });
+    if (!App.person) { App.people = []; render(); }
+  },
+  'edit-profile'() { openSheet('icone', { ...G.profileOf(App.state) }); },
+  'pick-monster'(data) { if (App.sheet.monster !== data.id) Object.assign(App.sheet, { monster: data.id, variant: '1' }); drawSheet(); },
+  'pick-variant'(data) { App.sheet.variant = data.id; drawSheet(); },
+  async 'save-profile'() { if (await act('profile.set', { monster: App.sheet.monster, variant: App.sheet.variant })) closeSheet(); },
+  invite: data => addFriend(data.name),
+  async answer(data) {
+    if (!await friendAction(data.accept ? 'accept' : 'decline', { userId: data.id }, data.accept ? 'Agora vocês são amigos!' : 'Convite recusado.')) return;
+    if (App.person) return openPerson(App.person.username, { keep: true });
+    render();
+  },
+  'open-cheer'(data) { openSheet('torcer', { name: data.name }); },
+  async cheer(data) { if (await act('friend.cheer', { username: data.name, cheer: data.cheer })) { social().cheered.push(data.name); closeSheet(); toast('Torcida enviada!'); } },
+  'open-duel'(data) { openSheet('duelo', { name: data.name }); },
+  'ask-remove'(data) { openSheet('desfazer', { name: data.name }); },
+  async 'remove-friend'(data) { if (await friendAction('remove', { userId: personOf(data.name).userId }, 'Amizade desfeita.')) { App.people = []; App.person = null; closeSheet(); } },
+  async duel(data) {
+    const result = await act('friend.duel', { username: data.name });
+    if (!result) return;
+    social().duels[data.name] = result.score;
+    $('#sheet').close();
+    App.sheet = null;
+    openBattle({
+      result: result.battle, title: `Duelo · ${personOf(data.name).displayName}`,
+      resultHtml: `<div class="versus">${avatarHtml(G.profileOf(App.state))}<b>${result.score.wins}</b><span>×</span><b>${result.score.losses}</b>${avatarHtml(personOf(data.name).profile)}</div>`,
+      actionsHtml: `<button class="btn gold" type="button" data-act="rematch" data-name="${esc(data.name)}">Revanche</button><button class="btn alt" type="button" data-act="leave">Voltar</button>`
+    });
+  },
+  rematch(data) { App.pending.push(['duelo', { name: data.name }]); leaveBattle(); }
+};

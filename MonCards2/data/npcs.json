@@ -1,0 +1,62 @@
+{
+ "npcs": [
+  {
+   "id": "toby",
+   "name": "Toby",
+   "image": "Characters/toby.webp",
+   "face": "Characters/toby-rosto.webp",
+   "monsters": [
+    "Polektor",
+    "Bronti",
+    "Terrak"
+   ]
+  },
+  {
+   "id": "lina",
+   "name": "Lina",
+   "image": "Characters/lina.webp",
+   "face": "Characters/lina-rosto.webp",
+   "monsters": [
+    "Sylvi",
+    "Nébulo",
+    "Bronti"
+   ]
+  },
+  {
+   "id": "bento",
+   "name": "Bento",
+   "image": "Characters/bento.webp",
+   "face": "Characters/bento-rosto.webp",
+   "monsters": [
+    "Aquilo",
+    "Nébulo",
+    "Cryon"
+   ]
+  },
+  {
+   "id": "faisca",
+   "name": "Faísca",
+   "image": "Characters/faisca.webp",
+   "face": "Characters/faisca-rosto.webp",
+   "monsters": [
+    "Voltik",
+    "Zaptor",
+    "Magmor"
+   ]
+  },
+  {
+   "id": "finalista",
+   "name": "Finalista",
+   "image": null,
+   "face": null,
+   "monsters": [
+    "Glacius",
+    "Ignis",
+    "Magmor",
+    "Cryon",
+    "Granito",
+    "Terrak"
+   ]
+  }
+ ]
+}

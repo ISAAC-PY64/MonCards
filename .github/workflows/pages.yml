@@ -44,6 +44,9 @@ jobs:
       - name: Type-check the Edge Function
         working-directory: supabase/functions/game
         run: deno check index.ts
+      - name: Type-check the MonCards2 function
+        working-directory: supabase/functions/moncards2
+        run: deno check index.ts
       - name: Run Deno runtime test
         working-directory: supabase/functions/tests
         run: deno test modules_test.ts
@@ -83,6 +86,8 @@ jobs:
           '
       - name: Deploy Edge Function
         run: supabase functions deploy game --use-api --no-verify-jwt --yes
+      - name: Deploy the MonCards2 function
+        run: supabase functions deploy moncards2 --use-api --no-verify-jwt --yes
 
   deploy:
     needs: [test, backend]

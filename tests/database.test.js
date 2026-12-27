@@ -138,6 +138,23 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   await expectError(`insert into public.decks (user_id, name, category) values ($1, 'x', 'y')`, [B], /row-level security/, 'não cria baralho em nome de outro jogador');
   await expectError(`insert into public.flashcards (deck_id, front, back) values ($1, ' ', 'x')`, [deckA], /check/, 'cartão vazio é recusado');
 
+  // ---- MonCards2: o navegador não lê nem escreve; só a Edge Function ----
+  await as('service_role');
+  await db.query(`insert into public.mc2_state (user_id, state) values ($1, '{"gold":5}'), ($2, '{}')`, [A, B]);
+  await expectError(`insert into public.mc2_state (user_id, state) values ($1, '{}')`, [A], /duplicate key/, 'um progresso por conta');
+  await expectError(`insert into public.mc2_state (user_id, state) values ('99999999-9999-4999-8999-999999999999', '{}')`, [], /foreign key/, 'sem perfil não há progresso');
+  await db.query(`insert into public.mc2_cheers (from_id, to_id, day, cheer) values ($1, $2, '2027-01-10', 'foco')`, [A, B]);
+  await expectError(`insert into public.mc2_cheers (from_id, to_id, day, cheer) values ($1, $2, '2027-01-10', 'forca')`, [A, B], /duplicate key/, 'uma torcida por dia');
+  for (const [winner, loser] of [[A, B], [B, A], [B, A]]) await db.query(`select public.mc2_add_duel($1, $2)`, [winner, loser]);
+  r = await db.query(`select low_id, low_wins, high_wins from public.mc2_duels`);
+  assert.deepEqual(r.rows, [{ low_id: A, low_wins: 1, high_wins: 2 }], 'o placar soma dos dois lados');
+  await as('authenticated', A);
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels']) {
+    await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
+    await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
+  }
+  await expectError(`select public.mc2_add_duel($1, $2)`, [A, B], /permission denied/, 'jogador não mexe no placar');
+
   // ---- como jogador B ----
   await as('authenticated', B);
   r = await db.query(`select * from public.decks`);
@@ -160,5 +177,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
   r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
+  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int as n`);
+  ok(r.rows[0].n === 0, 'excluir a conta apaga também o MonCards2');
   await db.close();
 });

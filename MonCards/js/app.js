@@ -21,6 +21,8 @@ const App = {
   activity: null,
   view: 'inicio',
   authView: 'login',
+  // Escolha entre MonCards e MonCards2 depois de entrar; toApp2: veio do MonCards2 para fazer login.
+  chooseApp: false, toApp2: false,
   authNotice: '',
   recovery: false,
   loadingUser: null,
@@ -669,6 +671,8 @@ async function claimStreakEggs() {
   if (result?.eggs?.length) { App.streakReward = { egg: result.eggs[0] }; render(); }
 }
 
+const APP2_URL = '../MonCards2/index.html';
+
 async function enterGame(session) {
   if (App.loadingUser === session.user.id) return;
   App.loadingUser = session.user.id;
@@ -701,6 +705,7 @@ async function enterGame(session) {
       App.profile = null;
       App.state = null;
     }
+    if (App.toApp2 && App.chooseApp && App.state) { location.replace(APP2_URL); return; }
     render();
     startTimerTick();
     Notices.start();
@@ -781,6 +786,15 @@ function onboardingScreen() {
     </form>
     <button class="link" type="button" data-sign-out>Sair</button><div class="auth-language">${languageSelect('authLanguage')}</div></section>`;
 }
+
+// Mesma conta e mesmos amigos nos dois apps; o progresso de cada um é separado.
+function chooseAppScreen() {
+  return `<section class="choose-app"><h1>Por onde você quer começar?</h1><div class="choose-app-grid">
+    <button class="choose-app-card" type="button" data-app="1"><img src="./Assets/Backgrounds/santuario.webp" alt=""><span><b translate="no">MonCards</b><small>Estude com cronômetro e flashcards, cuide do santuário e batalhe com outros jogadores.</small></span></button>
+    <a class="choose-app-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Foque para ganhar energia e avance por um mapa de lutas, baús e ovos.</small></span></a></div>
+    <p>A conta e os amigos são os mesmos. O progresso de cada um é separado, e você pode trocar quando quiser.</p></section>`;
+}
+const app2CardHtml = () => `<a class="app2-card" href="${APP2_URL}"><img src="../MonCards2/art/capa.webp" alt=""><span><b translate="no">MonCards2</b><small>Um mapa de aventuras movido pelo seu foco</small></span><strong>Jogar</strong></a>`;
 
 // ---------- telas do jogo ----------
 
@@ -980,7 +994,7 @@ function homeView() {
   const notice = incoming ? `<div class="panel notice notice-action"><b>${incoming === 1 ? 'Você tem 1 desafio de batalha aguardando.' : `Você tem ${incoming} desafios de batalha aguardando.`}</b> <button class="btn" data-view="batalha">Ver desafios</button></div>` : '';
   return `<div class="hm"><div class="hm-left">${safeHtml('a equipe', teamSceneHtml, '<div class="hm-stage is-empty"></div>')}</div>
     <div class="hm-right"><div class="hm-day">${safeHtml('o presente', giftHtml, '')}${notice}${safeHtml('os botões do Início', () => homeActionsHtml(isNew), '<button class="btn btn-block" type="button" data-view="estudar">Começar a estudar</button>')}
-      ${isNew ? safeHtml('os primeiros passos', firstStepsHtml, '') : ''}</div>
+      ${isNew ? safeHtml('os primeiros passos', firstStepsHtml, '') : ''}${app2CardHtml()}</div>
     ${side ? `<aside class="home-side" aria-label="${isNew ? 'Missões' : 'Missões e sequência'}">${side}</aside>` : ''}</div></div>`;
 }
 
@@ -1392,6 +1406,7 @@ function accountView() {
     <div class="panel"><div class="account-id"><span class="account-avatar" aria-hidden="true" translate="no">${esc(initialOf(App.profile.display_name))}</span>
         <div><h2 translate="no">${esc(App.profile.display_name)}</h2><small translate="no">@${esc(App.profile.username)} · ${esc(App.session.user.email || '—')}</small></div></div>
       <form id="renameForm"><label for="profileName">Nome de exibição</label><div class="field-row"><input id="profileName" name="displayName" maxlength="30" required value="${esc(App.profile.display_name)}"><button class="btn">Salvar</button></div></form>
+      <a class="btn alt btn-block" href="${APP2_URL}">Ir para o MonCards2</a>
       <button class="btn alt btn-block" data-sign-out>Sair desta conta</button>
       <p class="muted">Seu progresso fica salvo na conta e pode ser usado em qualquer aparelho.</p></div>
     ${safeHtml('as notificações', () => PushNotices.panelHtml(), '')}
@@ -1799,6 +1814,7 @@ function render() {
   if (App.recovery) { nav.innerHTML = ''; paint(app, recoveryScreen(), 'recovery'); return; }
   if (!App.session) { nav.innerHTML = ''; paint(app, authScreen(), `auth:${App.authView}`); renderOverlaySafely(); return; }
   if (waiting) { nav.innerHTML = ''; paint(app, onboardingScreen(), 'onboarding'); return; }
+  if (App.chooseApp) { nav.innerHTML = ''; renderTabbar(); document.body.classList.remove('has-siblings'); paint(app, chooseAppScreen(), 'choose-app'); renderOverlaySafely(); return; }
   const incoming = App.challenges.filter(c => c.status === 'pending' && c.opponent_id === myId()).length;
   const invites = friendRequests().length;
   // A aba "Testes" só existe no modo local (Backend.devTools).
@@ -1926,6 +1942,7 @@ document.addEventListener('click', async event => {
   const target = event.target.closest('button, [data-monster-select], [data-close-backdrop], [data-hatch-tap]');
   if (!target) return;
   if (target.hasAttribute('data-hatch-tap')) { tapEgg(); return; }
+  if (target.dataset.app === '1') { App.chooseApp = false; render(); return; }
   if (target.id === 'retryBoot') { location.reload(); return; }
   if (target.matches('[data-close-backdrop]') && event.target !== target) return;
   if (App.busy && target.tagName === 'BUTTON' && !target.matches('[data-view], [data-auth-view]')) return;
@@ -2160,6 +2177,7 @@ document.addEventListener('submit', async event => {
   if (form.id === 'loginForm') {
     if (submit) submit.disabled = true;
     try {
+      App.chooseApp = !App.invited;
       await Backend.auth.signIn(fields.email.trim(), fields.password);
       App.pendingEmail = null;
       App.authNotice = '';
@@ -2214,6 +2232,7 @@ document.addEventListener('submit', async event => {
     });
     if (App.state) {
       App.loadingUser = null;
+      App.chooseApp = !App.invited;
       await enterGame(App.session);
       toast('Perfil criado! Bem-vindo ao MonCards.');
     }
@@ -2569,6 +2588,9 @@ async function loadCatalogs() {
   // ?amigo=ana: link de convite de um jogador (js/amigos.js).
   const friendCode = params.get('amigo');
   if (friendCode) saveFriendLink(friendCode);
+  // Quem chega por um convite ou por uma notificação vai direto ao que tocou, sem a escolha do app.
+  App.invited = Boolean(friendCode || section);
+  App.toApp2 = params.get('app') === '2';
   if (section && (section in VIEWS || section in VIEW_ALIASES)) App.view = VIEW_ALIASES[section] || section;
 
   Backend.auth.onChange((event, session) => {
@@ -2599,13 +2621,15 @@ async function loadCatalogs() {
   }
   if (urlError) App.authNotice = `O link não pôde ser usado: ${urlError}`;
   else if (cameFromEmail && !session) App.authNotice = 'Seu e-mail foi confirmado. Entre com seu e-mail e senha.';
-  if (params.has('code') || tokenHash || params.has('error_description') || section || friendCode !== null || location.hash) {
+  if (params.has('code') || tokenHash || params.has('error_description') || section || friendCode !== null || App.toApp2 || location.hash) {
     // Tira da barra de endereço só o que veio do link (e-mail ou notificação); o resto fica.
     const clean = new URLSearchParams(location.search);
-    for (const key of ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description', 'secao', 'amigo']) clean.delete(key);
+    for (const key of ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description', 'secao', 'amigo', 'app']) clean.delete(key);
     history.replaceState(null, '', location.pathname + (clean.toString() ? `?${clean}` : ''));
   }
 
+  // Já estava logado e o MonCards2 mandou de volta: mostra a escolha, para nunca ficar indo e voltando.
+  if (session && App.toApp2) { App.toApp2 = false; App.chooseApp = true; }
   if (session && !App.recovery) await enterGame(session);
   else render();
 })();

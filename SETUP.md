@@ -108,6 +108,7 @@ npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase db push --remote
 npx supabase functions deploy game --use-api --no-verify-jwt
+npx supabase functions deploy moncards2 --use-api --no-verify-jwt
 ```
 
 ## 7. Testar no computador sem Supabase

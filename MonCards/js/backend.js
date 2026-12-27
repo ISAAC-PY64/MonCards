@@ -102,8 +102,9 @@ const MonCardsBackend = (() => {
       }
     };
 
-    async function act(action, payload = {}) {
-      const { data, error } = await client.functions.invoke('game', { body: { action, payload } });
+    // `server`: 'game' (MonCards) ou 'moncards2'.
+    async function invoke(server, action, payload = {}) {
+      const { data, error } = await client.functions.invoke(server, { body: { action, payload } });
       let body = data;
       if (error) {
         try {
@@ -115,6 +116,7 @@ const MonCardsBackend = (() => {
       if (!body?.ok) throw gameError(body?.error || 'Erro no servidor.', body?.code || 'server');
       return body;
     }
+    const act = (action, payload) => invoke('game', action, payload);
 
     const table = (name, order) => ({
       async list() {
@@ -135,6 +137,7 @@ const MonCardsBackend = (() => {
       mode: 'supabase',
       auth,
       act,
+      act2: (action, payload) => invoke('moncards2', action, payload),
       async loadPlayer() {
         const row = check(await client.from('game_state')
           .select('state, version, profile:profiles(user_id, username, display_name)')

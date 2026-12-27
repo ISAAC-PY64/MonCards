@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "test": "node --test \"tests/*.test.js\" \"MonCards/test/*.test.js\"",
-    "sync": "node scripts/sync-shared.mjs"
+    "sync": "node scripts/sync-shared.mjs",
+    "balance": "node scripts/balance.mjs",
+    "mc2": "node scripts/mc2-dev.mjs",
+    "mc2:balance": "node scripts/mc2-balance.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

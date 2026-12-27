@@ -32,6 +32,12 @@ test('cópias de shared/ e data/ são idênticas à fonte canônica (rode npm ru
   }
 });
 
+test('cópias do MonCards2 na Edge Function são idênticas à fonte (rode npm run sync)', async () => {
+  const { mc2Target, mc2Rules, mc2Data } = await import('../scripts/sync-shared.mjs');
+  for (const name of mc2Rules) assert.equal(readText(path.join(root, mc2Target, `${name}.js`)), readText(path.join(root, 'MonCards2/rules', `${name}.js`)), name);
+  for (const name of mc2Data) assert.equal(readText(path.join(root, mc2Target, 'data', `${name}.json`)), readText(path.join(root, 'MonCards2/data', `${name}.json`)), name);
+});
+
 test('o catálogo tem as espécies esperadas, todas com ilustração no site', () => {
   const ids = JSON.parse(fs.readFileSync(path.join(root, 'data', 'monsters.json'), 'utf8')).monsters.map(monster => monster.id);
   assert.deepEqual(ids, species);
