@@ -28,18 +28,20 @@ let ligado = false, ant = 0, soma = 0, qt = 0, impar = false, festa = false;
 function desenhar() { if (LEVE && !poupando && (impar = !impar)) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
 function laco(ms) {
   if (!ligado) return; requestAnimationFrame(laco); if (document.hidden || regiaoPronta < 0 || ocupado) { ant = ms; return; }
-  const passou = ms - ant, minimo = estado.rota.length || estado.v ? 15 : 31; if (passou < minimo) return; ant = ms; if (festa) { festa = false; festejar(); }
-  passo(Math.min(.05, passou / 1000)); desenhar();
+  const passou = ms - ant, minimo = luta || estado.rota.length || estado.v ? 15 : 31; if (passou < minimo) return; ant = ms; if (festa) { festa = false; festejar(); }
+  if (luta) passoLuta(Math.min(.1, passou / 1000)); else passo(Math.min(.05, passou / 1000)); desenhar();
   if (minimo === 15 && passou < 400) { soma += passou; if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
 }
 /* aparelho com dificuldade: primeiro menos pixels, depois sem sombras e contornos de longe; no modo completo, pede ao jogo o modo leve */
 function aliviar() {
-  if (escala > .75) { escala = Math.max(.72, escala - .14); tamanho(); return; } if (!LEVE) return avisar('pesado'); if (poupando) return;
+  if (escala > .75) { escala = Math.max(.72, escala - .14); tamanho(); return; } if (!LEVE) { if (luta) pesou = true; else avisar('pesado'); return; } if (poupando) return;
   poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
 }
 const mundoApi = {
+  ...lutaApi,
   /* tudo o que o jogo sabe: { atual, feitas, abertas, tipos, nomes, falas, guardas, companheiro }. Pode ser chamado sempre que algo mudar */
   async definir(o) {
+    if (luta) return;
     const antes = jogo.feitas; for (const k of ['tipos', 'nomes', 'falas', 'guardas', 'companheiro']) if (o[k] !== undefined) jogo[k] = o[k]; jogo.feitas = new Set(o.feitas); jogo.abertas = new Set(o.abertas); trazerCompanheiro(jogo.companheiro);
     if (o.atual !== undefined && (regiaoPronta < 0 || o.atual !== jogo.atual) && !estado.rota.length) { const id = jogo.atual = o.atual; await cortina(id, async () => { await montarRegiao(regiaoDe(id)); chegarDireto(id); }); }
     else if (regiaoPronta >= 0 && jogo.feitas.size > antes.size && jogo.feitas.has(jogo.atual) && !antes.has(jogo.atual)) festa = true;

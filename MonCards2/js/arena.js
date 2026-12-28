@@ -253,6 +253,7 @@ function buildStage() {
 function layoutStage() {
   const stage = Battle.stage;
   if (!stage) return;
+  if (Luta3d.on) return Luta3d.space(stage);
   const rect = stage.arena.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const kind = rect.width / rect.height >= 1.15 ? 'wide' : 'tall';
@@ -304,6 +305,7 @@ function layoutStage() {
 function closeStageInternals() {
   const stage = Battle.stage;
   if (!stage) return;
+  Luta3d.close();
   stage.observer?.disconnect();
   stage.fx.back.clear();
   stage.fx.front.clear();
@@ -399,7 +401,8 @@ function abilityLabel(unit, text) {
   label.className = `bf-skill element-${unit.monster.element}`;
   label.textContent = text;
   label.style.left = `${Math.max(70, Math.min(box.width - 70, plate.left + plate.width / 2 - box.left))}px`;
-  label.style.top = `${Math.max(14, plate.top - box.top - 14)}px`;
+  // Sem espaço em cima da placa, o nome do poder vai para baixo dela.
+  label.style.top = `${plate.top - box.top < 30 ? plate.bottom - box.top + 18 : plate.top - box.top - 14}px`;
   stage.texts.append(label);
   const animation = label.animate([
     { opacity: 0, transform: 'translate(-50%, -50%) translateY(6px)' },
@@ -573,6 +576,7 @@ async function performBeat(beat) {
 
 async function intro(token) {
   const stage = Battle.stage;
+  if (Luta3d.on) return Luta3d.intro(token);
   const units = [...stage.units.values()];
   const push = stage.layout === 'wide' ? 60 : 50;
   const chief = units.find(unit => unit.monster.boss);
@@ -606,6 +610,7 @@ async function celebrate(token) {
   stage.active = [null, null];
   for (const unit of stage.units.values()) unit.element.classList.remove('is-active');
   updateAdvantage();
+  if (Luta3d.on) { Luta3d.call('fim', result.winner); return sleep(result.winner === null ? 500 : 1900); }
   if (result.winner !== null && result.winner !== undefined) {
     const winners = [...stage.units.values()].filter(unit => unit.side === result.winner && !unit.defeated);
     winners.forEach(unit => {

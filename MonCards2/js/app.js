@@ -52,18 +52,12 @@ const context = () => ({ now: nowMs(), ...G.daysIn(nowMs(), App.state?.timeZone)
 // Manda uma intenção ao servidor e devolve o resultado, ou null se foi recusada. Uma de cada vez:
 // toques repetidos enquanto a resposta não chega são ignorados.
 async function act(action, payload = {}) {
-  // Uma luta que ficou por confirmar entra antes, com os toques que a pessoa deu.
-  if (App.state?.fight && !G.DURING_FIGHT.has(action) && !await sendFight()) return null;
+  // O último pedido ficou sem resposta: antes de outro, vê como o jogo ficou no servidor (uma luta pode ter começado).
+  if (App.stale && App.state && !App.busy && action !== 'fight.finish') { try { await reload(); App.stale = false; } catch { toast('Sem conexão. Tente de novo.'); return null; } }
+  // Uma luta que ficou aberta vem antes de tudo, e sempre na tela: ela nunca termina sem a pessoa ver.
+  if (App.state?.fight && !G.DURING_FIGHT.has(action)) { if (!Battle.stage && !App.busy) { resumeFight(true); toast('Sua luta ainda não terminou.'); } return null; }
   const answer = await ask(() => Net.act(action, payload));
   return answer ? answer.result || {} : null;
-}
-
-async function sendFight() {
-  const { fight } = App.state;
-  const saved = Live.saved(fight.seed);
-  const answer = await ask(() => Net.act('fight.finish', { seed: fight.seed, commands: [...(saved?.commands || []), [saved?.step || 0, 'a']] }));
-  if (answer) { Live.clear(); toast(answer.result.won ? 'A luta que estava guardada terminou: você venceu!' : 'A luta que estava guardada terminou: você não venceu.'); }
-  return Boolean(answer);
 }
 
 // `onError`: mostra a mensagem perto de onde a pessoa está; sem ele, ou sem conexão, ela sai no aviso.
@@ -135,6 +129,8 @@ async function reconnect() {
   if (!App.stale || Battle.stage) return;
   try { await reload(); } catch { return; }
   App.stale = false;
+  // A resposta se perdeu, mas a luta tinha começado no servidor.
+  if (App.state.fight && resumeFight(true)) return;
   render();
   if (App.sheet && ['parada', 'monstro', 'conta'].includes(App.sheet.kind)) drawSheet();
 }
@@ -1033,12 +1029,12 @@ const fightTitle = (stop, key) => (stop.kind === 'tournament' ? stop.fights[key]
 
 async function fight(id, platinum = false) {
   const result = await act(platinum ? 'stop.platinum' : 'stop.fight', { stop: id, item: chosenItem(), live: true });
-  if (!result) return;
+  if (!result) { if (App.state.fight && !App.stale) resumeFight(true); return; }
   App.use = null;
   playFight(result.fight);
 }
 // Joga a luta que está aberta no servidor (`state.fight`). A energia já foi gasta; o resultado sai no fim, com os toques da pessoa.
-function playFight(live, jump = null) {
+function playFight(live, resume = null) {
   const { stop: id, key } = live;
   const stop = G.stopById(C.region, id);
   const platinum = key === 'platinum';
@@ -1048,28 +1044,32 @@ function playFight(live, jump = null) {
     $('#sheet').close();
     App.sheet = null;
     openLive({
-      cup: Boolean(cup), sides: cup && cupSides(cup), title: fightTitle(stop, key), teams: G.fightTeams(live, C), seed: live.seed, jump,
+      cup: Boolean(cup), stop: id, person: cup && npcOf(cup.npc).name, sides: cup && cupSides(cup), title: fightTitle(stop, key), teams: G.fightTeams(live, C), seed: live.seed, resume,
       async finish(commands) {
+        for (let i = 0; App.busy && i < 100; i++) await new Promise(done => { setTimeout(done, 100); });
         const result = await act('fight.finish', { seed: live.seed, commands });
         if (result) return { winner: result.winner, ...fightResult(stop, cup, platinum, result) };
-        // Terminou em outro aparelho: não há mais o que esperar.
-        if (!App.state.fight) { Live.clear(); leaveBattle(); }
-        return null;
+        if (App.state.fight) return null;
+        // O servidor já tinha confirmado esta luta (a resposta se perdeu, ou ela terminou em outro aparelho).
+        return { winner: G.replayOf(App.state, id, key, C)?.winner ?? null, resultHtml: '<p>Esta luta já estava guardada. O que você ganhou já está na sua conta.</p>', actionsHtml: '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>' };
       }
     });
   };
   // A frase vem depois de a luta já valer: antes, ela mostraria quem é o "?" sem gastar energia.
-  if (jump || !isWild(stop) || platinum) return start();
+  if (resume || !isWild(stop) || platinum) return start();
   openTalk([wildLine(stop.fights[key].foes, { id: first.monsterId })], 'Lutar!', start);
   App.sheet.must = true;
 }
-// O site fechou no meio de uma luta: se ela mal começou, a pessoa joga; senão, termina no automático de onde parou.
-function resumeFight() {
-  const { fight: live } = App.state;
-  if (!live || Battle.stage || App.sheet || App.busy) return false;
+// Uma luta ficou aberta (o site fechou no meio, ou a resposta do servidor se perdeu): ela volta para a tela e continua de onde parou.
+// `force`: mesmo com uma janela aberta, que é fechada quando a luta começa.
+function resumeFight(force = false) {
+  const live = App.state?.fight;
+  if (!live || Battle.stage || App.busy || (App.sheet && (!force || App.sheet.must))) return false;
   playFight(live, Live.saved(live.seed));
   return true;
 }
+// Por garantia: com uma luta aberta e nada na frente, ela aparece sozinha.
+setInterval(() => { if (!document.hidden && !App.stale && Date.now() - Live.left > 20000) resumeFight(); }, 3000);
 
 function fightResult(stop, cup, platinum, result) {
   const { id } = stop;
@@ -1104,13 +1104,14 @@ function watchReplay(id, key) {
   $('#sheet').close();
   App.sheet = null;
   (result.live ? openLive : openBattle)({
-    ...(result.live ? { teams: result.input, seed: result.seed, commands: result.commands } : { result }), cup: Boolean(cup), sides: cup && cupSides(cup), back: id, title: fightTitle(stop, key),
+    ...(result.live ? { teams: result.input, seed: result.seed, commands: result.commands } : { result }), cup: Boolean(cup), stop: id, person: cup && npcOf(cup.npc).name, sides: cup && cupSides(cup), back: id, title: fightTitle(stop, key),
     resultHtml: '<p>Replay: nada muda no seu progresso.</p>', actionsHtml: `<button class="btn gold" type="button" data-act="next" data-id="${id}">Voltar à parada</button>`
   });
 }
 
 function closeBattle() { if (Battle.replay?.back !== undefined) leaveBattle(Battle.replay.back); else if ($('#bfResult').hidden) (Battle.replay.live ? skipLive : skipToEnd)(); else leaveBattle(); }
 function leaveBattle(nextStop) {
+  Live.left = Date.now();
   closeReplay();
   render();
   if (App.view === 'mapa' && !nextStop) scrollToCurrent();

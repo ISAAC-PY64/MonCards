@@ -99,7 +99,7 @@ function placesSheet() {
     <button class="btn alt" type="button" data-go="portal">Próximo mundo</button>`;
 }
 
-const graphicsHtml = () => (has3d() ? `<label class="notice-hour">Gráficos da Jornada <select id="graphics">${[['auto', 'Automático'], ['leve', 'Leve'], ['completo', 'Completo']].map(([value, label]) => `<option value="${value}" ${graphicsChoice() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : '');
+const graphicsHtml = () => (has3d() ? `<label class="notice-hour">Gráficos em 3D <select id="graphics">${[['auto', 'Automático'], ['leve', 'Leve'], ['completo', 'Completo']].map(([value, label]) => `<option value="${value}" ${graphicsChoice() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : '');
 
 // ---------- o mundo ----------
 
@@ -128,14 +128,14 @@ function worldState() {
 }
 
 window.MC2Mundo = {
-  pronto(api) { clearTimeout(Jornada.timer); Jornada.api = api; Jornada.sent = ''; Jornada.size = ''; syncWorld(); },
+  pronto(api) { clearTimeout(Jornada.timer); Jornada.api = api; Jornada.sent = ''; Jornada.size = ''; syncWorld(Boolean(Battle.stage)); },
   chegou: arrived,
   tocou({ parada, portal }) {
     if (App.sheet || Battle.stage || App.busy) return;
     if (Jornada.going !== null) return Jornada.api.correr();
     if (portal) openSheet('portal'); else visitStop(parada);
   },
-  falhou() { endWorld(); Jornada.off = true; if (App.state) { painted = ''; render(); } },
+  falhou() { endWorld(); Jornada.off = true; if (App.state) { painted = ''; if (!Battle.stage) render(); } },
   // O aparelho não acompanhou o modo completo: passa para o leve, se a pessoa não escolheu o contrário.
   pesado() { if (graphicsChoice() !== 'auto') return; store(`${GRAPHICS_KEY}-auto`, 'leve'); restartWorld(); },
   // O sistema tomou a memória do vídeo (comum no iPhone ao trocar de app). Na terceira vez, fica o mapa desenhado.
@@ -146,8 +146,8 @@ function visitStop(id) {
   if (id === herePlace() || !(stopOpen(id) || stopDone(id))) openStopSheet(id);
   else walkTo(id);
 }
-function endWorld() { clearTimeout(Jornada.timer); Jornada.frame?.remove(); Object.assign(Jornada, { here: Jornada.going ?? Jornada.here, running: false, frame: null, api: null, going: null, arrive: null, sent: '', size: '' }); }
-function restartWorld() { endWorld(); if (App.state) render(); }
+function endWorld() { Luta3d.drop(); clearTimeout(Jornada.timer); Jornada.frame?.remove(); Object.assign(Jornada, { here: Jornada.going ?? Jornada.here, running: false, frame: null, api: null, going: null, arrive: null, sent: '', size: '' }); }
+function restartWorld() { endWorld(); if (App.state && !Battle.stage) render(); }
 function startWorld() {
   const mode = graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice();
   const frame = document.createElement('iframe');
@@ -160,10 +160,11 @@ function startWorld() {
 const JOURNEY_VERSION = document.currentScript.src.split('?v=')[1] || '0';
 
 // Manda ao mundo só o que mudou, e o espaço que o painel ocupa.
-function syncWorld() {
+function syncWorld(fight = false) {
   const on = journeyOn();
   document.body.classList.toggle('has-journey', on);
-  if (!on || !App.state?.starter || App.state.focus) return;
+  // Durante uma luta, o cenário é dela.
+  if (!on || !App.state?.starter || App.state.focus || (Battle.stage && !fight)) return;
   if (!Jornada.frame) { if (App.view === 'mapa') startWorld(); return; }
   if (!Jornada.api) return;
   const state = worldState();
@@ -185,7 +186,7 @@ function measureWorld() {
 // O mundo só trabalha quando está à vista.
 function pulseWorld() {
   if (!Jornada.api) return;
-  const seen = document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage && !document.hidden;
+  const seen = !document.hidden && (Luta3d.on || (document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage));
   if (seen === Jornada.running) return;
   Jornada.running = seen;
   if (seen) Jornada.api.ligar(); else Jornada.api.desligar();

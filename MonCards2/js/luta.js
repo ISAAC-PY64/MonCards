@@ -6,10 +6,10 @@
 
 const HIT_MS = 490; // tempo entre dois golpes
 const Live = {
-  KEY: 'moncards2-luta', AUTO: 'moncards2-auto', fight: null, commands: null, running: 0, jitter: 0,
+  KEY: 'moncards2-luta', AUTO: 'moncards2-auto', fight: null, commands: null, running: 0, jitter: 0, left: 0, broken: 0,
   get auto() { try { return localStorage.getItem(this.AUTO) === '1'; } catch { return false; } },
   set auto(on) { try { localStorage.setItem(this.AUTO, on ? '1' : '0'); } catch { /* navegação privada */ } },
-  // Os toques ficam no aparelho até o servidor confirmar: se o site fechar no meio, a luta termina deste ponto, no automático.
+  // Os toques ficam no aparelho até o servidor confirmar: se o site fechar no meio, a luta continua deste ponto.
   save() { if (!this.fight || Battle.replay?.commands) return; try { localStorage.setItem(this.KEY, JSON.stringify({ seed: this.fight.state.seed, step: this.fight.state.step, commands: this.fight.state.commands })); } catch { /* navegação privada */ } },
   saved(seed) { try { const item = JSON.parse(localStorage.getItem(this.KEY)); return item?.seed === seed && item.step > 0 ? item : null; } catch { return null; } },
   clear() { try { localStorage.removeItem(this.KEY); } catch { /* navegação privada */ } }
@@ -48,10 +48,16 @@ function powerText(ability, level) {
 // options: { teams, seed, title, sides, cup, resultHtml, actionsHtml, back }, mais
 //   finish(commands): luta de verdade; pergunta o resultado ao servidor e devolve { winner, resultHtml, actionsHtml } (null = sem resposta);
 //   commands + auto: luta já acontecida (replay ou duelo), só para assistir;
-//   jump: { commands, step } de uma luta interrompida, que vai direto para o fim.
+//   resume: { commands, step } de uma luta interrompida, que continua de onde parou.
 function openLive(options) {
   Battle.replay = { ...options, live: true };
-  startLive();
+  try { startLive(); Live.broken = 0; } catch (error) {
+    // Nada foi perdido: a luta continua aberta no servidor e volta para a tela.
+    console.error('MonCards: a luta não abriu.', error);
+    closeReplay(); render(); Live.left = Date.now();
+    toast('Não foi possível abrir a luta. Ela está guardada.');
+    if (options.finish && ++Live.broken < 3) setTimeout(() => resumeFight(true), 1500);
+  }
 }
 function startLive() {
   const { replay } = Battle;
@@ -60,7 +66,8 @@ function startLive() {
   Live.running = 0;
   Live.commands = watching ? [...replay.commands] : null;
   Live.fight = MC2Live.create(replay.teams, C, replay.seed, replay.auto);
-  if (!watching && Live.auto) Live.fight.command('a');
+  if (replay.resume) forward(replay.resume); else if (!watching && Live.auto) Live.fight.command('a');
+  const over = Live.fight.state.winner !== undefined;
   replay.result = MC2Live.summary(Live.fight.state);
   if (!watching && Battle.speed > 2) Battle.speed = 2;
   Anim.speed = Battle.speed;
@@ -77,24 +84,35 @@ function startLive() {
     drawBar(true);
   }
   layoutStage();
-  if (replay.jump) return jumpToEnd(replay.jump);
-  requestAnimationFrame(() => { if (token === Battle.playback) runLive(token); });
+  if (replay.resume) catchUp();
+  // Já tinha acabado na tela, e só faltava o servidor confirmar.
+  if (over) return skipLive();
+  // Com o 3D pronto, ou sem ele, a luta começa: nada aqui pode deixar a pessoa olhando para uma arena vazia.
+  Luta3d.open(token).catch(error => console.error(error)).then(() => { if (token === Battle.playback) requestAnimationFrame(() => runLive(token)); });
 }
 const unitAt = (side, index) => [...(Battle.stage?.units.values() || [])].find(unit => unit.side === side && unit.place === index);
 const shown = () => new Promise(done => { if (!document.hidden) return done(); document.addEventListener('visibilitychange', () => done(), { once: true }); });
 
+// Nenhuma animação pode segurar a luta: se ela não terminar (memória cheia, imagem que não chega), a luta segue mesmo assim.
+const within = (promise, limit) => Promise.race([Promise.resolve(promise).catch(error => console.error(error)), new Promise(done => { setTimeout(done, limit); })]);
+// Um desenho que falha não derruba a luta.
+function showSafely(events) { try { showEvents(events); } catch (error) { console.error(error); } }
+
 async function runLive(token) {
-  await intro(token);
+  await within(intro(token), 3500);
   if (token !== Battle.playback) return;
+  Battle.stage.root.querySelectorAll('.bf-unit:not(.is-defeated) .bf-motion').forEach(item => item.getAnimations?.().forEach(animation => animation.cancel()));
+  for (const side of [0, 1]) setActive(side, unitAt(side, Live.fight.state.active[side]));
   Live.running = token;
   drawBar();
   const { fight } = Live;
   while (token === Battle.playback && fight.state.winner === undefined) {
     await shown();
     if (token !== Battle.playback) return;
-    while (Live.commands?.length && Live.commands[0][0] <= fight.state.step) showEvents(fight.command(Live.commands.shift()[1]));
+    while (Live.commands?.length && Live.commands[0][0] <= fight.state.step) showSafely(fight.command(Live.commands.shift()[1]));
     const events = fight.step();
-    showEvents(events);
+    showSafely(events);
+    Luta3d.states();
     drawBar();
     if (events.some(item => item.kind !== 'attack')) Live.save();
     await sleep(HIT_MS + (events.some(item => item.kind === 'defeat') ? 450 : 0));
@@ -105,7 +123,7 @@ async function runLive(token) {
   await sleep(700);
   if (token !== Battle.playback) return;
   settleStage();
-  const ready = await Promise.all([answer, celebrate(token)]);
+  const ready = await Promise.all([answer, within(celebrate(token), 4000)]);
   if (token === Battle.playback && ready[0]) showResult();
 }
 
@@ -119,7 +137,7 @@ async function askResult() {
   if (token !== Battle.playback) return false;
   if (!answer) { showOffline(); return false; }
   Live.clear();
-  Object.assign(replay, answer, { commands: Live.fight.state.commands, finish: null, jump: null });
+  Object.assign(replay, answer, { commands: Live.fight.state.commands, finish: null, resume: null });
   replay.result.winner = answer.winner;
   return true;
 }
@@ -154,9 +172,11 @@ async function skipLive() {
   }
   const { stage } = Battle;
   stage.done = true;
+  if (!Luta3d.on) Luta3d.close();
   Golpes.clear();
   stage.fx.back.clear(); stage.fx.front.clear(); stage.texts.innerHTML = '';
   settleStage();
+  Luta3d.finish();
   for (const unit of stage.units.values()) {
     setHp(unit, unit.remaining, { instant: true }); setShield(unit, 0);
     unit.defeated = unit.remaining <= 0;
@@ -168,16 +188,27 @@ async function skipLive() {
   updateAdvantage();
   if (await askResult() && token === Battle.playback) showResult();
 }
-function jumpToEnd({ commands, step }) {
-  // Desfaz o Auto inicial da preferência: valem só os toques que já tinham acontecido.
-  Live.fight = MC2Live.create(Battle.replay.teams, C, Battle.replay.seed);
+// Refaz, sem mostrar, o que já tinha acontecido numa luta interrompida.
+function forward({ commands, step }) {
+  const { fight } = Live;
   let next = 0;
-  while (Live.fight.state.winner === undefined && Live.fight.state.step < step) {
-    while (next < commands.length && commands[next][0] <= Live.fight.state.step) Live.fight.command(commands[next++][1]);
-    Live.fight.step();
+  const touches = () => { while (next < commands.length && commands[next][0] <= fight.state.step) fight.command(commands[next++][1]); };
+  while (fight.state.winner === undefined && fight.state.step < step) { touches(); fight.step(); }
+  touches();
+}
+// Põe a arena como a luta está agora: vida, escudo, quem caiu e quem está na frente.
+function catchUp() {
+  const { stage } = Battle;
+  const { state } = Live.fight;
+  for (const unit of stage.units.values()) {
+    const { hp, shield } = state.teams[unit.side][unit.place];
+    unit.seen = { hp, shield };
+    setHp(unit, hp, { instant: true }); setShield(unit, shield);
+    unit.defeated = hp <= 0;
+    unit.element.classList.toggle('is-defeated', unit.defeated);
+    if (unit.defeated) Anim.setDefeated(unit.sprite, unit.side ? 1 : -1);
   }
-  while (next < commands.length && commands[next][0] <= Live.fight.state.step) Live.fight.command(commands[next++][1]);
-  return skipLive();
+  for (const side of [0, 1]) bringForward(unitAt(side, state.active[side]));
 }
 
 // ---------- o que aparece ----------
@@ -186,6 +217,7 @@ function jumpToEnd({ commands, step }) {
 function bringForward(unit) {
   const { stage } = Battle;
   const front = [...stage.units.values()].find(other => other.side === unit.side && other.index === 0);
+  Luta3d.call('arruma', Live.fight.state.active);
   if (front !== unit) { [front.index, unit.index] = [unit.index, front.index]; layoutStage(); setTimeout(() => { if (Battle.stage === stage) layoutStage(); }, 420); }
   setActive(unit.side, unit);
 }
@@ -201,6 +233,15 @@ function strike(item) {
   const target = unitAt(1 - item.side, item.target);
   const duration = 540;
   const { element } = actor.monster;
+  if (Luta3d.on) {
+    Luta3d.call('golpe', { lado: item.side, i: item.index, alvo: item.target, ms: duration });
+    setTimeout(() => {
+      if (Battle.stage !== stage || stage.done) return;
+      Luta3d.call('acerto', { lado: item.side, i: item.index, alvo: item.target, critico: item.critical, forte: item.boosted });
+      land(item, target);
+    }, Anim.ms(duration * .52));
+    return;
+  }
   const from = geometry(actor), to = geometry(target);
   const toward = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
   const big = item.critical || item.boosted;
@@ -215,11 +256,15 @@ function strike(item) {
     Fx.hitSpark(stage.fx, point, big);
     if (item.critical && !Anim.reduced()) Fx.shake(stage.scene, 3, Anim.speed);
     Anim.hit(target.sprite, actor.sprite, stage.scene, { critical: item.critical, duration: 260 });
-    lifeBy(target, item.absorbed - item.damage);
-    if (item.absorbed) shieldBy(target, -item.absorbed);
-    Live.jitter = (Live.jitter + 1) % 3;
-    float(target, `-${item.damage}`, item.critical ? 'crit' : 'damage', Live.jitter * 15 - 15);
+    land(item, target);
   } });
+}
+// O dano na placa e o número.
+function land(item, target) {
+  lifeBy(target, item.absorbed - item.damage);
+  if (item.absorbed) shieldBy(target, -item.absorbed);
+  Live.jitter = (Live.jitter + 1) % 3;
+  float(target, `-${item.damage}`, item.critical ? 'crit' : 'damage', Live.jitter * 15 - 15);
 }
 
 function showEvents(events) {
@@ -238,7 +283,8 @@ function showEvents(events) {
     else if (item.kind === 'power') {
       const where = Fx.abilityVisual(item.type).on === 'target' ? stage.active[1 - item.side] || unit : unit;
       abilityLabel(unit, item.name);
-      Golpes.play(unit.monster.id, unit, stage.active[1 - item.side]);
+      if (Luta3d.on) Luta3d.call('poder', { lado: item.side, i: item.index, alvo: Live.fight.state.active[1 - item.side] });
+      else Golpes.play(unit.monster.id, unit, stage.active[1 - item.side]);
       if (item.revived) { lifeBy(unit, item.revived); float(unit, 'Resistiu!', 'heal'); }
       if (item.healing) { lifeBy(unit, item.healing); float(unit, `+${item.healing}`, 'heal'); }
       if (item.gained) { shieldBy(unit, item.gained); float(unit, `Escudo ${item.shield}`, 'shield'); }
@@ -246,7 +292,7 @@ function showEvents(events) {
       if (item.power && !Anim.reduced()) { stage.scene.classList.remove('lt-flash', 'lt-flash--foe'); void stage.scene.offsetWidth; stage.scene.classList.add(item.side ? 'lt-flash--foe' : 'lt-flash'); }
     } else if (item.kind === 'swap' || item.kind === 'enter') {
       bringForward(unit);
-      Anim.engage(unit.sprite);
+      if (!Luta3d.on) Anim.engage(unit.sprite);
       if (item.kind === 'swap') float(unit, 'Entrando!', 'info');
     } else if (item.kind === 'defeat') {
       unit.defeated = true;
@@ -254,10 +300,10 @@ function showEvents(events) {
       unit.element.classList.add('is-defeated');
       if (stage.active[unit.side] === unit) stage.active[unit.side] = null;
       updateAdvantage();
-      Anim.defeat(unit.sprite, { side: unit.side ? 1 : -1 });
-    } else if (item.kind === 'heal') { lifeBy(unit, item.healing); float(unit, `+${item.healing}`, 'heal'); Fx.abilityEffect(stage.fx, 'heal', unit.monster.element, geometry(unit)); }
-    else if (item.kind === 'bleed') { lifeBy(unit, -item.damage); float(unit, `-${item.damage}`, 'damage', 20); Fx.abilityEffect(stage.fx, 'bleed', unit.monster.element, geometry(unit)); }
-    else if (item.kind === 'stunned') { Fx.abilityEffect(stage.fx, 'stun', 'Elétrico', geometry(unit)); Anim.stunned(unit.sprite, { duration: 300 }); }
+      if (Luta3d.on) Luta3d.call('caiu', { lado: item.side, i: item.index }); else Anim.defeat(unit.sprite, { side: unit.side ? 1 : -1 });
+    } else if (item.kind === 'heal') { lifeBy(unit, item.healing); float(unit, `+${item.healing}`, 'heal'); if (Luta3d.on) Luta3d.call('cura', { lado: item.side, i: item.index }); else Fx.abilityEffect(stage.fx, 'heal', unit.monster.element, geometry(unit)); }
+    else if (item.kind === 'bleed') { lifeBy(unit, -item.damage); float(unit, `-${item.damage}`, 'damage', 20); if (Luta3d.on) Luta3d.call('sangra', { lado: item.side, i: item.index }); else Fx.abilityEffect(stage.fx, 'bleed', unit.monster.element, geometry(unit)); }
+    else if (item.kind === 'stunned') { if (Luta3d.on) { float(unit, 'Atordoado', 'stun'); continue; } Fx.abilityEffect(stage.fx, 'stun', 'Elétrico', geometry(unit)); Anim.stunned(unit.sprite, { duration: 300 }); }
   }
 }
 
@@ -298,7 +344,7 @@ function drawBar(fresh) {
 function order(what) {
   if (Live.commands || Live.fight?.state.winner !== undefined || Live.running !== Battle.playback) return;
   const events = Live.fight.command(what);
-  if (events.length) { showEvents(events); drawBar(); Live.save(); }
+  if (events.length) { showSafely(events); Luta3d.states(); drawBar(); Live.save(); }
 }
 
 // Antes do ouvinte da arena, que só conhece a luta já pronta.
@@ -309,7 +355,7 @@ document.addEventListener('click', event => {
   const mine = {
     bfSkip: skipLive, bfReplay: startLive, livePower: () => order('p'), liveRetry: retryResult,
     liveAuto: () => { Live.auto = !Live.auto; target.setAttribute('aria-pressed', String(Live.auto)); Live.fight.command(Live.auto ? 'a' : 'm'); Live.save(); },
-    bfSpeed: () => { Battle.speed = Battle.speed >= (Live.commands ? 4 : 2) ? 1 : Battle.speed * 2; Anim.speed = Battle.stage.fx.back.speed = Battle.stage.fx.front.speed = Battle.speed; target.textContent = `${Battle.speed}×`; }
+    bfSpeed: () => { Battle.speed = Battle.speed >= (Live.commands ? 4 : 2) ? 1 : Battle.speed * 2; Anim.speed = Battle.stage.fx.back.speed = Battle.stage.fx.front.speed = Battle.speed; Luta3d.call('ritmo', Battle.speed); target.textContent = `${Battle.speed}×`; }
   }[target.id] || (target.dataset.swap && (() => order(Number(target.dataset.swap))));
   if (!mine) return;
   event.stopImmediatePropagation();

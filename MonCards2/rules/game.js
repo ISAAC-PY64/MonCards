@@ -857,6 +857,8 @@
   function applyAction(state, action, payload, ctx) {
     if (!Object.hasOwn(actions, action)) fail('Ação desconhecida.');
     const next = clone(upgradeState(state, ctx.data));
+    // Pedir uma luta com outra aberta devolve a que já existe, sem gastar nada: nenhuma luta acaba sem a pessoa ver.
+    if (next.fight && payload?.live && ['stop.fight', 'stop.platinum'].includes(action)) return { state: next, result: { fight: clone(next.fight) } };
     // Luta ao vivo abandonada: termina no automático antes de o jogo seguir.
     if (next.fight && !DURING_FIGHT.has(action)) settleLive(next, ctx, auto);
     newDay(next, ctx.today, ctx.data);

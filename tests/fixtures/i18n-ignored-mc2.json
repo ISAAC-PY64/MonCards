@@ -152,6 +152,11 @@
     "Boneco",
     "../MonCards2/art/interrogacao.webp",
     "{}-auto",
-    "../MonCards2/mundo/index.html?v={}{}"
+    "../MonCards2/mundo/index.html?v={}{}",
+    "MonCards: a luta não abriu.",
+    "MonCards: a luta em 3D não abriu.",
+    "calc(-50% + {}px) {}px",
+    "marcarFora",
+    "../MonCards2/index.html"
   ]
 }
