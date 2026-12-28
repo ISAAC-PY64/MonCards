@@ -20,6 +20,7 @@ function H(x, z) {
 const cSombra = C('#5d9f2e'), cClaro = C('#a8dc3c'), cPetala = C('#c9d86a'), cMata = C('#4d8a2a');
 function corChao(x, z, out = new THREE.Color()) {
   const n = fbm(x * .06, z * .06), m = noise(x * .24 + 9, z * .24); out.copy(cG1).lerp(cG2, smooth(.42, .68, n)).lerp(cG3, smooth(.55, .8, m) * .5);
+  /* manchas pequenas de sol e de verde mais fechado, para o gramado não ser uma cor só */ const p = noise(x * .7 + 31, z * .7) * .6 + noise(x * 1.7, z * 1.7 + 8) * .4; out.lerp(cSombra, smooth(.56, .8, p) * .34).lerp(cClaro, smooth(.5, .22, p) * .30);
   const de = id => { const l = S.LANDS.find(q => q.id === id); return 1 - smooth(l.r - 4, l.r + 5, Math.hypot(x - l.x, z - l.z)); };
   out.lerp(cSombra, de('bosque') * .6); out.lerp(cClaro, de('campo') * .55); out.lerp(cPetala, de('jardim') * .35);
   out.lerp(cMata, smooth(-1.6, 2.4, -dentro(x, z) + (m - .5) * 2) * .62);
@@ -27,7 +28,7 @@ function corChao(x, z, out = new THREE.Color()) {
   return out;
 }
 function terra() {
-  const eixo = (a, b, m) => { const l = []; let v = -44; while (v <= 44) { l.push(v); v += 1.5; } let p = 2; v = 44; while (v < Math.max(-a, b)) { v += p; p *= 1.28; l.push(v); l.unshift(-v); } return l.filter(q => q >= a - m && q <= b + m); };
+  const eixo = (a, b, m) => { const l = []; let v = -44; while (v <= 44) { l.push(v); v += Math.abs(v) < 20 ? .7 : 1.4; } let p = 2; v = 44; while (v < Math.max(-a, b)) { v += p; p *= 1.28; l.push(v); l.unshift(-v); } return l.filter(q => q >= a - m && q <= b + m); };
   const X = eixo(-120, 120, 24), Z = eixo(-130, 62, 14), nc = X.length, pos = [], nor = [], uv = [], col = [], idx = [], c = new THREE.Color();
   for (const z of Z) for (const x of X) { pos.push(x, H(x, z), z); uv.push(x / 7, z / 7); corChao(x, z, c); const n = _v.set(H(x - .5, z) - H(x + .5, z), 1, H(x, z - .5) - H(x, z + .5)).normalize(); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); }
   for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; idx.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -71,8 +72,8 @@ function natureza() {
   plantarTudo(lista, mundo);
   /* flores e capim */
   const livreAqui = (x, z) => dentro(x, z) > .3 && !S.inWater(x, z, .7) && Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) > 3.4;
-  for (const t of S.openLands(san.lands)) for (let i = 0; i < ({ campo: 74, jardim: 22, inicio: 9, bosque: 8, cachoeira: 12 }[t.id]); i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * t.r, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, k = Math.floor(rnd() * 4); for (let j = 0; j < rr(6, 18); j++) { const X = x + rr(-1.3, 1.3), Z = z + rr(-1.3, 1.3); if (livreAqui(X, Z)) flores[k].push([X, Z]); } }
-  capins = []; for (const t of S.openLands(san.lands)) for (let i = 0; i < 44; i++) { const a = rnd() * 6.283, d = (.35 + .65 * Math.sqrt(rnd())) * t.r, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; for (let j = 0; j < rr(3, 9); j++) { const X = x + rr(-.9, .9), Z = z + rr(-.9, .9); if (livreAqui(X, Z)) capins.push([X, Z]); } }
+  for (const t of S.openLands(san.lands)) for (let i = 0; i < ({ campo: 74, jardim: 22, inicio: 17, bosque: 12, cachoeira: 12 }[t.id]); i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * t.r, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, k = Math.floor(rnd() * 4); for (let j = 0; j < rr(6, 18); j++) { const X = x + rr(-1.3, 1.3), Z = z + rr(-1.3, 1.3); if (livreAqui(X, Z)) flores[k].push([X, Z]); } }
+  capins = []; for (const t of S.openLands(san.lands)) for (let i = 0; i < 120; i++) { const a = rnd() * 6.283, d = (.12 + .88 * Math.sqrt(rnd())) * t.r, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; for (let j = 0; j < rr(3, 9); j++) { const X = x + rr(-.9, .9), Z = z + rr(-.9, .9); if (livreAqui(X, Z)) capins.push([X, Z]); } }
   floradas = flores;
 }
 let capins = [], floradas = [];

@@ -2,7 +2,7 @@
 
 // O Santuário: o lugar dos monstros, com o mesmo mundo em 3D da Jornada (mundo/santuario.html, numa página própria atrás das telas).
 // O mundo só mostra e avisa o que a pessoa tocou. Compras, lugares e humor passam sempre pelo servidor (rules/sanctuary.js).
-// Só um dos dois mundos fica aberto por vez. Sem o 3D, aparece uma cena desenhada com as mesmas coisas.
+// Só um dos dois mundos fica aberto por vez. Ele só existe em 3D, sempre com o mesmo visual: se não abrir, a tela avisa.
 
 const Haven = MC2Sanctuary;
 const Grove = { api: null, frame: null, timer: 0, running: false, sent: '', ready: Promise.resolve(), size: '', off: false, lost: 0, arrange: null, reason: null };
@@ -28,6 +28,7 @@ async function crossTo(view) {
   if (App.view === view || App.sheet || Battle.stage || App.busy || crossTo.busy) return;
   if (touring()) hear('tutorial');
   crossTo.busy = true;
+  Som.play('portal');
   const box = $('.portal-button')?.getBoundingClientRect();
   const x = box ? box.left + box.width / 2 : innerWidth / 2;
   const y = box ? box.top + 34 : innerHeight / 2;
@@ -48,17 +49,17 @@ async function crossTo(view) {
 // Curto, na primeira vez que a pessoa abre o Santuário. O mundo continua vivo: dá para andar e fazer carinho enquanto lê.
 
 const TOUR = [
-  { title: 'Seu Santuário', text: 'Seus monstros moram aqui. Toque no chão para andar até lá.', flat: 'Seus monstros moram aqui, e o lugar é todo seu.' },
+  { title: 'Seu Santuário', text: 'Seus monstros moram aqui. Toque no chão para andar até lá.' },
   { title: 'Faça carinho', text: 'Toque num monstro para fazer carinho. O humor dele melhora.' },
   { title: 'Foque', text: 'Na aba Focar, cada tempo de foco dá energia e XP para os seus monstros.', show: 'focar' },
   { title: 'Vá para a Jornada', text: 'Este portal leva às lutas e à história. Use a energia lá.', show: 'portal' }
 ];
 let tourStep = 0;
-const touring = () => App.view === 'santuario' && !App.scene && App.state.demoDone && !App.state.focus && !heard('tutorial');
+const touring = () => groveOn() && App.view === 'santuario' && !App.scene && App.state.demoDone && !App.state.focus && !heard('tutorial');
 function tourHtml() {
-  const { title, text, flat } = TOUR[tourStep];
+  const { title, text } = TOUR[tourStep];
   const last = tourStep === TOUR.length - 1;
-  return `<section class="journey haven tour" aria-label="Como funciona"><div class="journey-place" aria-live="polite"><small>${tourStep + 1} de ${TOUR.length}</small><h2>${title}</h2><p>${!groveOn() && flat || text}</p></div>
+  return `<section class="journey haven tour" aria-label="Como funciona"><div class="journey-place" aria-live="polite"><small>${tourStep + 1} de ${TOUR.length}</small><h2>${title}</h2><p>${text}</p></div>
     <div class="haven-actions">${last ? '<button class="btn alt" type="button" data-act="tour-end">Ficar aqui</button><button class="btn gold" type="button" data-act="tour-go">Ir para a Jornada</button>' : '<button class="btn alt" type="button" data-act="tour-end">Pular</button><button class="btn gold" type="button" data-act="tour-next">Continuar</button>'}</div></section>`;
 }
 async function endTour() { tourStep = 0; await hear('tutorial'); render(); }
@@ -76,7 +77,7 @@ function havenLine() {
 function sanctuaryHtml() {
   const tour = touring() && !Grove.arrange;
   document.body.dataset.tour = tour ? TOUR[tourStep].show || '' : '';
-  if (!groveOn()) return flatHtml(tour);
+  if (!groveOn()) return lostHtml();
   if (tour) return `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}${tourHtml()}`;
   return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<section class="journey haven" aria-label="Santuário">
     <div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons()}</section>`}`;
@@ -96,17 +97,9 @@ function arrangeHtml() {
     <div class="haven-actions"><button class="btn alt" type="button" data-act="haven-shop">${icon('shop')}<span>Loja</span></button><button class="btn gold" type="button" data-act="haven-done">${icon('check')}<span>Pronto</span></button></div></section>`;
 }
 
-// Sem o 3D: a cena desenhada do santuário, com as mesmas construções e os monstros. O lugar das coisas é escolhido sozinho.
-function flatHtml(tour) {
-  const { sanctuary } = App.state;
-  const wide = sanctuary.lands.length ? 38 : 16;
-  const spot = (x, z) => `left:${(50 + x / wide * 40).toFixed(1)}%;bottom:${(24 - z / wide * 17).toFixed(1)}%;z-index:${100 + Math.round(z)}`;
-  const walkers = Haven.walkers(App.state);
-  return `<section class="flat-haven"><h1 class="sr-only">Santuário</h1>${portalButton('mapa')}
-    ${sanctuary.items.filter(item => item.placed).map(item => `<img class="flat-item${item.look ? ' is-building' : ''}" src="${havenPic(item.kind, item.look)}" alt="" style="${spot(item.x, item.z)}">`).join('')}
-    ${walkers.map((monster, index) => `<button class="flat-beast" type="button" data-act="haven-pet" data-id="${esc(monster.instanceId)}" style="left:${10 + 80 * (index + .5) / walkers.length}%;bottom:${index % 2 ? 4 : 13}%;z-index:${index % 2 ? 160 : 140}" aria-label="Fazer carinho em ${esc(def(monster.id).name)}"><img src="${esc(art(monster.id, monster.variant))}" alt=""></button>`).join('')}
-    ${tour ? tourHtml() : `<div class="journey haven"><div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons(false)}</div>`}</section>`;
-}
+// O Santuário só existe em 3D (decisão do dono): se não abrir, a tela diz isso e deixa tentar de novo. Não há outra versão dele.
+const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}<section class="haven-lost"><h2>O Santuário não abriu</h2>
+    <p>${has3d() ? 'Seus monstros continuam lá. Tente abrir de novo.' : 'Este aparelho ou navegador não mostra gráficos em 3D. Tente em outro.'}</p>${has3d() ? '<button class="btn gold big" type="button" data-act="haven-retry">Tentar de novo</button>' : ''}</section>`;
 
 // ---------- janelas ----------
 
@@ -223,7 +216,8 @@ window.MC2Santuario = {
     else if (terra) openSheet('terreno', { id: terra });
     else if (havenItem(item)?.look) openSheet('construcao', { what: havenItem(item).kind });
   },
-  carinho: id => petMonster(id),
+  carinho(id) { Som.play('pet'); petMonster(id); },
+  passo: () => Som.play('step'),
   pegou(id) { if (App.busy || !Grove.arrange) return; holdItem(id); },
   lugar(reason) {
     Grove.reason = reason;
@@ -234,9 +228,8 @@ window.MC2Santuario = {
     $('#havenPut').disabled = Boolean(reason);
   },
   falhou() { endGrove(); Object.assign(Grove, { off: true, arrange: null }); if (App.state) { painted = ''; render(); } },
-  // As mesmas saídas da Jornada: o modo leve e, depois de perder o vídeo três vezes, a cena desenhada.
-  pesado() { if (graphicsChoice() !== 'auto') return; store(`${GRAPHICS_KEY}-auto`, 'leve'); restartGrove(); },
-  perdido() { if (++Grove.lost > 2) return window.MC2Santuario.falhou(); if (Grove.lost === 2 && graphicsChoice() === 'auto') store(`${GRAPHICS_KEY}-auto`, 'leve'); setTimeout(restartGrove, 400); }
+  // Perdeu o vídeo: abre de novo, igual. Depois de três vezes, a tela avisa.
+  perdido() { if (++Grove.lost > 2) return window.MC2Santuario.falhou(); setTimeout(restartGrove, 400); }
 };
 function endGrove() { clearTimeout(Grove.timer); Grove.frame?.remove(); Object.assign(Grove, { frame: null, api: null, running: false, sent: '', size: '', ready: Promise.resolve() }); }
 function restartGrove() { endGrove(); if (App.state) render(); }
@@ -292,6 +285,7 @@ async function petMonster(id, tries = 3) {
 }
 
 const havenHandlers = {
+  'haven-retry'() { Object.assign(Grove, { off: false, lost: 0 }); painted = ''; render(); },
   'tour-next'() { tourStep++; render(); },
   'tour-end': endTour,
   async 'tour-go'() { await endTour(); crossTo('mapa'); },
@@ -346,6 +340,7 @@ const havenHandlers = {
   },
   // Quem está passeando recebe o carinho no próprio Santuário; os outros, aqui mesmo.
   'haven-pet'(data, target) {
+    Som.play('pet');
     if (App.sheet && App.view === 'santuario' && Grove.api && Haven.walkers(App.state).some(monster => monster.instanceId === data.id)) { closeSheet(); if (!App.sheet) Grove.api.visitar(data.id); return; }
     if (target && !calm()) { const box = target.getBoundingClientRect(); const heart = Object.assign(document.createElement('span'), { className: 'heart-pop', innerHTML: icon('heart') }); heart.style.cssText = `left:${box.left + box.width / 2}px;top:${box.top + 6}px`; (App.sheet ? $('#sheet') : document.body).append(heart); setTimeout(() => heart.remove(), 900); }
     petMonster(data.id);

@@ -261,6 +261,7 @@ function strike(item) {
 }
 // O dano na placa e o número.
 function land(item, target) {
+  Som.play('hit', unitAt(item.side, item.index)?.monster.element, item.critical || item.boosted);
   lifeBy(target, item.absorbed - item.damage);
   if (item.absorbed) shieldBy(target, -item.absorbed);
   Live.jitter = (Live.jitter + 1) % 3;
@@ -283,6 +284,8 @@ function showEvents(events) {
     else if (item.kind === 'power') {
       const where = Fx.abilityVisual(item.type).on === 'target' ? stage.active[1 - item.side] || unit : unit;
       abilityLabel(unit, item.name);
+      Som.play('power', unit.monster.element, item.side === 1);
+      if (item.gained) Som.play('shield'); else if (item.healing || item.revived) Som.play('heal');
       if (Luta3d.on) Luta3d.call('poder', { lado: item.side, i: item.index, alvo: Live.fight.state.active[1 - item.side] });
       else Golpes.play(unit.monster.id, unit, stage.active[1 - item.side]);
       if (item.revived) { lifeBy(unit, item.revived); float(unit, 'Resistiu!', 'heal'); }
@@ -292,10 +295,12 @@ function showEvents(events) {
       if (item.power && !Anim.reduced()) { stage.scene.classList.remove('lt-flash', 'lt-flash--foe'); void stage.scene.offsetWidth; stage.scene.classList.add(item.side ? 'lt-flash--foe' : 'lt-flash'); }
     } else if (item.kind === 'swap' || item.kind === 'enter') {
       bringForward(unit);
+      Som.play('swap');
       if (!Luta3d.on) Anim.engage(unit.sprite);
       if (item.kind === 'swap') float(unit, 'Entrando!', 'info');
     } else if (item.kind === 'defeat') {
       unit.defeated = true;
+      Som.play('down');
       unit.element.classList.remove('is-active');
       unit.element.classList.add('is-defeated');
       if (stage.active[unit.side] === unit) stage.active[unit.side] = null;

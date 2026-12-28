@@ -130,6 +130,7 @@ function worldState() {
 window.MC2Mundo = {
   pronto(api) { clearTimeout(Jornada.timer); Jornada.api = api; Jornada.sent = ''; Jornada.size = ''; syncWorld(Boolean(Battle.stage)); },
   chegou: arrived,
+  passo: () => Som.play('step'),
   tocou({ parada, portal }) {
     if (App.sheet || Battle.stage || App.busy) return;
     if (Jornada.going !== null) return Jornada.api.correr();
@@ -154,6 +155,8 @@ function worldFrame(id, title, page) {
   const frame = document.createElement('iframe');
   Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}` });
   frame.setAttribute('aria-hidden', 'true');
+  // Os toques dentro do mundo também liberam o som.
+  frame.addEventListener('load', () => { try { for (const type of ['pointerdown', 'pointerup']) frame.contentWindow.addEventListener(type, () => Som.wake(), true); } catch { /* sem som no mundo */ } });
   document.body.prepend(frame);
   return frame;
 }

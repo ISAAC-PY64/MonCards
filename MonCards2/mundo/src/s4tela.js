@@ -5,7 +5,7 @@ function avisar(nome, ...dados) { try { FORA[nome]?.(...dados); } catch (erro) {
 const telaEl = document.getElementById('tela'), veuEl = document.getElementById('veu'), marcasEl = document.getElementById('marcas');
 if (LISO) telaEl.style.imageRendering = 'auto';
 const Rz = new THREE.WebGLRenderer({ canvas: telaEl, antialias: LISO, powerPreference: 'high-performance' }); Rz.shadowMap.enabled = true; Rz.shadowMap.type = LEVE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; Rz.shadowMap.autoUpdate = !LEVE;
-let escala = 1, poupando = false;
+let escala = 1;
 function tamanho() { const w = innerWidth, h = innerHeight; if (!w || !h) return; Rz.setPixelRatio(LADO * escala / Math.min(w, h)); Rz.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); primeira = true; for (const k in letreiros) letreiros[k].larg = 0; }
 addEventListener('resize', tamanho);
 
@@ -13,7 +13,7 @@ addEventListener('resize', tamanho);
 const letreiros = {};
 function letreiro(k, p, texto, classe = '') {
   let d = letreiros[k]; if (!texto) { if (d) d.hidden = true; return; } if (!d) { d = letreiros[k] = document.createElement('div'); marcasEl.appendChild(d); } if (d.textContent !== texto) { d.textContent = texto; d.larg = 0; } if (d.dataset.c !== classe) { d.dataset.c = classe; d.className = 'marca ' + classe; }
-  _w.copy(p).project(camera); const x = (_w.x + 1) / 2 * innerWidth, y = (1 - _w.y) / 2 * innerHeight; d.hidden = _w.z > 1 || y < espaco.cima + 6 || y > innerHeight - espaco.baixo - 8 || x < -10 || x > innerWidth + 10; if (d.hidden) return; const m = (d.larg = d.larg || d.offsetWidth) / 2 + 8, cx = clamp(x, m, Math.max(m, innerWidth - m)); d.style.transform = `translate(${cx.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+  _w.copy(p).project(camera); const x = (_w.x + 1) / 2 * innerWidth, y = (1 - _w.y) / 2 * innerHeight; d.hidden = _w.z > 1 || y < espaco.cima + 6 || y > innerHeight - espaco.baixo - 8 || x < -10 || x > innerWidth + 10; if (d.hidden) return; const m = (d.larg = d.larg || d.offsetWidth) / 2 + 8, canto = y < espaco.cima + 128 ? 92 : 0, cx = clamp(x, m, Math.max(m, innerWidth - m - canto)); /* o canto do botão do portal fica livre */ d.style.transform = `translate(${cx.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
 }
 function rotulos() {
   letreiro('portal', V3(portalEm.x, portalEm.y - 3.4, portalEm.z + 3.6), arrumando ? '' : san.textos.portal, 'prox'); for (const l of S.LANDS) { const q = placas.find(p => p.id === l.id); if (l.id !== 'inicio') letreiro(l.id, q ? _v.set(q.x, H(q.x, q.z) + 3, q.z) : _v, q && !arrumando && !mao ? san.textos[l.id] : ''); }
@@ -48,13 +48,13 @@ function tecla(k, baixo) { k = String(k).toLowerCase(); if (!TECLA[k]) return fa
 for (const [n, b] of [['keydown', true], ['keyup', false]]) addEventListener(n, e => { if (tecla(e.key, b)) e.preventDefault(); }); addEventListener('blur', () => { apertadas.clear(); if (!dedo) estado.dir = null; });
 
 /* --- laço --- */
-let ligado = false, ant = 0, soma = 0, qt = 0, impar = false;
-function desenhar() { if (LEVE && !poupando && (impar = !impar)) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
+let ligado = false, ant = 0, soma = 0, qt = 0;
+function desenhar() { if (LEVE) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
 function laco(ms) {
   if (!ligado) return; requestAnimationFrame(laco); if (document.hidden || !pronto) { ant = ms; return; } const passou = ms - ant, minimo = estado.v || dedo || mao ? 15 : 31; if (passou < minimo) return; ant = ms; const dt = Math.min(.05, passou / 1000); seguirDedo(); toqueV = Math.min(1, toqueV + dt * 1.8); toqueM.visible = toqueV < 1; toqueM.scale.setScalar(1 + toqueV * .9); toqueM.material.opacity = 1 - toqueV; passo(dt); desenhar();
-  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
+  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > LENTO) aliviar(); } }
 }
-function aliviar() { if (escala > MINIMO + .03) { escala = Math.max(MINIMO, escala - .14); tamanho(); return; } if (!LEVE) return avisar('pesado'); if (poupando) return; poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+function aliviar() { if (escala > MINIMO + .03) { escala = Math.max(MINIMO, escala - .14); tamanho(); } } /* só a nitidez muda, e pouco: luz, sombras e plantas são sempre as mesmas (decisão do dono) */
 let fila = Promise.resolve();
 const espera = ms => new Promise(r => setTimeout(r, ms)), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const mundoApi = {
@@ -71,7 +71,7 @@ const mundoApi = {
   mostrar(id) { const i = san.items.find(q => q.id === id); if (i?.placed) irAte(i.x, i.z, S.defOf(i.kind).r + 1.3); }, visitar(id) { acariciar(bichos.find(b => b.id === id)); }, tecla,
   espaco(cima, baixo, lado1 = 0) { Object.assign(espaco, { cima, baixo, lado: lado1 }); veuEl.style.padding = `${cima}px 24px ${baixo}px ${24 + lado1}px`; },
   ligar() { if (ligado) return; ligado = true; ant = 0; soma = qt = 0; if (innerWidth && (Rz.domElement.width < 2 || Math.abs(camera.aspect - innerWidth / innerHeight) > .001)) tamanho(); requestAnimationFrame(laco); }, desligar() { ligado = false; apertadas.clear(); estado.dir = null; dedo = null; },
-  tocar: agir, medir: () => ({ ...Rz.info.render, geometrias: Rz.info.memory.geometries, texturas: Rz.info.memory.textures, escala, poupando, leve: LEVE }),
+  tocar: agir, medir: () => ({ ...Rz.info.render, geometrias: Rz.info.memory.geometries, texturas: Rz.info.memory.textures, escala, leve: LEVE }),
   /* retrato de uma peça, para a Loja (gravado em art/santuario/) */
   async retrato(kind, level, style, px = 320) {
     const g = new THREE.Scene(), i = { id: 1, kind, x: 0, z: 0, turn: 0, ...(level ? { look: { level, style } } : {}) }; PLANO = true; if (ARVORES.includes(kind)) plantarTudo({ [kind]: [[0, 0, 0, 1, .6, ESP[kind].c[1]]] }, g); else { const m = molde(i); juntar([[m, base(0, 0, 0, .42)]], g); m.vivo.matrixAutoUpdate = false; m.vivo.matrix.copy(base(0, 0, 0, .42)); g.add(m.vivo); for (const f of m.animar) f(.35, .016); for (const q of m.aguas) q.uniforms.t.value = 1; } PLANO = false;

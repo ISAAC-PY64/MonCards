@@ -6,7 +6,7 @@ if (LISO) telaEl.style.imageRendering = 'auto';
 const Rz = new THREE.WebGLRenderer({ canvas: telaEl, antialias: LISO, powerPreference: 'high-performance' });
 Rz.shadowMap.enabled = true; Rz.shadowMap.type = LEVE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; Rz.shadowMap.autoUpdate = !LEVE;
 let escala = 1, poupando = false;
-function tamanho() { const w = innerWidth, h = innerHeight; if (!w || !h) return; Rz.setPixelRatio(LADO * escala / Math.min(w, h)); Rz.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const id in nomes) nomes[id].larg = 0; primeira = true; }
+function tamanho() { const w = innerWidth, h = innerHeight; if (!w || !h) return; Rz.setPixelRatio(LADO * escala / Math.min(w, h)); Rz.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const id in nomes) nomes[id].larg = 0; primeira = true; if (luta) luta.podar(); }
 addEventListener('resize', tamanho);
 /* cortina: usada para trocar de região e em caminhos muito longos */
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -25,17 +25,19 @@ function ir(id, direto = false) { /* direto: atalho da versão de teste */
 function festejar() { heroi.userData.festa = 1; const p = heroi.position.clone(); p.y += 2.6; jorro(p, 40, ['#ffd86a', '#ffffff', '#6fd8ff', '#ff8fb8'], 5, { g: -5, tam: .11, vida: 1.3 }); setTimeout(() => { heroi.userData.festa = 0; }, 1700); }
 /* --- laço: 30 quadros por segundo parado, 60 andando --- */
 let ligado = false, ant = 0, soma = 0, qt = 0, impar = false, festa = false;
-function desenhar() { if (LEVE && !poupando && (impar = !impar)) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
+/* sem a sombra de verdade, uma mancha no chão: ninguém fica flutuando */
+function semSombra() { for (const g of [heroi, companheiro?.g, ...gente.map(m => m.g), ...(luta ? luta.vis.flat().map(v => v.m.g) : [])]) manchaEm(g); }
+function desenhar() { if (poupando && (quadro & 31) === 0) semSombra(); if (LEVE && !poupando && (impar = !impar)) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
 function laco(ms) {
   if (!ligado) return; requestAnimationFrame(laco); if (document.hidden || regiaoPronta < 0 || ocupado) { ant = ms; return; }
   const passou = ms - ant, minimo = luta || estado.rota.length || estado.v ? 15 : 31; if (passou < minimo) return; ant = ms; if (festa) { festa = false; festejar(); }
   if (luta) passoLuta(Math.min(.1, passou / 1000)); else passo(Math.min(.05, passou / 1000)); desenhar();
-  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
+  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > LENTO) aliviar(); } }
 }
 /* aparelho com dificuldade: primeiro menos pixels, depois sem sombras e contornos de longe; no modo completo, pede ao jogo o modo leve */
 function aliviar() {
   if (escala > MINIMO + .03) { escala = Math.max(MINIMO, escala - .14); tamanho(); return; } if (!LEVE) { if (luta) pesou = true; else avisar('pesado'); return; } if (poupando) return;
-  poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+  poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); semSombra();
 }
 const mundoApi = {
   ...lutaApi,

@@ -386,6 +386,7 @@ function banner(text, kind = '') {
   if (!element) return;
   element.textContent = text;
   element.dataset.kind = kind;
+  if (kind === 'start') Som.play('start', Boolean(Battle.stage?.scene.classList.contains('lt-boss')));
   element.classList.remove('show');
   void element.offsetWidth;
   element.classList.add('show');
@@ -463,6 +464,7 @@ async function performAttack(entry) {
       const length = Math.hypot(dx, dy) || 1;
       const point = { x: where.center.x + dx / length * where.radius * 0.6, y: where.center.y + dy / length * where.radius * 0.45 };
       Fx.impact(stage.fx, element, point, { radius: where.radius, feet: where.feet, strength: entry.critical ? 1.4 : 1 });
+      Som.play('hit', element, entry.critical);
       Fx.hitSpark(stage.fx, point, entry.critical);
       if (entry.bleed) Golpes.play('Polektor', actor, target);
       if (entry.critical && !Anim.reduced()) Fx.shake(stage.scene, 5, Anim.speed);
@@ -490,6 +492,7 @@ async function performAbility(entry) {
   const effectUnit = visual.on === 'target' && opponent ? opponent : owner;
   setActing(owner, true);
   abilityLabel(owner, ability?.name || entry.action);
+  Som.play('power', owner.monster.element, entry.side === 1);
   const motion = visual.motion === 'defend' ? Anim.defend(owner.sprite) : Anim.special(owner.sprite);
   if (!failed) {
     setTimeout(() => {
@@ -557,6 +560,7 @@ async function performBeat(beat) {
     case 'defeat':
       if (!unit) return;
       unit.defeated = true;
+      Som.play('down');
       unit.element.classList.remove('is-active');
       unit.element.classList.add('is-defeated');
       if (stage.active[unit.side] === unit) stage.active[unit.side] = null;
@@ -610,18 +614,9 @@ async function celebrate(token) {
   stage.active = [null, null];
   for (const unit of stage.units.values()) unit.element.classList.remove('is-active');
   updateAdvantage();
-  if (Luta3d.on) { Luta3d.call('fim', result.winner); return sleep(result.winner === null ? 500 : 1900); }
-  if (result.winner !== null && result.winner !== undefined) {
-    const winners = [...stage.units.values()].filter(unit => unit.side === result.winner && !unit.defeated);
-    winners.forEach(unit => {
-      const where = geometry(unit);
-      Fx.celebrate(stage.fx, where.center, where.radius);
-      Anim.victory(unit.sprite);
-    });
-    await sleep(1100);
-  } else {
-    await sleep(400);
-  }
+  if (Luta3d.on) { Luta3d.call('fim', result.winner); return sleep(result.winner === null ? 500 : 1200); }
+  // O monstro que venceu fica normal, sem comemorar (pedido do dono).
+  await sleep(400);
 }
 
 async function playReplay(token = Battle.playback) {
@@ -666,6 +661,7 @@ function showResult() {
   if (!stage || !box) return;
   const { result, resultHtml, actionsHtml } = Battle.replay;
   const won = result.winner === 0;
+  Som.play(won ? 'win' : result.winner === null ? 'draw' : 'loss');
   const team = side => [...stage.units.values()].filter(unit => unit.side === side)
     .map(unit => `<span class="${unit.remaining > 0 ? '' : 'is-out'}">${esc(unit.monster.name)} <small>${Math.round(unit.remaining)}/${Math.round(unit.max)}</small></span>`).join('');
   box.innerHTML = `<div class="bf-result-card" data-outcome="${won ? 'win' : result.winner === null ? 'draw' : 'loss'}" role="status">

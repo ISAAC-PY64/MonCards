@@ -3,12 +3,12 @@
 // "Quem é você?": quem aparece no mundo como a pessoa, Ele ou Ela. É só aparência e pode ser trocada na Conta.
 // A escolha em 3D é uma página própria (mundo/escolha.html), por cima de tudo. Sem o 3D, uma janela com os dois retratos.
 
-const HEROES = { Ele: 'Aventureiro', Ela: 'Aventureira' };
+const HEROES = { Ele: 'Homem', Ela: 'Mulher' };
 const Hero = { box: null, timer: 0, asked: false };
 const heroPic = name => `../MonCards2/art/pessoas/${name}.webp`;
 
 const heroSheet = () => `${App.state.hero ? closeButton : ''}<header class="sheet-head"><h2>Quem é você?</h2></header>
-  <div class="hero-pick">${Object.entries(HEROES).map(([name, label]) => `<button type="button" data-hero="${name}" aria-pressed="${App.state.hero === name}"><img src="${heroPic(name)}" alt=""><b>${label}</b></button>`).join('')}</div><p class="muted">Dá para trocar depois, na Conta.</p>`;
+  <div class="hero-pick">${Object.entries(HEROES).map(([name, label]) => `<button type="button" data-hero="${name}" aria-label="${label}" aria-pressed="${App.state.hero === name}"><img src="${heroPic(name)}" alt=""></button>`).join('')}</div><p class="muted">Dá para trocar depois, na Conta.</p>`;
 
 function chooseHero() {
   Hero.asked = true;
@@ -44,7 +44,7 @@ async function pickHero(name) {
 }
 
 window.MC2Escolha = {
-  textos: () => ({ titulo: MonCardsI18n.tr('Quem é você?'), ele: MonCardsI18n.tr(HEROES.Ele), ela: MonCardsI18n.tr(HEROES.Ela) }),
+  textos: () => ({ titulo: MonCardsI18n.tr('Quem é você?'), ele: MonCardsI18n.tr(HEROES.Ele), ela: MonCardsI18n.tr(HEROES.Ela), dica: MonCardsI18n.tr('Toque para escolher') }),
   pronto() { clearTimeout(Hero.timer); Hero.box?.querySelector('iframe').focus(); },
   escolheu: pickHero,
   falhou() { if (Hero.box) flatHero(); }

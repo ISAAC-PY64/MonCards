@@ -254,7 +254,8 @@ function paint() {
   const state = G.newDay(App.state, context().today, C);
   const focusing = Boolean(state.focus || state.demoStartedAt);
   const onboarding = !state.demoDone;
-  if (isWorld(App.view)) App.world = App.view;
+  // A aba da Jornada volta no lugar em que a pessoa a deixou, neste aparelho.
+  if (isWorld(App.view)) { App.world = App.view; try { localStorage.setItem('moncards2-mundo', App.world); } catch { /* abre no Santuário */ } }
   document.documentElement.classList.toggle('is-focusing', focusing);
   document.body.classList.toggle('is-onboarding', onboarding);
   document.body.dataset.tour = '';
@@ -276,6 +277,7 @@ function paint() {
   }
   syncWorld();
   syncGrove();
+  syncCamp();
 }
 
 function paintTabs() { $('#tabs').innerHTML = !App.state.demoDone || App.state.focus || App.state.demoStartedAt ? '' : tabsHtml(); }
@@ -361,7 +363,7 @@ function focusHtml() {
   // Quem descansa aparece na carta de recuperação; quem treina, com o boneco.
   const team = G.activeMonsters(App.state);
   const resting = App.state.monsters.filter(monster => rest.includes(monster.instanceId));
-  return `<section class="focus study-focus" aria-labelledby="focusTitle">
+  return `<section class="focus study-focus${campOn() ? ' is-3d' : ''}" aria-labelledby="focusTitle">
     <h1 id="focusTitle" class="focus-kicker">Hora de focar</h1>
     <div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="focus-ring-track" cx="60" cy="60" r="54"/><circle class="focus-ring-fill" id="focusRing" cx="60" cy="60" r="54" pathLength="100"/></svg>
       <div class="focus-ring-text"><b id="focusTime" role="timer"></b><small>restantes de ${clock.demo ? `${clock.total} segundos` : formatDuration(clock.total / 60)}</small></div></div>
@@ -399,6 +401,7 @@ function updateFocus() {
   document.querySelectorAll('#camp .trainer').forEach(element => { element.hidden = tired.includes(element.dataset.id); });
   const training = App.state.team.some(id => !tired.includes(id));
   $('#camp').hidden = !training;
+  syncCamp();
   const phase = !tired.length ? 'Treinando' : training ? 'Descansando e treinando' : 'Descansando';
   if (App.phase !== phase || !$('#focusPhase').textContent) { App.phase = phase; $('#focusPhase').textContent = phase; }
   if (!clock.remaining) finishFocus();
@@ -411,7 +414,7 @@ async function finishFocus() {
   if (App.busy || Date.now() < (finishFocus.retryAt || 0)) return;
   const result = await act('demo.finish');
   if (!result) { finishFocus.retryAt = Date.now() + 5000; painted = ''; render(); return; }
-  App.view = 'mapa';
+  App.view = 'santuario';
   render();
   openSheet('foco', { ...result, demo, duos: [] });
 }
@@ -584,6 +587,7 @@ function openSheet(kind, data = {}) {
   // Quem abriu a primeira janela recebe o foco de volta quando a última fechar.
   if (!sheet.open) App.opener = focusKey() || App.opener;
   App.sheet = { kind, ...data };
+  if (SHEET_SOUNDS[kind]) Som.play(SHEET_SOUNDS[kind]);
   drawSheet();
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
@@ -1151,6 +1155,7 @@ function accountSheet() {
     <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
     <button class="btn alt" type="button" data-act="choose-hero">Trocar de personagem</button>
     ${graphicsHtml()}
+    ${soundHtml()}
     ${noticesHtml()}
     ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
     <button class="btn alt" type="button" data-act="reset-account">Recomeçar o jogo</button>
@@ -1312,7 +1317,7 @@ const handlers = {
   ...havenHandlers, ...drillHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
-  async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
+  async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { Som.play('focus'); App.rest = []; render(); } },
   rest(data) { const now = chosenRest(); App.rest = now.includes(data.id) ? now.filter(id => id !== data.id) : [...now, data.id]; draw($('#restBox'), restHtml()); $('#focusGain').innerHTML = focusGainHtml(); $(`#restBox [data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
   async heal(data) {
     const result = await act('item.use', { item: data.item, instanceId: data.id });
@@ -1416,12 +1421,13 @@ const handlers = {
     if (App.sheet?.kind !== 'ovo' || App.sheet.open) return;
     const taps = (App.sheet.taps || 0) + 1;
     App.sheet.taps = taps;
+    Som.play(taps >= EGG_TAPS ? 'hatch' : 'crack', taps);
     if (taps >= EGG_TAPS) { App.sheet.open = true; return drawSheet(); }
     const egg = $('.egg-tap');
     egg.dataset.taps = String(taps);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) egg.firstElementChild.animate([0, -1, 1, -.7, .7, 0].map(turn => ({ transform: `rotate(${turn * (4 + taps * 3)}deg)` })), { duration: 380 });
   },
-  async buy(data) { const result = await act('shop.buy', { item: data.item }); if (result) { render(); toast(`Você comprou: ${G.itemById(result.item).name}.`); } },
+  async buy(data) { const result = await act('shop.buy', { item: data.item }); if (result) { Som.play('coin'); render(); toast(`Você comprou: ${G.itemById(result.item).name}.`); } },
   'pick-item'(data) { App.use = chosenItem()?.id === data.item ? null : { id: data.item, instanceId: chosenItem()?.instanceId || fighters()[0].instanceId }; drawSheet(); },
   'item-user'(data) { App.use = { ...App.use, instanceId: data.id }; drawSheet(); },
   async equip(data) { if (await act('card.equip', { instanceId: data.id, cardId: data.card })) drawSheet(); },
@@ -1502,6 +1508,8 @@ async function boot() {
   }
   saveInvite(new URLSearchParams(location.search).get('amigo'));
   await firstImages().catch(() => {});
+  // Na primeira vez, a Jornada abre no Santuário; depois, onde a pessoa a deixou.
+  try { if (heard('tutorial') && localStorage.getItem('moncards2-mundo') === 'mapa') App.world = 'mapa'; } catch { /* fica no Santuário */ }
   // Quem fechou o jogo antes de ver o tutorial volta para ele.
   if (App.state.hero && App.state.demoDone && !App.state.focus && !heard('tutorial')) App.view = 'santuario';
   render();

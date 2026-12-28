@@ -182,7 +182,7 @@ const goalHandlers = {
   'open-gift'() { App.sheet.open = true; drawSheet(); $('#sheet').scrollTop = 0; },
   'to-shop'(data) { quietUntil = Date.now() + 6000; App.view = 'loja'; App.pending = []; App.people = []; App.person = null; closeSheet(); document.getElementById(data.part)?.scrollIntoView({ block: 'start' }); },
   'open-egg'() { $('#sheet').close(); App.sheet = null; handlers['buy-egg'](); },
-  async 'buy-freeze'() { if (await act('shop.freeze')) { render(); toast('Você comprou: Protetor de Sequência.'); } },
+  async 'buy-freeze'() { if (await act('shop.freeze')) { Som.play('coin'); render(); toast('Você comprou: Protetor de Sequência.'); } },
   'buy-cover'(data) {
     openSheet('confirmar', {
       question: `Comprar a capa de ${coverName(data.cover)}?`, note: `Ela custa ${N.covers.price} Brilhos e já entra no seu perfil.`, label: 'Comprar', image: coverImage(data.cover),

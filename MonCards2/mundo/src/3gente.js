@@ -7,4 +7,5 @@ function criarPessoa(nome, op = {}) {
   return g;
 }
 /* anda, corre ou para, com o passo no ritmo do chão. v: metros por segundo. Devolve a passada (cada PI, um pé no chão) */
-function passada(g, dt, t, v) { const s = g.scale.x * (g.userData.pessoa.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.3, v / ((corre ? 4 : 1.5) * s)), corre); }
+function passada(g, dt, t, v) { const p = g.userData.pessoa, s = g.scale.x * (p.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
+function manchaEm(g) { if (!g || g.userData.mancha) return; const s = g.userData.mancha = new THREE.Mesh(geoMancha, matMancha); s.position.y = .05; s.scale.setScalar(1.15); g.add(s); }

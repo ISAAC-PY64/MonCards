@@ -4,7 +4,7 @@ const tempo = { value: 0 }, heroPos = { value: V3() };
 const luzCeu = new THREE.HemisphereLight('#d6ecff', '#a9b86a', 1.75), sol = new THREE.DirectionalLight('#fff0cc', 2.7), SOLDIR = V3(-.55, .82, .42).normalize();
 sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 190 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = .05;
 const sombraMeia = () => LEVE ? 22 : 34, sombraPx = () => LEVE ? 1024 : 2048;
-function ajustarSombra() { const m = sombraMeia(), c = sol.shadow.camera; c.left = c.bottom = -m; c.right = c.top = m; c.updateProjectionMatrix(); sol.shadow.mapSize.set(sombraPx(), sombraPx()); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } }
+function ajustarSombra() { const m = sombraMeia(), c = sol.shadow.camera; c.left = c.bottom = -m; c.right = c.top = m; c.updateProjectionMatrix(); sol.shadow.mapSize.set(sombraPx(), sombraPx()); /* sem isto, o chão faz sombra em si mesmo, em riscos */ sol.shadow.bias = -.0012; sol.shadow.normalBias = m * 2 / sombraPx() * 3.2; if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } }
 ajustarSombra();
 cena.add(luzCeu, sol, sol.target);
 const contMundo = matContorno(.028); let animar = [], mundo = new THREE.Group(), aguas = [], fumaca = []; cena.add(mundo);

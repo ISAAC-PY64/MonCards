@@ -11,13 +11,23 @@ class Luta3D {
     this.antes = { heroi: heroi.scale.x, u: estado.u, d: estado.d, r: estado.r, gente: gente.map(g => g.g.scale.x), near: camera.near };
     heroi.scale.setScalar(1.12); gente.forEach(g => g.g.scale.setScalar(1.05)); camera.near = .3; if (companheiro) companheiro.g.visible = false; calar(); marcasEl.style.visibility = 'hidden';
     for (const id in marcos) { const m = marcos[id]; m.placa.visible = m.anel.visible = false; if (m.guarda) m.guarda.g.visible = false; }
-    estado.r = this.r; estado.u = parada(this.id); estado.d = -2.75; estado.v = 0; heroi.rotation.y = this.frente + .25;
+    estado.r = this.r; estado.u = parada(this.id) + 1.2; estado.d = -3.5; estado.v = 0; heroi.rotation.y = this.frente + .25;
     if (o.quem) { let g = gente.find(n => n.nome === o.quem); if (!g && PESSOAS[o.quem]) { g = pessoa(o.quem, this.e.u + 6.6, -2.4, null); g.g.scale.setScalar(1.05); this.convidado = g; } if (g) { this.rival = g; this.volta = [g.g.position.clone(), g.g.rotation.y, g.ry0]; g.g.position.copy(this.lugar(6.6, -2.4)); g.g.rotation.y = g.ry0 = this.frente + Math.PI; g.g.visible = true; } }
     if (this.chefe) { this.pedras = []; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(blocoBase(rr(.4, .9), rr(.4, .9), rr(.4, .8), '#8d8ba2', i, .7), M.facetado); m.visible = false; cena.add(m); this.pedras.push(m); } const a = this.aro = new THREE.Mesh(new THREE.TorusGeometry(3, .09, 8, 60), new THREE.MeshBasicMaterial({ color: '#ffe36a' })); a.rotation.x = Math.PI / 2; a.visible = false; cena.add(a); }
     this.arruma(true); primeira = true;
     /* quem estaria no meio da luta, ou na frente da câmera, dá licença */
-    this.saiu = [...gente, ...povo].filter(n => { if (n === this.rival) return false; _p.copy(n.g.position).sub(this.lugar(0, 0)); const u = _p.dot(this.F), d = _p.dot(this.R); return u > -13 && u < 9.5 && d > -4.6 && d < 7.5; }); for (const n of this.saiu) n.g.visible = false;
+    this.saiu = [...gente, ...povo].filter(n => { if (n === this.rival) return false; _p.copy(n.g.position).sub(this.lugar(0, 0)); const u = _p.dot(this.F), d = _p.dot(this.R); return u > -13 && u < 9.5 && d > -4.6 && d < 7.5 || Math.hypot(u - 1.2, d + 3.5) < 2.6; }); for (const n of this.saiu) n.g.visible = false; this.podadas = []; this.podar();
   }
+  /* árvore entre a câmera e a arena sai inteira (copa, tronco e sombra) enquanto dura a luta: nunca transparente, nunca na frente */
+  podar() {
+    this.plantar(); primeira = true; this.camera(0); primeira = true; const cam = camera.position.clone(), pontos = this.vis.map((_, L) => this.casa(L, this.ativos[L])), some1 = [], m4 = new THREE.Matrix4(), zero = new THREE.Matrix4(), p = V3(), e = V3(), q = new THREE.Quaternion(), l = [];
+    const ate = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, k = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - a.x - dx * k, z - a.z - dz * k); };
+    mundo.updateMatrixWorld(true); mundo.traverse(o => { if (o.isInstancedMesh) l.push(o); });
+    for (const o of l) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, r = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z); if (g === geoMancha || b.max.y < 1.3 || r < .8) continue; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.decompose(p, q, e); const R = r * e.x; if (Math.hypot(p.x - cam.x, p.z - cam.z) < R + 1.8 || pontos.some(c => ate(p.x, p.z, cam, c) < R + .9)) some1.push([p.x, p.z]); } }
+    if (!some1.length) return;
+    for (const o of l) { const folga1 = o.geometry === geoMancha ? 1.3 : .1; let mexeu = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); if (!some1.some(s => Math.abs(s[0] - p.x) < folga1 && Math.abs(s[1] - p.z) < folga1)) continue; this.podadas.push([o, i, m4.clone()]); o.setMatrixAt(i, zero.makeScale(0, 0, 0).setPosition(p)); mexeu = true; } if (mexeu) o.instanceMatrix.needsUpdate = true; }
+  }
+  plantar() { for (const [o, i, m] of this.podadas) { o.setMatrixAt(i, m); o.instanceMatrix.needsUpdate = true; } this.podadas = []; }
   lugar(du, d) { const P = lado(this.e.u + du, d, this.r); return V3(P.x, Math.max(H(P.x, P.z), pisar(this.e.u + du) - .02) + .09, P.z); }
   casa(L, i) { const at = this.ativos[L]; if (i === at) return L ? this.lugar(this.chefe ? 4.6 : 2.9, -.35) : this.lugar(-2.4, .35); const b = this.vis[L].map((_, k) => k).filter(k => k !== at).indexOf(i); return L ? [this.lugar(6, 1.7), this.lugar(6.7, -.6)][b] : [this.lugar(-5.5, -1.35), this.lugar(-6.4, -3.2)][b]; }
   arruma(ja) { for (const l of this.vis) for (const v of l) { v.casa.copy(this.casa(v.L, v.i)); if (ja) { v.base.copy(v.casa); v.m.g.position.copy(v.casa); v.m.g.rotation.y = this.olha(v); } } }
@@ -57,7 +67,7 @@ class Luta3D {
     if (s.guarda) { const a = rnd() * 6.283; solta(14, c.pe.clone().add(V3(Math.cos(a) * v.alt * .5, rr(.1, v.alt * .8), Math.sin(a) * v.alt * .5)), V3(-Math.sin(a), .5, Math.cos(a)), pick(cs), { g: 0, tam: .06, vida: .8 }); } if (s.tonto) solta(20, em(.6, .2, v.alt), V3(rr(-2, 2), rr(-1, 2), rr(-2, 2)), pick(CORG['Elétrico']), { g: 0, tam: .05, vida: .25, lon: 3 });
   }
   fechar() {
-    this.fechada = true; for (const n of this.saiu) n.g.visible = true; for (const q of fxs) q.t = q.dur; fxPasso(0); fxPasso(0); fxs = []; tremor = 0; for (const l of this.vis) for (const v of l) { cena.remove(v.m.g); if (v.casco) cena.remove(v.casco); } if (this.pedras) [...this.pedras, this.aro].forEach(some);
+    this.fechada = true; this.plantar(); for (const n of this.saiu) n.g.visible = true; for (const q of fxs) q.t = q.dur; fxPasso(0); fxPasso(0); fxs = []; tremor = 0; for (const l of this.vis) for (const v of l) { cena.remove(v.m.g); if (v.casco) cena.remove(v.casco); } if (this.pedras) [...this.pedras, this.aro].forEach(some);
     if (this.rival) { const g = this.rival; if (this.convidado) { mundo.remove(g.g); gente.splice(gente.indexOf(g), 1); } else { g.g.position.copy(this.volta[0]); g.g.rotation.y = this.volta[1]; g.ry0 = this.volta[2]; } }
     const a = this.antes; heroi.scale.setScalar(a.heroi); heroi.userData.festa = 0; gente.forEach(g => g.g.scale.setScalar(1.5)); Object.assign(estado, { u: a.u, d: a.d, r: a.r, v: 0 }); camera.near = a.near; camera.updateProjectionMatrix(); marcasEl.style.visibility = ''; verHeroi.value.w = 1; if (companheiro) { companheiro.g.visible = true; companheiro.lag = null; } heroi.rotation.y = lado(estado.u, 0, estado.r).frente; primeira = true; luta = null; soltarPeles();
   }
@@ -70,11 +80,17 @@ function tempoRuim(dt) {
   const alvo = luta && luta.chefe && luta.pronta && !luta.foco?.fim ? 1 : 0; tempestade = !luta ? 0 : tempestade + (alvo - tempestade) * (1 - Math.exp(-dt * 1.6)); if (tempestade < .01) return; const s = tempestade; cena.fog.color.lerp(_a.set('#5d6187'), s * .85); cena.background.copy(cena.fog.color); sol.color.lerp(_a.set('#c9c4ff'), s * .6); sol.intensity *= 1 - s * .42; luzCeu.color.lerp(_a.set('#a9a8e0'), s * .7); luzCeu.intensity *= 1 - s * .15;
   if (!reduz && s > .6 && rnd() < dt * .3) clarao = 1; clarao = reduz ? 0 : Math.max(0, clarao - dt * 3.5); if (clarao > 0) { luzCeu.intensity += clarao * 1.1; cena.background.lerp(_a.set('#c9ccff'), Math.min(1, clarao * .7)); }
 }
+/* Regra da arena: a cada quadro, só aparece ali quem está lutando. Muita coisa do mapa carrega aos poucos (o adversário ou o "?" da parada,
+   o monstro que acompanha) e pode ficar pronta com a luta já aberta: esconder uma vez só, no começo, não basta. */
+function soQuemLuta(l) {
+  for (const id in marcos) { const m = marcos[id]; m.placa.visible = m.anel.visible = false; if (m.guarda) m.guarda.g.visible = false; }
+  if (companheiro) companheiro.g.visible = false; for (const n of l.saiu) n.g.visible = false;
+}
 function passoLuta(dt) {
   dt *= luta.vel; const e = estado, l = luta; e.t += dt; tempo.value = e.t; for (const m of aguas) m.uniforms.t.value = e.t;
   const P = lado(e.u, e.d, e.r); heroi.position.set(P.x, Math.max(pisar(e.u), H(P.x, P.z)) + .03, P.z); heroi.userData.anim(dt, e.t, 0, 0); heroPos.value.copy(heroi.position); for (const q of pos) q.s.visible = false;
   for (const m of gente) { m.g.visible = (Math.abs(m.u - e.u - 5) < 46 || m === l.rival) && !l.saiu.includes(m); if (m.g.visible) m.g.userData.anim(dt, e.t, 0); } for (const f of animar) f(e.t, dt);
-  l.passo(dt); if (!luta) return; l.camera(dt); clima(); tempoRuim(dt); particulas.passo(dt); if ((quadro++ & 7) === 0) aoLonge(); const c = l.lugar(.5, 0); seguirSol(c.x, c.y, c.z);
+  l.passo(dt); if (!luta) return; soQuemLuta(l); l.camera(dt); clima(); tempoRuim(dt); particulas.passo(dt); if ((quadro++ & 7) === 0) aoLonge(); const c = l.lugar(.5, 0); seguirSol(c.x, c.y, c.z);
 }
 /* o que o jogo pede */
 async function abrirLuta(o) {
@@ -100,6 +116,6 @@ const lutaApi = {
   /* pular: tudo já no lugar em que a luta terminou */
   pronto(ativos) { if (!luta) return; for (const q of fxs) q.t = q.dur; fxPasso(0); fxs = []; luta.ativos = [...ativos]; for (const v of luta.vis.flat()) { v.inv = null; v.est = {}; if (v.casco) v.casco.visible = false; v.m.g.visible = !v.fora; v.sumiu = v.fora; } if (luta.pedras) for (const q of [...luta.pedras, luta.aro]) q.visible = true; luta.pronta = true; luta.arruma(true); },
   marcarFora(l) { if (luta) l.forEach((m, L) => m.forEach((f, i) => { luta.vis[L][i].fora = f; })); },
-  fim(L) { if (!luta || L === null || L === undefined) return; const v = luta.vis[L][luta.ativos[L]]; if (!v || v.fora) return; v.m.acao?.('vencer', 2.6); luta.foco = { v, t: 99, fim: 1 }; if (L === 0) heroi.userData.festa = 1; }
+  fim(L) { if (!luta || L === null || L === undefined) return; const v = luta.vis[L][luta.ativos[L]]; if (!v || v.fora) return; /* o monstro fica normal, sem comemorar (pedido do dono) */ luta.foco = { v, t: 99, fim: 1 }; if (L === 0) heroi.userData.festa = 1; }
 };
 let pesou = false;

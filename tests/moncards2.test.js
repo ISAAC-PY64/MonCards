@@ -551,7 +551,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -1183,4 +1183,23 @@ test('Santuário: humor, passeio e contas antigas', () => {
   for (const { id } of Haven.BUILDINGS) for (const level of [1, 2, 3]) for (const { id: style } of Haven.STYLES) art(`${id}-${level}-${style}`);
   for (const { id } of Haven.DECOR) art(id);
   for (const { id } of Haven.LANDS.slice(1)) art(`terra-${id}`);
+});
+
+test('Luta em 3D: nada invade a arena, e o Santuário só tem a versão em 3D', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const fight = read('mundo/src/9luta.js');
+  // A cada quadro, e não só na abertura: o que termina de carregar depois também precisa sumir.
+  assert.match(fight, /l\.passo\(dt\); if \(!luta\) return; soQuemLuta\(l\);/);
+  assert.match(fight, /this\.fechada = true; this\.plantar\(\);/, 'as árvores voltam no fim');
+  const grove = read('js/santuario.js') + read('mundo/src/s4tela.js');
+  assert.doesNotMatch(grove, /flatHtml|flat-haven|shadowMap\.enabled = false/);
+  // Todas as páginas em 3D usam arquivos que existem e o mesmo número de versão do jogo.
+  const version = read('index.html').match(/app\.js\?v=(\d+)/)[1];
+  for (const page of ['index', 'santuario', 'escolha', 'treino']) {
+    const html = read(`mundo/${page}.html`);
+    for (const [, file, v] of html.matchAll(/src="([^"?]+\.js)(?:\?v=(\d+))?"/g)) {
+      assert.ok(fs.existsSync(path.join(root, 'mundo', file)), `${page}: ${file}`);
+      if (v) assert.equal(v, version, `${page}: ${file}`);
+    }
+  }
 });
