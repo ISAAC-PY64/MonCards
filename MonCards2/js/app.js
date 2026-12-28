@@ -1502,6 +1502,8 @@ async function boot() {
   }
   saveInvite(new URLSearchParams(location.search).get('amigo'));
   await firstImages().catch(() => {});
+  // Quem fechou o jogo antes de ver o tutorial volta para ele.
+  if (App.state.hero && App.state.demoDone && !App.state.focus && !heard('tutorial')) App.view = 'santuario';
   render();
   PushNotices.sync();
   syncAccount();
