@@ -123,7 +123,7 @@ function worldState() {
     feitas: stops.filter(stop => stopDone(stop.id)).map(stop => stop.id), abertas: stops.filter(stop => stopOpen(stop.id)).map(stop => stop.id),
     tipos: Object.fromEntries(stops.map(stop => [stop.id, stop.kind])), nomes: { ...Object.fromEntries(stops.map(stop => [stop.id, tr(placeName(stop.id))])), portal: tr('Próximo mundo') },
     falas: Object.fromEntries(Object.entries(C.journey.people).map(([who, lines]) => [who, lines.map(tr)])),
-    guardas: guards(), companheiro: first ? beastOf(first.id, first.variant) : null
+    heroi: App.state.hero, guardas: guards(), companheiro: first ? beastOf(first.id, first.variant) : null
   };
 }
 
@@ -152,7 +152,7 @@ function restartWorld() { endWorld(); if (App.state && !Battle.stage) render(); 
 function worldFrame(id, title, page) {
   const mode = graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice();
   const frame = document.createElement('iframe');
-  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}` });
+  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}` });
   frame.setAttribute('aria-hidden', 'true');
   document.body.prepend(frame);
   return frame;
@@ -195,7 +195,7 @@ function measureWorld() {
 // O mundo só trabalha quando está à vista.
 function pulseWorld() {
   if (!Jornada.api) return;
-  const seen = !document.hidden && (Luta3d.on || (document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage));
+  const seen = !document.hidden && (Luta3d.on || App.scene === 'treino' || (document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage));
   if (seen === Jornada.running) return;
   Jornada.running = seen;
   if (seen) Jornada.api.ligar(); else Jornada.api.desligar();

@@ -26,6 +26,7 @@ const portalButton = to => `<button class="portal-button" type="button" data-cro
 // O portal cresce a partir do botão, cobre a tela, e o outro mundo aparece por baixo.
 async function crossTo(view) {
   if (App.view === view || App.sheet || Battle.stage || App.busy || crossTo.busy) return;
+  if (touring()) hear('tutorial');
   crossTo.busy = true;
   const box = $('.portal-button')?.getBoundingClientRect();
   const x = box ? box.left + box.width / 2 : innerWidth / 2;
@@ -43,6 +44,25 @@ async function crossTo(view) {
   } finally { wipe?.remove(); crossTo.busy = false; }
 }
 
+// ---------- tutorial ----------
+// Curto, na primeira vez que a pessoa abre o Santuário. O mundo continua vivo: dá para andar e fazer carinho enquanto lê.
+
+const TOUR = [
+  { title: 'Seu Santuário', text: 'Seus monstros moram aqui. Toque no chão para andar até lá.', flat: 'Seus monstros moram aqui, e o lugar é todo seu.' },
+  { title: 'Faça carinho', text: 'Toque num monstro para fazer carinho. O humor dele melhora.' },
+  { title: 'Foque', text: 'Na aba Focar, cada tempo de foco dá energia e XP para os seus monstros.', show: 'focar' },
+  { title: 'Vá para a Jornada', text: 'Este portal leva às lutas e à história. Use a energia lá.', show: 'portal' }
+];
+let tourStep = 0;
+const touring = () => App.view === 'santuario' && !App.scene && App.state.demoDone && !App.state.focus && !heard('tutorial');
+function tourHtml() {
+  const { title, text, flat } = TOUR[tourStep];
+  const last = tourStep === TOUR.length - 1;
+  return `<section class="journey haven tour" aria-label="Como funciona"><div class="journey-place" aria-live="polite"><small>${tourStep + 1} de ${TOUR.length}</small><h2>${title}</h2><p>${!groveOn() && flat || text}</p></div>
+    <div class="haven-actions">${last ? '<button class="btn alt" type="button" data-act="tour-end">Ficar aqui</button><button class="btn gold" type="button" data-act="tour-go">Ir para a Jornada</button>' : '<button class="btn alt" type="button" data-act="tour-end">Pular</button><button class="btn gold" type="button" data-act="tour-next">Continuar</button>'}</div></section>`;
+}
+async function endTour() { tourStep = 0; await hear('tutorial'); render(); }
+
 // ---------- painel ----------
 
 const REASONS = { mato: 'Aqui é mato. Leve para a parte aberta.', agua: 'Na água não dá.', portal: 'Muito perto do portal.', objeto: 'Muito perto de outra coisa.' };
@@ -54,7 +74,10 @@ function havenLine() {
   return storedItems().length ? 'Você tem coisas guardadas para colocar.' : 'Toque no chão para andar e nos monstros para fazer carinho.';
 }
 function sanctuaryHtml() {
-  if (!groveOn()) return flatHtml();
+  const tour = touring() && !Grove.arrange;
+  document.body.dataset.tour = tour ? TOUR[tourStep].show || '' : '';
+  if (!groveOn()) return flatHtml(tour);
+  if (tour) return `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}${tourHtml()}`;
   return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<section class="journey haven" aria-label="Santuário">
     <div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons()}</section>`}`;
 }
@@ -74,7 +97,7 @@ function arrangeHtml() {
 }
 
 // Sem o 3D: a cena desenhada do santuário, com as mesmas construções e os monstros. O lugar das coisas é escolhido sozinho.
-function flatHtml() {
+function flatHtml(tour) {
   const { sanctuary } = App.state;
   const wide = sanctuary.lands.length ? 38 : 16;
   const spot = (x, z) => `left:${(50 + x / wide * 40).toFixed(1)}%;bottom:${(24 - z / wide * 17).toFixed(1)}%;z-index:${100 + Math.round(z)}`;
@@ -82,7 +105,7 @@ function flatHtml() {
   return `<section class="flat-haven"><h1 class="sr-only">Santuário</h1>${portalButton('mapa')}
     ${sanctuary.items.filter(item => item.placed).map(item => `<img class="flat-item${item.look ? ' is-building' : ''}" src="${havenPic(item.kind, item.look)}" alt="" style="${spot(item.x, item.z)}">`).join('')}
     ${walkers.map((monster, index) => `<button class="flat-beast" type="button" data-act="haven-pet" data-id="${esc(monster.instanceId)}" style="left:${10 + 80 * (index + .5) / walkers.length}%;bottom:${index % 2 ? 4 : 13}%;z-index:${index % 2 ? 160 : 140}" aria-label="Fazer carinho em ${esc(def(monster.id).name)}"><img src="${esc(art(monster.id, monster.variant))}" alt=""></button>`).join('')}
-    <div class="journey haven"><div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons(false)}</div></section>`;
+    ${tour ? tourHtml() : `<div class="journey haven"><div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons(false)}</div>`}</section>`;
 }
 
 // ---------- janelas ----------
@@ -189,7 +212,7 @@ function groveState() {
     const mood = moodFor(monster);
     return { ...look, id: monster.instanceId, especie: id, humor: mood.id, rotulo: `${def(id).name} · ${tr(mood.name)}` };
   });
-  return { lands, items, bichos, textos: { titulo: tr('Santuário'), portal: tr('Jornada'), ...Object.fromEntries(Haven.LANDS.filter(land => land.id !== 'inicio').map(land => [land.id, tr(land.name)])) } };
+  return { heroi: App.state.hero, lands, items, bichos, textos: { titulo: tr('Santuário'), portal: tr('Jornada'), ...Object.fromEntries(Haven.LANDS.filter(land => land.id !== 'inicio').map(land => [land.id, tr(land.name)])) } };
 }
 
 window.MC2Santuario = {
@@ -269,6 +292,9 @@ async function petMonster(id, tries = 3) {
 }
 
 const havenHandlers = {
+  'tour-next'() { tourStep++; render(); },
+  'tour-end': endTour,
+  async 'tour-go'() { await endTour(); crossTo('mapa'); },
   'haven-arrange': () => startArrange(),
   'haven-done'() { leaveArrange(); render(); },
   'haven-pick': data => holdItem(Number(data.id)),

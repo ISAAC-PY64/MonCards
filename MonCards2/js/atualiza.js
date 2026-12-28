@@ -8,7 +8,7 @@ const Update = {
   // Só quando a pessoa não perde nada: sem luta, janela, foco, pedido no ar ou texto começado.
   free() {
     const typing = [...document.querySelectorAll('input:not([type=checkbox]):not([type=range]), textarea')].some(field => field === document.activeElement || field.value !== field.defaultValue);
-    return Boolean(App.state) && !App.state.focus && !App.state.fight && !App.busy && !App.sheet && !Battle.stage && !App.pending.length && !typing && Jornada.going === null && !Grove.arrange && !ended.saved;
+    return Boolean(App.state) && !App.state.focus && !App.state.fight && !App.busy && !App.sheet && !App.scene && !touring() && !Battle.stage && !App.pending.length && !typing && Jornada.going === null && !Grove.arrange && !ended.saved;
   },
   async check() {
     if (document.hidden || !navigator.onLine || Date.now() - this.checked < 30000) return;

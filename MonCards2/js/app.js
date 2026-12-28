@@ -257,6 +257,7 @@ function paint() {
   if (isWorld(App.view)) App.world = App.view;
   document.documentElement.classList.toggle('is-focusing', focusing);
   document.body.classList.toggle('is-onboarding', onboarding);
+  document.body.dataset.tour = '';
   document.body.dataset.view = focusing ? 'foco' : onboarding ? 'inicio' : App.view;
   syncZoom();
   draw($('#hud'), onboarding || focusing ? '' : hudHtml());
@@ -592,7 +593,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -834,7 +835,9 @@ async function hear(id) {
 // Boas-vindas ao entrar e, para quem está começando, a conversa depois de escolher o monstro.
 function tellStory() {
   const state = App.state;
-  if (App.sheet || Battle.stage || state.focus || state.demoStartedAt) return;
+  if (App.sheet || App.scene || Battle.stage || state.focus || state.demoStartedAt) return;
+  // Antes de tudo, quem é a pessoa. Quem já jogava antes de a escolha existir a vê uma vez.
+  if (!state.hero && !Hero.asked) return chooseHero();
   const id = !heard('boas-vindas') ? 'boas-vindas' : state.starter && !state.demoDone && !heard('primeiro-monstro') ? 'primeiro-monstro' : null;
   if (!id) return;
   openTalk(talkLines(id), 'Continuar', async () => { await hear(id); closeSheet(); tellStory(); });
@@ -911,8 +914,8 @@ function focusSheet(data) {
     ${data.rested?.length ? `<div class="heal-now is-summary">${data.rested.map(item => { const monster = App.state.monsters.find(own => own.id === item.id && G.lifeOf(own) === item.to) || { id: item.id }; return `<figure>${healCard(monster, item.to < 1 ? 'rest' : 'full', item.to, item.from)}<figcaption><b>${esc(def(item.id).name)}</b><small>HP ${Math.round(item.from * 100)}% → ${Math.round(item.to * 100)}%</small>${item.xp ? `<small class="rest-xp">+${item.xp} XP</small>` : ''}</figcaption></figure>`; }).join('')}</div>` : ''}
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
-    ${data.demo ? '<p>Agora, um treino antes da primeira luta!</p>' : ''}
-    <div class="sheet-foot">${data.demo ? '<button class="btn gold big" type="button" data-act="to-map">Ir para a Jornada</button>' : `<div class="foot-pair">${[App.world, App.world === 'mapa' ? 'santuario' : 'mapa'].map((view, index) => `<button class="btn ${index ? 'alt' : 'gold'}" type="button" data-act="${view === 'mapa' ? 'to-map' : 'to-haven'}">${icon(view === 'mapa' ? 'map' : 'grove')}<span>${WORLD_NAMES[view]}</span></button>`).join('')}</div>`}${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
+    ${data.demo ? '<p>Agora, conheça o lugar dos seus monstros.</p>' : ''}
+    <div class="sheet-foot">${data.demo ? '<button class="btn gold big" type="button" data-act="to-haven">Ir para o Santuário</button>' : `<div class="foot-pair">${[App.world, App.world === 'mapa' ? 'santuario' : 'mapa'].map((view, index) => `<button class="btn ${index ? 'alt' : 'gold'}" type="button" data-act="${view === 'mapa' ? 'to-map' : 'to-haven'}">${icon(view === 'mapa' ? 'map' : 'grove')}<span>${WORLD_NAMES[view]}</span></button>`).join('')}</div>`}${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
 }
 
 function stopFocusSheet() {
@@ -1080,7 +1083,7 @@ function playFight(live, resume = null) {
 // `force`: mesmo com uma janela aberta, que é fechada quando a luta começa.
 function resumeFight(force = false) {
   const live = App.state?.fight;
-  if (!live || Battle.stage || App.busy || (App.sheet && (!force || App.sheet.must))) return false;
+  if (!live || App.scene === 'treino' || Battle.stage || App.busy || (App.sheet && (!force || App.sheet.must))) return false;
   if (App.view === 'santuario') App.view = 'mapa';
   playFight(live, Live.saved(live.seed));
   return true;
@@ -1146,6 +1149,7 @@ function accountSheet() {
     <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
     <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
     <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
+    <button class="btn alt" type="button" data-act="choose-hero">Trocar de personagem</button>
     ${graphicsHtml()}
     ${noticesHtml()}
     ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
@@ -1213,7 +1217,7 @@ async function devAction(name, id) {
   if (name === 'focus') { if (!await act('focus.start', { minutes: 20 })) return; App.state.focus.startedAt -= 20 * 60000; save(); return finishFocus(); }
   if (name === 'demo-end') { state.demoStartedAt -= N.demo.seconds * 1000; save(); return finishFocus(); }
   if (name === 'focus-end') { state.focus.startedAt = nowMs() - state.focus.minutes * 60000; save(); return finishFocus(); }
-  if (name === 'train') { const result = await act('stop.training', { stop: id }); if (result) openSheet('treinado', result); return; }
+  if (name === 'train') { endDrill(); const result = await act('stop.training', { stop: id }); if (result) openSheet('treinado', result); return; }
   if (name === 'arrive') { if (Jornada.going !== null) Jornada.api?.ir(Jornada.going, true); return; }
   if (name === 'sharp') { const all = Object.keys(SHARP); store('moncards2-nitidez', all[(all.indexOf(sharpness()) + 1) % all.length]); endGrove(); restartWorld(); return drawSheet(); }
   if (name === 'start') return skipStart();
@@ -1227,7 +1231,7 @@ async function devAction(name, id) {
   if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; Object.assign(App, { view: 'focar', world: 'santuario', shop: null }); App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
   save();
-  if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
+  if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); Hero.asked = false; tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
 }
 
 const save = () => Net.put(App.state);
@@ -1243,8 +1247,10 @@ function fillHaven(state) {
 
 // Escolhe o monstro (se faltar), faz a demonstração e o treino pelas regras de verdade e abre a Jornada.
 async function skipStart() {
+  endHero();
+  if (!App.state.hero && !await act('hero.choose', { hero: 'Ele' })) return;
   if (!App.state.starter && !await act('starter.choose', { id: N.starters[0] })) return;
-  App.state.talks = [...new Set([...App.state.talks, 'boas-vindas', 'primeiro-monstro'])];
+  App.state.talks = [...new Set([...App.state.talks, 'boas-vindas', 'primeiro-monstro', 'tutorial'])];
   if (!App.state.demoDone) { App.state.demoStartedAt = nowMs() - N.demo.seconds * 1000; save(); if (!await act('demo.finish')) return; }
   if (!G.progressOf(App.state, 0).done) await act('stop.training', { stop: 0 });
   save();
@@ -1270,9 +1276,9 @@ function passStop(state, stop) {
 function jumpTo(id) {
   const rules = (action, payload) => { App.state = G.applyAction(App.state, action, payload, { ...context(), data: C, uuid: () => crypto.randomUUID(), randomInt: max => Math.floor(Math.random() * max) }).state; };
   const starter = App.state.starter || N.starters[0];
-  const { sanctuary } = App.state;
+  const { sanctuary, hero } = App.state;
   App.state = G.createState(context());
-  App.state.sanctuary = { ...sanctuary, walk: null, mood: {} };
+  Object.assign(App.state, { hero, sanctuary: { ...sanctuary, walk: null, mood: {} } });
   rules('starter.choose', { id: starter });
   App.state.demoDone = true;
   const target = G.stopById(C.region, id);
@@ -1303,7 +1309,7 @@ const handlers = {
   ...noticeHandlers,
   ...goalHandlers,
   ...journeyHandlers,
-  ...havenHandlers,
+  ...havenHandlers, ...drillHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
   async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
@@ -1314,6 +1320,7 @@ const handlers = {
     if (App.sheet) drawSheet(); else render();
     toast(`${def(App.state.monsters.find(monster => monster.instanceId === data.id).id).name}: vida em ${Math.round(result.to * 100)}%.`);
   },
+  'choose-hero': chooseHero,
   'confirm-no'() { const { back } = App.sheet; if (back) openSheet(...back); else closeSheet(); },
   'confirm-yes'() { App.sheet?.yes?.(); },
   'reset-account'() {
@@ -1323,6 +1330,7 @@ const handlers = {
       async yes() {
         if (!await act('account.reset', { confirm: 'RECOMECAR' })) return;
         heardNow.clear();
+        Hero.asked = false;
         Jornada.here = null;
         Object.assign(App, { view: 'focar', world: 'santuario', shop: null, person: null, people: [], pending: [], rest: [], use: null });
         App.repeated.clear();
@@ -1387,7 +1395,8 @@ const handlers = {
   next: data => leaveBattle(Number(data.id)),
   leave: () => leaveBattle(),
   async story(data) { const done = await act('stop.story', { stop: data.id }); if (done) { closeSheet(); if (!App.sheet) walkOn(); } return Boolean(done); },
-  train(data) {
+  async train(data) {
+    if (await drill3d(Number(data.id)) || App.sheet?.kind !== 'parada') return;
     const button = document.querySelector('#sheet [data-act="train"]');
     button.disabled = true;
     button.textContent = 'Treinando…';
@@ -1441,6 +1450,7 @@ document.addEventListener('click', async event => {
   if (data.cross) return crossTo(data.cross);
   if (data.person) return openPerson(data.person);
   if (data.view) { App.view = data.view; App.people = []; App.person = null; painted = ''; render(); if (data.view === 'amigos') refreshSocial(); return; }
+  if (data.hero) return pickHero(data.hero);
   if (data.starter) { if (await act('starter.choose', { id: data.starter })) { render(); tellStory(); } return; }
   if (data.stop) return openStopSheet(Number(data.stop));
   if (data.walk) { if (App.sheet) closeSheet(); return App.sheet || visitStop(Number(data.walk)); }

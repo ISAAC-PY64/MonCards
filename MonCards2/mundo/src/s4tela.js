@@ -59,7 +59,7 @@ let fila = Promise.resolve();
 const espera = ms => new Promise(r => setTimeout(r, ms)), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const mundoApi = {
   /* { lands, items, bichos: [{ id, especie, arte, olha, tamanho, humor, rotulo }], textos }. Pode ser chamado sempre que algo mudar */
-  definir(o) { return fila = fila.then(async () => {
+  definir(o) { trocarHeroi(o.heroi); return fila = fila.then(async () => {
     const terras = !pronto || !igual(o.lands, san.lands), coisas = !igual(o.items, san.items), gente1 = !igual(o.bichos, san.bichos), nova1 = pronto && terras ? o.lands.find(l => !san.lands.includes(l)) : null; if (terras) { veuEl.textContent = (nova1 && o.textos[nova1]) || o.textos.titulo; veuEl.classList.remove('pronto'); await espera(pronto ? 320 : 30); } if (mao && coisas) largar(); Object.assign(san, structuredClone(o));
     if (terras) { montar(); if (nova1) { const l = S.LANDS.find(q => q.id === nova1), k = (Math.hypot(l.x, l.z) - 7) / Math.hypot(l.x, l.z); Object.assign(estado, { x: l.x * k, z: l.z * k, alvo: null, dir: null }); empurrar(estado, .5); } andar(.016); primeira = true; pronto = true; passo(.016); await Promise.race([Rz.compileAsync(cena, camera), espera(4000)]); desenhar(); veuEl.classList.add('pronto'); if (nova1) festa(); } else if (coisas) { dispor(); empurrar(estado, .5); }
     if (gente1 || terras) trazerBichos();

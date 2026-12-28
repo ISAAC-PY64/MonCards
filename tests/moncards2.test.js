@@ -476,7 +476,8 @@ test('MonCards2: recomeçar apaga só o progresso, pede confirmação e guarda f
 test('MonCards2: cada conversa da história aparece uma vez, com pessoas e paradas que existem', () => {
   const story = read('historia');
   const npcs = read('npcs').npcs;
-  assert.deepEqual(Object.keys(story.talks).sort(), [...G.TALKS].sort());
+  // O tutorial também aparece uma vez só, mas os textos dele ficam na tela do Santuário.
+  assert.deepEqual([...Object.keys(story.talks), 'tutorial'].sort(), [...G.TALKS].sort());
   for (const [id, lines] of Object.entries(story.talks)) {
     // Só as boas-vindas têm uma versão única (decisão do dono); as outras têm variações.
     assert.equal(Array.isArray(lines[0]), id !== 'boas-vindas', id);
@@ -505,6 +506,10 @@ test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo e
   // Página do mundo: todos os arquivos existem e têm a versão do jogo.
   const version = file('index.html').match(/js\/app\.js\?v=(\d+)/)[1];
   const page = file('mundo/index.html');
+  for (const name of ['index', 'santuario', 'escolha']) for (const [, source, number] of file(`mundo/${name}.html`).matchAll(/<script src="([^"?]+)\?v=(\d+)"/g)) {
+    assert.ok(fs.existsSync(path.join(root, 'mundo', source)), source);
+    assert.equal(number, version, `${name}: ${source}`);
+  }
   for (const [, source, number] of page.matchAll(/<script src="(src\/[^"?]+)\?v=(\d+)"/g)) {
     assert.ok(fs.existsSync(path.join(root, 'mundo', source)), source);
     assert.equal(number, version, source);
@@ -519,6 +524,23 @@ test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo e
   assert.ok(!/costantheon|templário/i.test(file('data/jornada.json') + file('data/historia.json')));
 });
 
+test('MonCards2: a pessoa escolhe o personagem, e contas antigas também são perguntadas', () => {
+  const ctx = { now: 0, today: '2026-12-28', yesterday: '2026-12-27' };
+  const old = G.createState(ctx);
+  delete old.hero;
+  assert.equal(G.upgradeState(old).hero, null);
+  let state = old;
+  for (const hero of G.HEROES) { state = G.applyAction(state, 'hero.choose', { hero }, ctx).state; assert.equal(G.upgradeState(state).hero, hero); }
+  assert.throws(() => G.applyAction(state, 'hero.choose', { hero: '__proto__' }, ctx), /não encontrado/);
+  // Toda pessoa posta no mundo existe no pacote de personagens.
+  const file = name => fs.readFileSync(path.join(root, name), 'utf8');
+  const people = file('mundo/gente3d.js');
+  const names = [...(file('mundo/src/8povo.js') + file('mundo/src/7vida.js')).matchAll(/\b(?:pess|morador)\('([^']+)'/g)].map(match => match[1]);
+  assert.ok(names.length > 20, String(names.length));
+  for (const name of [...names, ...G.HEROES]) assert.match(people, new RegExp(`(^|[^\\p{L}])['"]?${name}['"]?\\s*[:(,]`, 'mu'), name);
+  for (const hero of G.HEROES) assert.ok(fs.existsSync(path.join(root, `art/pessoas/${hero}.webp`)), hero);
+});
+
 test('MonCards2: todo texto tem tradução em inglês', () => {
   const vm = require('node:vm');
   const { ROOT, fromCode } = require('./helpers/ui-strings.js');
@@ -529,7 +551,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));

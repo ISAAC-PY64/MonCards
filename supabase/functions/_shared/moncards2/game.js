@@ -28,7 +28,7 @@
 
   function createState(ctx) {
     return {
-      schema: SCHEMA, createdAt: ctx.now, starter: null, demoStartedAt: null, demoDone: false,
+      schema: SCHEMA, createdAt: ctx.now, hero: null, starter: null, demoStartedAt: null, demoDone: false,
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
@@ -42,7 +42,7 @@
     // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
     const items = { ...state.items };
     if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
-    const next = giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
+    const next = giveLevelGift({ ...state, hero: HEROES.includes(state.hero) ? state.hero : null, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
       stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null, sanctuary: state.sanctuary ? clone(state.sanctuary) : Sanctuary.create() });
@@ -85,7 +85,9 @@
   }
 
   // Conversas da história que a pessoa já viu (textos em data/historia.json): cada uma aparece uma vez por conta.
-  const TALKS = Object.freeze(['boas-vindas', 'primeiro-monstro', 'parada-1', 'parada-4', 'parada-5', 'parada-6', 'parada-7', 'parada-9', 'parada-21', 'parada-33']);
+  // Quem aparece no mundo como a pessoa (null: ainda não escolheu). Só aparência.
+  const HEROES = Object.freeze(['Ele', 'Ela']);
+  const TALKS = Object.freeze(['boas-vindas', 'primeiro-monstro', 'parada-1', 'parada-4', 'parada-5', 'parada-6', 'parada-7', 'parada-9', 'parada-21', 'parada-33', 'tutorial']);
 
   // Prêmio do nível 6: um ovo grátis na Loja, uma vez por conta (também para quem já tinha chegado lá).
   function giveLevelGift(state) {
@@ -526,6 +528,12 @@
       return settleLive(state, ctx, commands);
     },
 
+    'hero.choose'(state, { hero }) {
+      if (!HEROES.includes(hero)) fail('Personagem não encontrado.');
+      state.hero = hero;
+      return {};
+    },
+
     'starter.choose'(state, { id }, ctx) {
       if (state.starter) fail('Você já escolheu seu primeiro monstro.');
       if (!N.starters.includes(id)) fail('Escolha um dos monstros iniciais.');
@@ -873,7 +881,7 @@
   }
 
   const api = {
-    SCHEMA, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
+    SCHEMA, HEROES, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
     isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
   };

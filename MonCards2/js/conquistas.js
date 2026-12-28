@@ -78,7 +78,7 @@ const freshNews = () => (App.state?.inbox || []).filter(news => !shownNews.has(n
 // Mostra só com a tela livre: nunca durante um foco, uma luta ou enquanto a pessoa escreve.
 function showNews() {
   const { state } = App;
-  if (!state?.demoDone || state.focus || App.sheet || App.busy || Battle.stage || App.pending.length || document.hidden || Date.now() < quietUntil) return false;
+  if (!state?.demoDone || state.focus || App.sheet || App.scene || touring() || App.busy || Battle.stage || App.pending.length || document.hidden || Date.now() < quietUntil) return false;
   if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return false;
   const news = freshNews();
   if (!news.length) return false;

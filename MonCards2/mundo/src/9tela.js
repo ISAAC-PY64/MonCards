@@ -42,7 +42,7 @@ const mundoApi = {
   /* tudo o que o jogo sabe: { atual, feitas, abertas, tipos, nomes, falas, guardas, companheiro }. Pode ser chamado sempre que algo mudar */
   async definir(o) {
     if (luta) return;
-    const antes = jogo.feitas; for (const k of ['tipos', 'nomes', 'falas', 'guardas', 'companheiro']) if (o[k] !== undefined) jogo[k] = o[k]; jogo.feitas = new Set(o.feitas); jogo.abertas = new Set(o.abertas); trazerCompanheiro(jogo.companheiro);
+    const antes = jogo.feitas; for (const k of ['tipos', 'nomes', 'falas', 'guardas', 'companheiro']) if (o[k] !== undefined) jogo[k] = o[k]; jogo.feitas = new Set(o.feitas); jogo.abertas = new Set(o.abertas); trocarHeroi(o.heroi); trazerCompanheiro(jogo.companheiro);
     if (o.atual !== undefined && (regiaoPronta < 0 || o.atual !== jogo.atual) && !estado.rota.length) { const id = jogo.atual = o.atual; await cortina(id, async () => { await montarRegiao(regiaoDe(id)); chegarDireto(id); }); }
     else if (regiaoPronta >= 0 && jogo.feitas.size > antes.size && jogo.feitas.has(jogo.atual) && !antes.has(jogo.atual)) festa = true;
     for (const id in marcos) trazerGuarda(marcos[id]);

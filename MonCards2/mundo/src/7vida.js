@@ -1,8 +1,12 @@
 /* ===== 7. VIDA: moradores, fumaça, luz, borboletas ===== */
 const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
-LV = .8; const heroi = criarPessoa({ heroi: true }); LV = LV0; cena.add(heroi); heroi.scale.setScalar(1.6); heroi.userData.J.cabeca.scale.setScalar(1.25); /* um pouco maior que o real, para se ler de longe */
+/* o herói: 'Ele' ou 'Ela', a escolha da pessoa (chega pelo endereço e por definir) */
+const HEROI = nome => (nome === 'Ela' ? 'Ela' : 'Ele');
+const heroi = criarPessoa(HEROI(new URLSearchParams(location.search).get('h'))); heroi.scale.setScalar(1.6); cena.add(heroi); /* um pouco maior que o real, para se ler de longe */
+const trocarHeroi = nome => { if (nome && HEROI(nome) !== heroi.userData.nome) heroi.userData.trocar(HEROI(nome)); };
 let gente = [];
-function morador(u, d, o, giro, r = 'p') { const P = lado(u, d, r), g = (LV = LEVE ? .34 : .42, criarPessoa(Object.assign({ simples: true }, o))); LV = LV0; g.scale.setScalar(1.5); g.userData.J.cabeca.scale.setScalar(1.22); g.position.set(P.x, H(P.x, P.z), P.z); g.rotation.y = giro ?? olharEstrada(u, d, r); mundo.add(g); const q = { g, u, d, ry0: g.rotation.y, diz: o.diz }; gente.push(q); return q; }
+/* morador parado ao lado da estrada: nome em GENTE3D, chave da fala, giro (sem ele, olha para a estrada) */
+function morador(nome, u, d, diz, giro, r = 'p', op = { leve: true, trabalha: true }) { const P = lado(u, d, r), g = criarPessoa(nome, op); g.scale.setScalar(1.5); g.position.set(P.x, H(P.x, P.z), P.z); g.rotation.y = giro ?? olharEstrada(u, d, r); mundo.add(g); const q = { g, u, d, ry0: g.rotation.y, diz }; gente.push(q); return q; }
 /* poeira dos passos */
 const pos = Array.from({ length: 10 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: txFumo, color: '#ecd3a0', transparent: true, depthWrite: false, opacity: 0 })); s.renderOrder = 20; cena.add(s); return { s, v: 1 }; }); let iPo = 0, ultPasso = 0;
 function nuvemPontos(n, us, ds, hs, cor, tam, mov) { const a = [], g = new THREE.BufferGeometry(), arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const P = lado(rr(...us), rr(...ds)); a.push([P.x, H(P.x, P.z) + rr(...hs), P.z, rnd() * 6]); } g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: mov === 'petala' ? tela(64, 64, k => { k.fillStyle = '#fff'; k.beginPath(); k.ellipse(32, 32, 24, 13, .6, 0, 7); k.fill(); }, false) : txFumo, color: cor, size: tam, transparent: true, depthWrite: false })); m.frustumCulled = false; mundo.add(m); animar.push(t => { m.visible = estado.u > us[0] - 60 && estado.u < us[1] + 30; if (!m.visible) return; for (let i = 0; i < n; i++) { const [x, y, z, k] = a[i]; if (mov === 'petala') { const q = ((t * .09 + k) % 1); arr[i * 3] = x + q * 7 + Math.sin(t * 1.3 + k * 5); arr[i * 3 + 1] = y - q * hs[1]; arr[i * 3 + 2] = z + Math.cos(t + k * 3); } else { arr[i * 3] = x + Math.sin(t * .6 + k) * 1.2; arr[i * 3 + 1] = y + Math.sin(t * .9 + k * 2) * .5; arr[i * 3 + 2] = z + Math.cos(t * .5 + k) * 1.2; } } g.attributes.position.needsUpdate = true; }); }
@@ -29,15 +33,15 @@ if (rg === MONTANHA) nuvemPontos(300, [1310, 1480], [-22, 22], [1, 9], '#ffffff'
   for (let i = 0; i < 9; i++) { const g = bicho('#4b5d7d', 1, .28, 5 + i * .23), k = i * .7; animar.push(t => { const a = t * .1 + (i < 5 ? 0 : 3) + k * .06; g.position.set(camera.position.x + Math.sin(a) * (60 + k * 4), 34 + i * 1.3 + Math.sin(t + k) * 1, -estado.u - 70 + Math.cos(a) * 38 + k * 3); g.rotation.y = a + Math.PI / 2; }); }
 }
 if (rg === CAMPINA) {
-morador(80.5, 6, { diz: 'taverneiro', tunica: '#8d3f34', tunica2: '#6e2d26', avental: '#fff0d6', cabelo: '#5b2f1d', mecha: '#8a4a2a', sobr: '#4a2618', barba: true, lenco: null, gesto: 'aceno', ouro: '#7a4526', calca: '#54433c' });
-morador(49, 6.7, { diz: 'fazendeiro', tunica: '#8a5a34', tunica2: '#6b4326', chapeu: '#f0cf72', cabelo: '#6b3f22', mecha: '#9a6233', sardas: true, lenco: '#d13a35', gesto: 'aceno', ouro: '#c98d50', olho: ['#5b3a1c', '#b5803f'] });
-morador(189.5, 8.3, { diz: 'feirante', tunica: '#3d7a4d', tunica2: '#2b5b38', avental: '#fff3da', cabelo: '#c6622b', mecha: '#eb9147', sobr: '#8f431c', longo: true, lenco: null, gesto: 'aceno', ouro: '#fff3da' });
-morador(184, 8.2, { diz: 'feirante', tunica: '#c98a2c', tunica2: '#a56d1f', cabelo: '#2c2230', mecha: '#4a3a4c', sobr: '#2c2230', pele: '#c98a5e', olho: ['#3b2517', '#8a5a32'], lenco: null, ouro: '#fff3da', gesto: 'aceno' });
-morador(198, -6, { diz: 'costureira', tunica: '#7a4f9c', tunica2: '#5c3a79', cabelo: '#d9b45c', mecha: '#ffe39a', sobr: '#a07a2c', longo: true, avental: '#ffe9ef', lenco: null, gesto: 'varrer', ouro: '#ffe9ef', olho: ['#2456a8', '#77b9f5'] }, 1);
-morador(441, -5.6, { diz: 'luar', tunica: '#2f4f8f', tunica2: '#21396b', avental: '#e9dfca', cabelo: '#3a2c2a', mecha: '#5b4742', sobr: '#3a2c2a', longo: true, pele: '#e8b48a', lenco: null, gesto: 'aceno', ouro: '#e9dfca' });
+morador('Taverneiro', 80.5, 6, 'taverneiro');
+morador('Fazendeiro', 49, 6.7, 'fazendeiro');
+morador('FeiranteRuiva', 189.5, 8.3, 'feirante');
+morador('FeiranteMoreno', 184, 8.2, 'feirante');
+morador('Costureira', 198, -6, 'costureira', 1);
+morador('MoradoraColina', 441, -5.6, 'luar');
 }
-if (rg === CIDADE) { morador(556, 5.4, { diz: 'vizinha', tunica: '#a5433a', tunica2: '#7d2f29', cabelo: '#3a2723', mecha: '#5b4038', lenco: null, gesto: 'aceno', ouro: '#f0e6d4' }); morador(626, -5.4, { diz: 'vizinha', tunica: '#2f62c9', tunica2: '#234a92', cabelo: '#d9a84a', mecha: '#ffe39a', longo: true, avental: '#fff6e6', lenco: null, gesto: 'aceno', ouro: '#fff6e6' });
+if (rg === CIDADE) { morador('Vizinho', 556, 5.4, 'vizinha'); morador('Vizinha', 626, -5.4, 'vizinha');
 }
-if (rg === BOSQUE) morador(899.5, 7.2, { diz: 'avoLenhador', tunica: '#7d8f3a', tunica2: '#5f6e2a', chapeu: '#e0c070', cabelo: '#d9d4c8', mecha: '#ffffff', sobr: '#b9b4a8', barba: true, lenco: '#b5523f', gesto: 'aceno', ouro: '#c98d50' });
-if (rg === MONTANHA) { morador(1070, -5.6, { diz: 'mineiro', tunica: '#7a5b48', tunica2: '#5d4436', cabelo: '#3a2723', mecha: '#5b4038', barba: true, lenco: '#c8312f', gesto: 'aceno', ouro: '#c98d50', calca: '#4b4250' }); morador(1086, 5.8, { diz: 'moradora', tunica: '#5a6b8f', tunica2: '#43516e', cabelo: '#b5532a', mecha: '#e08a4a', avental: '#8a5a3a', lenco: null, gesto: 'aceno', ouro: '#8a5a3a' }); }
+if (rg === BOSQUE) morador('AvoLenhador', 899.5, 7.2, 'avoLenhador');
+if (rg === MONTANHA) { morador('MineiroVila', 1070, -5.6, 'mineiro'); morador('MoradorMontanha', 1086, 5.8, 'moradora'); }
 }

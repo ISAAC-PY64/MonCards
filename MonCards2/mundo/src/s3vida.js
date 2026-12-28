@@ -1,4 +1,5 @@
 /* ===== S3. SANTUÁRIO: o que a pessoa colocou, o herói andando livre, os monstros passeando e a câmera ===== */
+const _mao = new THREE.Quaternion(), _dobra = new THREE.Euler();
 const estado = { t: 0, x: 0, z: 4.2, v: 0, alvo: null, dir: null, chegar: null, parado: 0, desvio: 1 }, semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let arranjo = null, obst = [], animaA = [], aguasA = [], mao = null, arrumando = false, quadro = 0, primeira = true, monta = 0, pronto = false;
 const matrizDe = i => base(i.x, H(i.x, i.z) - (ARVORES.includes(i.kind) ? .08 : .02), i.z, i.turn * Math.PI / 4), girado = (i, x, z) => { const a = i.turn * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return [i.x + x * c + z * s, i.z - x * s + z * c]; };
@@ -53,7 +54,7 @@ function andar(dt) {
   else if (e.alvo) { dx = e.alvo.x - e.x; dz = e.alvo.z - e.z; const d = Math.hypot(dx, dz), falta = d - e.alvo.perto; e.parado = d < e.menor - .02 ? 0 : e.parado + dt; e.menor = Math.min(e.menor, d); if (falta <= .02 || e.parado > 1.6) { const f = falta < 2.4 ? e.chegar : null; e.alvo = e.chegar = null; f?.(); } else { dx /= d; dz /= d; quer = Math.min(VEL, Math.max(1.6, falta * 4)); } }
   e.v += (quer - e.v) * (1 - Math.exp(-dt * (quer > e.v ? 6 : 12))); if (e.v < .05) e.v = 0; if (quer) { const x0 = e.x, z0 = e.z, f = caminhar(e, dx, dz, e.v * dt, .5); if (f > .004) e.rumo = Math.atan2(e.x - x0, e.z - z0); if (f < e.v * dt * .2) e.v *= .8; }
   if (e.olhar && !quer) e.rumo = Math.atan2(e.olhar.x - e.x, e.olhar.z - e.z); if (quer) e.olhar = null; virarPara(heroi, e.rumo ?? .35, 1 - Math.exp(-dt * 11));
-  heroi.position.set(e.x, chaoEm(e.x, e.z) + .03, e.z); heroPos.value.copy(heroi.position); const va = clamp(e.v / 3.3), f = heroi.userData.anim(dt, e.t, va, smooth(3.6, 6.4, e.v)), pe = Math.floor(f / Math.PI);
+  heroi.position.set(e.x, chaoEm(e.x, e.z) + .03, e.z); heroPos.value.copy(heroi.position); const va = clamp(e.v / 3.3), f = passada(heroi, dt, e.t, e.v), pe = Math.floor(f / Math.PI);
   if (va > .4 && pe !== ultPasso) { ultPasso = pe; const q = pos[iPo++ % pos.length]; q.v = 0; q.s.position.copy(heroi.position).add(_v.set(rr(-.1, .1), .06, 0)); } for (const q of pos) { q.v = Math.min(1, q.v + dt * 1.7); q.s.visible = q.v < 1; q.s.material.opacity = .4 * (1 - q.v); q.s.scale.setScalar(.18 + q.v * .55); q.s.position.y += dt * .22; }
 }
 /* o piso de pedra do portal e do centro de treinamento é mais alto que a grama */
@@ -103,7 +104,7 @@ function posicionarCamera(dt) {
 cena.fog.color.set('#c6eaf2'); cena.background.set('#c6eaf2'); cena.fog.near = LEVE ? 62 : 72; cena.fog.far = LEVE ? 150 : 210; luzCeu.intensity = 1.75; Object.assign(estado, { rumo: .35 });
 function passo(dt) {
   estado.t += dt; const t = tempo.value = estado.t; for (const m of aguas) m.uniforms.t.value = t; for (const m of aguasA) m.uniforms.t.value = t; andar(dt); viver(dt, t); for (const f of animar) f(t, dt); for (const f of animaA) f(t, dt);
-  if (heroi.userData.gesto > 0) { heroi.userData.gesto -= dt; const J = heroi.userData.J, w = Math.min(1, heroi.userData.gesto * 3); J.bracoD.rotation.x = mix(J.bracoD.rotation.x, -1.25 + Math.sin(t * 9) * .16, w); J.anteD.rotation.x = mix(J.anteD.rotation.x, -.25, w); J.tronco.rotation.x += .16 * w; }
+  if (heroi.userData.gesto > 0) { heroi.userData.gesto -= dt; const { J } = heroi.userData.pessoa, w = Math.min(1, heroi.userData.gesto * 3); J.bracoD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-1.25 + Math.sin(t * 9) * .16, 0, 0)), w); J.anteD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-.25, 0, 0)), w); J.tronco.rotation.x += .16 * w; }
   for (const c of coracoes) { if (c.v >= 1) { c.s.visible = false; continue; } c.v += dt * .62; c.s.visible = c.v > 0; if (c.v > 0) { c.s.position.set(c.p.x + Math.sin(t * 3 + c.k) * .18, c.p.y + c.v * 1.7, c.p.z); c.s.scale.setScalar(.62 * Math.min(1, c.v * 6)); c.s.material.opacity = 1 - smooth(.6, 1, c.v); } }
   if (mao) moverMao(dt); posicionarCamera(dt); rotulos(); particulas.passo(dt);
   const c = _w.set(cAlvo.x, 0, cAlvo.z - (LEVE ? 3 : 6)), g = sombraMeia() * 2 / sombraPx() * 4; c.set(Math.round(c.x / g) * g, 0, Math.round(c.z / g) * g); sol.target.position.copy(c); sol.position.copy(c).addScaledVector(SOLDIR, 95);
