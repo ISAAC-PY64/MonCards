@@ -84,7 +84,7 @@
   }
 
   // Conversas da história que a pessoa já viu (textos em data/historia.json): cada uma aparece uma vez por conta.
-  const TALKS = Object.freeze(['boas-vindas', 'primeiro-monstro', 'parada-1', 'parada-4', 'parada-5', 'parada-6', 'parada-7']);
+  const TALKS = Object.freeze(['boas-vindas', 'primeiro-monstro', 'parada-1', 'parada-4', 'parada-5', 'parada-6', 'parada-7', 'parada-9', 'parada-21', 'parada-33']);
 
   // Prêmio do nível 6: um ovo grátis na Loja, uma vez por conta (também para quem já tinha chegado lá).
   function giveLevelGift(state) {
@@ -353,7 +353,7 @@
     const stop = stopById(ctx.data.region, id);
     if (!stop || !kinds.includes(stop.kind)) fail('Esta parada não existe.');
     if (!state.demoDone) fail('Termine a demonstração primeiro.');
-    if (state.focus) fail('Encerre o foco antes de mexer no mapa.');
+    if (state.focus) fail('Encerre o foco antes de continuar a Jornada.');
     if (!isOpen(state, stop)) fail('Esta parada ainda está fechada.');
     const progress = state.stops[stop.id] = clone(progressOf(state, stop.id));
     return { stop, progress };

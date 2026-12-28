@@ -34,7 +34,7 @@ function missionText({ metric, target }) {
   if (metric === 'minutes') return `Focar ${formatDuration(target)}`;
   if (metric === 'days') return `Focar em ${target} dias, pelo menos ${N.focus.streakMinutes} min em cada`;
   if (metric === 'sessions') return `Fazer ${target} focos de ${N.focus.minMinutes} min ou mais`;
-  if (metric === 'wins') return target === 1 ? 'Vencer 1 luta no mapa' : `Vencer ${target} lutas no mapa`;
+  if (metric === 'wins') return target === 1 ? 'Vencer 1 luta na Jornada' : `Vencer ${target} lutas na Jornada`;
   return 'Torcer por um amigo';
 }
 function missionsHtml() {
@@ -168,7 +168,7 @@ function coversHtml(open) {
   const rank = cover => (covers.open.includes(cover) ? 0 : covers.owned.includes(cover) ? 1 : 2);
   const list = [...new Set([...covers.owned, ...N.covers.list])].sort((a, b) => rank(a) - rank(b));
   const missing = N.covers.price - brilhos;
-  return `<h2 id="capas">Capas do perfil</h2><p class="muted">Mudam a capa e a foto do seu perfil. Uma capa é liberada quando você ganha o monstro ou como surpresa depois de uma vitória no mapa.</p>${missing > 0 && covers.open.length ? `<p class="need">${missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`} para comprar uma capa.</p>` : ''}
+  return `<h2 id="capas">Capas do perfil</h2><p class="muted">Mudam a capa e a foto do seu perfil. Uma capa é liberada quando você ganha o monstro ou como surpresa depois de uma vitória na Jornada.</p>${missing > 0 && covers.open.length ? `<p class="need">${missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`} para comprar uma capa.</p>` : ''}
     <div class="covers">${list.map(cover => {
     const state = rank(cover);
     const name = esc(coverName(cover));

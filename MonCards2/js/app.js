@@ -222,7 +222,7 @@ function imagesIn(html) {
   box.innerHTML = html;
   return [...box.content.querySelectorAll('img')].map(image => image.getAttribute('src'));
 }
-const VIEWS = { mapa: () => mapHtml(), focar: () => startFocusHtml(), monstros: () => monstersHtml(), amigos: () => friendsHtml(), loja: () => shopHtml() };
+const VIEWS = { mapa: () => (journeyOn() ? journeyHtml() : mapHtml()), focar: () => startFocusHtml(), monstros: () => monstersHtml(), amigos: () => friendsHtml(), loja: () => shopHtml() };
 let keptFor = '';
 // Guarda as imagens das outras abas e, depois, as das lutas. Só refaz a lista quando a coleção ou os amigos mudam.
 async function keepImages() {
@@ -273,6 +273,7 @@ function paint() {
     window.scrollTo({ top: 0 });
     if (key === 'mapa') scrollToCurrent(false);
   }
+  syncWorld();
 }
 
 function paintTabs() { $('#tabs').innerHTML = !App.state.demoDone || App.state.focus || App.state.demoStartedAt ? '' : tabsHtml(); }
@@ -294,7 +295,7 @@ function hudHtml() {
     <button class="hud-dev" type="button" data-go="conta" aria-label="Conta e opções">${icon('menu')}</button>`;
 }
 
-const tabsHtml = () => [['mapa', 'map', 'Mapa'], ['focar', 'clock', 'Focar'], ['monstros', 'paw', 'Monstros'], ['amigos', 'friends', 'Amigos'], ['loja', 'shop', 'Loja']]
+const tabsHtml = () => [['mapa', 'map', 'Jornada'], ['focar', 'clock', 'Focar'], ['monstros', 'paw', 'Monstros'], ['amigos', 'friends', 'Amigos'], ['loja', 'shop', 'Loja']]
   .map(([view, symbol, label]) => `<button type="button" data-view="${view}" class="${App.view === view ? 'active' : ''}" ${App.view === view ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
 
 // ---------- começo ----------
@@ -518,7 +519,7 @@ function startFocusHtml() {
   ${missionsHtml()}`;
 }
 
-// ---------- mapa ----------
+// ---------- mapa desenhado (reserva da Jornada em 3D, js/jornada.js) ----------
 
 const KIND_NAMES = { training: 'Treino', fight: 'Luta', boss: 'Chefe', chest: 'Baú', egg: 'Ovo', story: 'História', tournament: 'Torneio' };
 const ROUTE_NAMES = { atalho: 'Atalho', lateral: 'Caminho lateral', longo: '' };
@@ -533,7 +534,7 @@ function mapHtml() {
   const done = id => G.progressOf(state, id).done;
   const open = stop => G.isOpen(state, stop);
   const current = currentStop();
-  return `<h1 class="sr-only">Mapa</h1>${current ? '<button class="skip-link" type="button" data-act="skip-map">Ir para a parada atual</button>' : ''}<section class="map" aria-label="Mapa: ${esc(C.region.name)}">${sceneryHtml()}${roadsHtml(C.region, done, open)}
+  return `<h1 class="sr-only">Jornada</h1>${current ? '<button class="skip-link" type="button" data-act="skip-map">Ir para a parada atual</button>' : ''}<section class="map" aria-label="Jornada">${sceneryHtml()}${roadsHtml(C.region, done, open)}
     ${C.region.parts.map(partHtml).join('')}
     ${C.region.stops.map(stop => nodeHtml(stop, current)).join('')}${portalHtml(done(C.region.stops[C.region.stops.length - 1].id))}</section>`;
 }
@@ -562,6 +563,7 @@ function nodeHtml(stop, current) {
 }
 
 function scrollToCurrent(smooth = true) {
+  if (journeyOn()) return;
   const node = $('.node.is-current') || $('.node.is-done:last-of-type') || $('[data-stop="33"]');
   if (!node) return;
   const box = node.getBoundingClientRect();
@@ -584,7 +586,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -743,7 +745,7 @@ function stopSheet({ id }) {
   const progress = G.progressOf(state, id);
   const open = G.isOpen(state, stop);
   const boss = stop.kind === 'boss';
-  const head = `${closeButton}<header class="sheet-head"><small>${id ? `Parada ${id}` : 'Antes da primeira luta'}${ROUTE_NAMES[stop.route] ? ` · ${ROUTE_NAMES[stop.route]}` : ''}</small><h2>${KIND_NAMES[stop.kind]}</h2></header>`;
+  const head = `${closeButton}<header class="sheet-head"><small>${id ? `<span>Parada ${id}</span> · <span>${KIND_NAMES[stop.kind]}</span>` : 'Antes da primeira luta'}${ROUTE_NAMES[stop.route] ? ` · ${ROUTE_NAMES[stop.route]}` : ''}</small><h2>${esc(placeName(id))}</h2></header>`;
   if (!open) return `${head}<div class="closed">${icon('lock')}<p>Esta parada abre quando você concluir ${stop.after[0] ? `a parada ${stop.after.join(' ou a ')}` : 'o treino'}.</p></div>`;
   if (stop.kind === 'training') {
     const [monster] = G.activeMonsters(state);
@@ -753,7 +755,7 @@ function stopSheet({ id }) {
   }
   if (stop.kind === 'tournament') return tournamentSheet(stop, progress);
   if (stop.kind === 'story') {
-    return `${head}<div class="story">${mapArt('livro')}<p>O caminho está livre por aqui.</p><p class="muted">Um trecho da história vai chegar a esta parada em breve.</p></div>
+    return `${head}<div class="story">${mapArt('livro')}<p>O caminho está livre por aqui.</p></div>
       ${progress.done ? '' : `<button class="btn gold big" type="button" data-act="story" data-id="${id}">Continuar</button>`}`;
   }
   if (stop.kind === 'chest' || stop.kind === 'egg') {
@@ -832,7 +834,8 @@ function stopEntry(id) {
   const talk = `parada-${id}`;
   const lines = talkLines(talk);
   if (!lines || heard(talk) || !G.isOpen(App.state, stop) || G.progressOf(App.state, id).done) return ['parada', { id }];
-  return ['fala', { lines, index: 0, label: 'Continuar', then: async () => { await hear(talk); openSheet('parada', { id }); } }];
+  // Parada de história: a conversa é a própria parada. Se a conexão falhar no fim, a janela da parada deixa tentar de novo.
+  return ['fala', { lines, index: 0, label: stop.kind === 'story' ? 'Seguir viagem' : 'Continuar', then: async () => { await hear(talk); if (stop.kind !== 'story' || !await handlers.story({ id })) openSheet('parada', { id }); } }];
 }
 const isWild = stop => stop.kind === 'fight' && stop.id <= C.story.until;
 function wildLine(foes, monster) {
@@ -897,7 +900,7 @@ function focusSheet(data) {
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
     ${data.demo ? '<p>Agora, um treino antes da primeira luta!</p>' : ''}
-    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="to-map">Ir para o mapa</button>${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="to-map">Ir para a Jornada</button>${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
 }
 
 function stopFocusSheet() {
@@ -1086,9 +1089,9 @@ function fightResult(stop, cup, platinum, result) {
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   const healedHtml = won ? '<p>Sua equipe recuperou metade da vida.</p>' : '';
   const actionsHtml = won
-    ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar ao mapa</button>'
-      : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`)
-    : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`;
+    ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>'
+      : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`)
+    : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`;
   return { resultHtml: resultHtml + healedHtml, actionsHtml };
 }
 
@@ -1125,6 +1128,7 @@ function accountSheet() {
     <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
     <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
     <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
+    ${graphicsHtml()}
     ${noticesHtml()}
     ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
     <button class="btn alt" type="button" data-act="reset-account">Recomeçar o jogo</button>
@@ -1183,7 +1187,7 @@ async function devAction(name) {
   if (name === 'day') { Net.offset += 86400000; save(); await reload(); render(); return toast('Passou um dia.'); }
   if (name === 'focus') { if (!await act('focus.start', { minutes: 20 })) return; App.state.focus.startedAt -= 20 * 60000; save(); return finishFocus(); }
   if (name === 'restart') return openSheet('recomecar');
-  if (name === 'restart-yes') { App.state = G.createState(context()); App.view = 'mapa'; App.person = null; }
+  if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; App.view = 'mapa'; App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
   save();
   if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
@@ -1218,6 +1222,7 @@ function jumpTo(id) {
   for (const monster of App.state.monsters) monster.level = Math.max(monster.level, target.level);
   App.state.energyPoints = 10 * N.energy.pointsPerEnergy;
   App.view = 'mapa';
+  Jornada.here = target.id;
   painted = '';
 }
 
@@ -1229,6 +1234,7 @@ const handlers = {
   ...friendHandlers,
   ...noticeHandlers,
   ...goalHandlers,
+  ...journeyHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
   async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
@@ -1244,10 +1250,11 @@ const handlers = {
   'reset-account'() {
     openSheet('confirmar', {
       question: 'Recomeçar o jogo do zero?', label: 'Apagar e recomeçar', back: ['conta'],
-      note: 'Você perde os monstros, as cartas, o ouro, os Brilhos, as capas, as conquistas, a energia, o nível, a sequência e o caminho no mapa. Não dá para desfazer. A sua conta e os seus amigos não mudam.',
+      note: 'Você perde os monstros, as cartas, o ouro, os Brilhos, as capas, as conquistas, a energia, o nível, a sequência e o caminho na Jornada. Não dá para desfazer. A sua conta e os seus amigos não mudam.',
       async yes() {
         if (!await act('account.reset', { confirm: 'RECOMECAR' })) return;
         heardNow.clear();
+        Jornada.here = null;
         Object.assign(App, { view: 'mapa', person: null, people: [], pending: [], rest: [], use: null });
         App.repeated.clear();
         closeSheet();
@@ -1280,7 +1287,12 @@ const handlers = {
   async 'buy-egg'() { const result = await act('shop.egg'); if (result) { render(); openSheet('ovo', { monster: result.monster }); } },
   'stop-focus'() { openSheet('encerrar'); },
   'confirm-stop'() { App.sheet = null; $('#sheet').close(); finishFocus(); },
-  'first-fight'() { App.pending.push(stopEntry(C.region.stops.find(stop => stop.kind === 'fight').id)); closeSheet(); },
+  'first-fight'() {
+    const { id } = C.region.stops.find(stop => stop.kind === 'fight');
+    App.view = 'mapa';
+    closeSheet();
+    if (!App.sheet) walkTo(id, () => openStopSheet(id));
+  },
   'to-map'() { App.view = 'mapa'; closeSheet(); },
   'go-focus'() { App.view = 'focar'; App.pending = []; closeSheet(); },
   // Vindo de uma equipe desmaiada: ela já chega marcada para descansar, e a pessoa pode mudar.
@@ -1304,7 +1316,7 @@ const handlers = {
   replay: data => watchReplay(Number(data.id), data.key === 'platinum' ? 'platinum' : Number(data.key)),
   next: data => leaveBattle(Number(data.id)),
   leave: () => leaveBattle(),
-  async story(data) { if (await act('stop.story', { stop: data.id })) { closeSheet(); scrollToCurrent(); } },
+  async story(data) { const done = await act('stop.story', { stop: data.id }); if (done) { closeSheet(); if (!App.sheet) walkOn(); } return Boolean(done); },
   train(data) {
     const button = document.querySelector('#sheet [data-act="train"]');
     button.disabled = true;
@@ -1360,6 +1372,7 @@ document.addEventListener('click', async event => {
   if (data.view) { App.view = data.view; App.people = []; App.person = null; painted = ''; render(); if (data.view === 'amigos') refreshSocial(); return; }
   if (data.starter) { if (await act('starter.choose', { id: data.starter })) { render(); tellStory(); } return; }
   if (data.stop) return openStopSheet(Number(data.stop));
+  if (data.walk) { if (App.sheet) closeSheet(); return App.sheet || visitStop(Number(data.walk)); }
   if (data.skip && Net.mode === 'local') { Net.offset += Number(data.skip) * 60000; App.clockOffset = Net.offset; Net.persist(); return updateFocus(); }
   if (data.go) return openSheet(data.go);
   if (data.dev) return devAction(data.dev);
@@ -1389,14 +1402,14 @@ setInterval(() => { if (App.state && (App.state.focus || App.state.demoStartedAt
 
 async function boot() {
   MonCardsMonsterCard.fitCardText(document);
-  const names = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1', 'npcs', 'torneio', 'historia', ...(MC2Net.isLocal() ? ['pessoas-teste'] : [])];
-  const [monsters, abilities, cards, elements, rules, battleEffects, region, npcs, tournament, story, social] = await Promise.all(names.map(async name => {
+  const names = ['monsters', 'abilities', 'cards', 'elements', 'combat_rules', 'battle_effects', 'region-1', 'npcs', 'torneio', 'historia', 'jornada', ...(MC2Net.isLocal() ? ['pessoas-teste'] : [])];
+  const [monsters, abilities, cards, elements, rules, battleEffects, region, npcs, tournament, story, journey, social] = await Promise.all(names.map(async name => {
     const response = await fetch(`../MonCards2/data/${name}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Não foi possível carregar ${name}.`);
     return response.json();
   }));
   for (const ability of abilities.abilities) ability.describe = level => powerText(ability, level);
-  C = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region, npcs: npcs.npcs, tournament, story };
+  C = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region, npcs: npcs.npcs, tournament, story, journey };
   try { App.minutes = clampMinutes(localStorage.getItem('moncards2-minutos')); } catch { /* fica em 30 */ }
   Net = MC2Net.create(C, social);
   if (!Net) throw new Error('o servidor não está configurado.');

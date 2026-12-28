@@ -480,7 +480,7 @@ test('MonCards2: cada conversa da história aparece uma vez, com pessoas e parad
     // Só as boas-vindas têm uma versão única (decisão do dono); as outras têm variações.
     assert.equal(Array.isArray(lines[0]), id !== 'boas-vindas', id);
     for (const line of lines.flat()) assert.ok(npcs.some(npc => npc.id === line.npc && npc.image), id);
-    if (id.startsWith('parada-')) assert.ok(Number(id.slice(7)) <= story.until);
+    if (id.startsWith('parada-')) assert.ok(data.region.stops.some(stop => stop.id === Number(id.slice(7))), id);
   }
   const ctx = { now: 0, today: '2026-12-27', yesterday: '2026-12-26' };
   const old = G.createState(ctx);
@@ -490,6 +490,29 @@ test('MonCards2: cada conversa da história aparece uma vez, com pessoas e parad
   state = G.applyAction(state, 'talk.seen', { id: 'boas-vindas' }, ctx).state;
   assert.deepEqual(state.talks, ['boas-vindas']);
   assert.throws(() => G.applyAction(state, 'talk.seen', { id: '__proto__' }, ctx), /não encontrada/);
+});
+
+test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo em 3D sai do lugar', () => {
+  const journey = read('jornada');
+  const file = name => fs.readFileSync(path.join(root, name), 'utf8');
+  assert.deepEqual(Object.keys(journey.places).map(Number), data.region.stops.map(stop => stop.id));
+  assert.equal(new Set(Object.values(journey.places)).size, data.region.stops.length, 'nomes repetidos');
+  assert.deepEqual(journey.regions.flatMap(region => Array.from({ length: region.to - region.from + 1 }, (_, index) => region.from + index)), data.region.stops.map(stop => stop.id));
+  // As paradas do cenário são as mesmas do mapa: o progresso de quem já jogava continua valendo.
+  const places = [...file('mundo/src/0dados.js').matchAll(/\{ id: (\d+), u:/g)].map(match => Number(match[1]));
+  assert.deepEqual(places, data.region.stops.map(stop => stop.id));
+  // Página do mundo: todos os arquivos existem e têm a versão do jogo.
+  const version = file('index.html').match(/js\/app\.js\?v=(\d+)/)[1];
+  const page = file('mundo/index.html');
+  for (const [, source, number] of page.matchAll(/<script src="(src\/[^"?]+)\?v=(\d+)"/g)) {
+    assert.ok(fs.existsSync(path.join(root, 'mundo', source)), source);
+    assert.equal(number, version, source);
+  }
+  for (const [, source] of [...file('mundo/src/9jogo.js').matchAll(/EM_3D = (\{[^}]+\})/g)][0][1].matchAll(/: '(\w+)'/g)) assert.ok(fs.existsSync(path.join(root, 'mundo/esculturas', `${source}.json`)), source);
+  // Quem fala no mundo tem fala, e nenhuma delas conta o que é surpresa.
+  const code = file('mundo/src/8povo.js') + file('mundo/src/9jogo.js') + file('mundo/src/7vida.js');
+  for (const who of Object.keys(journey.people)) assert.ok(code.includes(who) || code.toLowerCase().includes(who.replace('faisca', 'faísca')), who);
+  assert.ok(!/costantheon|templário/i.test(file('data/jornada.json') + file('data/historia.json')));
 });
 
 test('MonCards2: todo texto tem tradução em inglês', () => {
@@ -502,11 +525,12 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'js/jornada', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
   walk({ ...read('historia'), until: null });
+  walk({ ...read('jornada'), regions: read('jornada').regions.map(region => region.name) });
   const catalog = data.monsters.flatMap(monster => [monster.role, monster.element, monster.ability.name, ...(monster.variants || []).map(item => item.description)]).concat(data.cards.map(card => card.name));
   const texts = [...code, ...speeches.map(text => text.replace('{selvagem}', '{}').replace('{monstro}', '{}').replace('{foco}', '1 h 20 min')), ...catalog].filter(Boolean);
   assert.deepEqual([...new Set(texts)].filter(text => !ignored.has(text) && !translated(text)), [], 'traduza em MonCards2/js/i18n-en.js ou, se não for texto de tela, acrescente a tests/fixtures/i18n-ignored-mc2.json');

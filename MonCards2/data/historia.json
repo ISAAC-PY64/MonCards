@@ -82,6 +82,42 @@
         { "npc": "lina", "text": "Nós nos encontramos de novo! Você e {monstro} estão bem mais fortes." },
         { "npc": "lina", "text": "Logo à frente há um torneio na cidade. É a chance de mostrar o que vocês aprenderam!" }
       ]
+  ],
+  "parada-9": [
+      [
+        { "npc": "lina", "text": "Você venceu o torneio! A cidade inteira só fala disso." },
+        { "npc": "lina", "text": "Depois deste portão começa o Bosque. Os monstros de lá andam mais agitados do que antes. Acho que o Sussurro já passou por ali." },
+        { "npc": "lina", "text": "Perto do lago, a estrada se divide. O atalho é mais curto, e o caminho longo tem mais lutas e um baú. Você escolhe." }
+      ],
+      [
+        { "npc": "lina", "text": "Eu vi a final! Você e {monstro} foram demais." },
+        { "npc": "lina", "text": "Agora vem o Bosque. Quem volta de lá conta que o Sussurro anda por perto, então fique de olho aberto." },
+        { "npc": "lina", "text": "No lago há dois caminhos: um atalho e um mais longo, que tem mais lutas e um baú. Os dois se encontram depois." }
+      ]
+  ],
+  "parada-21": [
+      [
+        { "npc": "faisca", "text": "Vocês venceram! Deu para ouvir a luta daqui." },
+        { "npc": "bento", "text": "O Bosque ficou mais calmo. Até os passarinhos voltaram a cantar." },
+        { "npc": "faisca", "text": "Mas o Sussurro subiu a Montanha. Lá em cima é mais difícil: leve a equipe descansada!" }
+      ],
+      [
+        { "npc": "bento", "text": "Que alívio ver você inteiro, {monstro}! O Bosque já parece outro." },
+        { "npc": "faisca", "text": "Daqui para a frente é só subida. Depois da vila dos mineiros a estrada se divide de novo: um lado é curto, o outro passa pela mina e tem um baú." },
+        { "npc": "bento", "text": "Vá com calma. Se o Sussurro está lá em cima, descansar também faz parte do caminho." }
+      ]
+  ],
+  "parada-33": [
+      [
+        { "npc": "toby", "text": "Você chegou! Eu subi correndo só para ver esta luta." },
+        { "npc": "toby", "text": "Quem está na arena guarda a passagem para outro mundo. E não parece nada manso." },
+        { "npc": "toby", "text": "Respire fundo. Você e {monstro} já passaram por muita coisa juntos!" }
+      ],
+      [
+        { "npc": "toby", "text": "Ei! Lembra do nosso torneio? Olhe só onde você está agora." },
+        { "npc": "toby", "text": "Dizem que o Sussurro passou por esta arena e deixou alguém guardando a passagem." },
+        { "npc": "toby", "text": "Eu fico torcendo daqui. Mostre para ele, {monstro}!" }
+      ]
   ]
  },
  "wild": [

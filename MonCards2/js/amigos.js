@@ -123,7 +123,7 @@ function personHtml(person) {
   const others = person.friends;
   return `<section class="friends">${back}
     ${heroHtml(person)}<div class="person-actions">${actions}</div>
-    <dl class="person-stats"><div><dt>Nível</dt><dd>${person.level}</dd></div>${friend ? `<div><dt>Esta semana</dt><dd>${formatDuration(person.weekMinutes)}</dd></div><div><dt>Foco total</dt><dd>${Math.floor(person.totalMinutes / 60)} h</dd></div>` : ''}<div><dt>No mapa</dt><dd>${esc(part.name)}<small>${person.stop ? `Parada ${person.stop}` : 'No começo'}</small></dd></div></dl>
+    <dl class="person-stats"><div><dt>Nível</dt><dd>${person.level}</dd></div>${friend ? `<div><dt>Esta semana</dt><dd>${formatDuration(person.weekMinutes)}</dd></div><div><dt>Foco total</dt><dd>${Math.floor(person.totalMinutes / 60)} h</dd></div>` : ''}<div><dt>Na Jornada</dt><dd>${esc(part.name)}<small>${person.stop ? `Parada ${person.stop}` : 'No começo'}</small></dd></div></dl>
     ${friend ? duoHtml(person) : ''}
     ${friend ? friendBadgesHtml(person) : ''}
     ${friend ? `<h2>Duelos entre vocês</h2><div class="versus">${avatarHtml(myProfile())}<b>${score.wins}</b><span>×</span><b>${score.losses}</b>${avatarHtml(person.profile)}</div>` : ''}

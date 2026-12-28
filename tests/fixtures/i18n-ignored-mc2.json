@@ -146,6 +146,12 @@
     "reduceNext",
     "lastStand",
     "shieldLow",
-    "Auto"
+    "Auto",
+    "WEBGL_lose_context",
+    "aria-current=\"location\"",
+    "Boneco",
+    "../MonCards2/art/interrogacao.webp",
+    "{}-auto",
+    "../MonCards2/mundo/index.html?v={}{}"
   ]
 }
