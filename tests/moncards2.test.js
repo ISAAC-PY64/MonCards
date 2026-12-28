@@ -510,6 +510,9 @@ test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo e
     assert.equal(number, version, source);
   }
   for (const [, source] of [...file('mundo/src/8bichos.js').matchAll(/EM_3D = (\{[^}]+\})/g)][0][1].matchAll(/: '(\w+)'/g)) assert.ok(fs.existsSync(path.join(root, 'mundo/esculturas', `${source}.json`)), source);
+  // Todo monstro esculpido tem o próprio poder desenhado na luta em 3D.
+  const powers = file('mundo/src/8poderes.js');
+  for (const [, name] of [...file('mundo/src/8bichos.js').matchAll(/EM_3D = (\{[^}]+\})/g)][0][1].matchAll(/: '(\w+)'/g)) assert.match(powers, new RegExp(`^  ${name}\\(c`, 'm'), name);
   // Quem fala no mundo tem fala, e nenhuma delas conta o que é surpresa.
   const code = file('mundo/src/8povo.js') + file('mundo/src/9jogo.js') + file('mundo/src/7vida.js');
   for (const who of Object.keys(journey.people)) assert.ok(code.includes(who) || code.toLowerCase().includes(who.replace('faisca', 'faísca')), who);
@@ -526,7 +529,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'js/jornada', 'js/santuario', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -793,6 +796,31 @@ test('MonCards2, luta ao vivo: o servidor chega ao mesmo resultado que a tela, e
     count++; if (result.won) { won++; assert.equal(p.state.stops[stop.id].wins, 1); }
   }
   assert.ok(won > 3 && won < count, `${won} de ${count}`);
+});
+
+test('MonCards2, luta ao vivo: pedir outra luta com uma aberta devolve a mesma, sem gastar nada nem terminar escondido', () => {
+  const p = player().start();
+  p.state.energyPoints = 5000;
+  p.state.stops[0] = { wins: 0, seen: [], done: true };
+  const first = p.act('stop.fight', { stop: 1, live: true });
+  const { energyPoints } = p.state;
+  const again = p.act('stop.fight', { stop: 1, live: true });
+  assert.deepEqual(again.fight, first.fight);
+  assert.deepEqual(p.state.fight, first.fight);
+  assert.equal(p.state.energyPoints, energyPoints);
+  assert.ok(!p.state.stops[1]?.replays, 'a luta não pode ter terminado');
+});
+
+test('MonCards2: a página nunca encerra uma luta aberta sem mostrá-la, e o jogo sabe a própria versão', () => {
+  const file = name => fs.readFileSync(path.join(root, name), 'utf8');
+  const app = file('js/app.js');
+  // O único fight.finish da tela é o que sai no fim da luta mostrada.
+  assert.equal(app.match(/'fight\.finish', \{/g).length, 1);
+  assert.match(app, /if \(App\.state\?\.fight && !G\.DURING_FIGHT\.has\(action\)\).*resumeFight\(true\)/);
+  // js/atualiza.js lê a versão publicada por esta linha do index.html; tudo da página tem o mesmo número.
+  const page = file('index.html'), version = page.match(/js\/app\.js\?v=(\d+)/)[1];
+  for (const [, source, number] of page.matchAll(/"([^"]*MonCards2\/[^"?]+)\?v=(\d+)"/g)) assert.equal(number, version, source);
+  assert.match(page, new RegExp(`js/atualiza\\.js\\?v=${version}`));
 });
 
 test('MonCards2, luta ao vivo: toques inventados não mudam as regras, e quem abandona não escapa', () => {
