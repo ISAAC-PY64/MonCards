@@ -86,7 +86,9 @@ function buildBeats(log) {
         (entry.side === attack.side && kind === 'ability' && PRE_ATTACK_TYPES.has(type));
       (isPre ? pre : post).push(entry);
     }
-    ordered.push(...pre, attack, ...post, ...tail);
+    // Fé Inabalável: o golpe derruba a barra até 0 e só depois o poder devolve a vida. Sem isso, a vida subia no meio do golpe, sem explicação.
+    const saved = post.find(entry => entry.side !== attack.side && abilityOf(entry.monsterId)?.type === 'lastStand');
+    ordered.push(...pre, saved ? { ...attack, targetHp: 0 } : attack, ...post, ...tail);
   }
   return ordered.map(entry => ({ entry, kind: classify(entry) }));
 }
@@ -491,8 +493,8 @@ async function performAbility(entry) {
       Fx.abilityEffect(stage.fx, visual.effect, owner.monster.element, geometry(effectUnit));
     }, Anim.ms(160));
   }
+  if (entry.hp !== undefined) setHp(owner, entry.hp);
   if (entry.healing !== undefined) {
-    setHp(owner, entry.hp);
     float(owner, `+${entry.healing}`, 'heal');
   }
   if (entry.shield !== undefined) {

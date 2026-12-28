@@ -104,7 +104,7 @@ const MonCardsI18n = (() => {
   const lines = value => String(value ?? '').split('\n').map(tr).join('\n');
 
   const written = new WeakMap();
-  const SKIP = '[translate="no"], script, style, textarea';
+  const SKIP = '[translate="no"]:not(html), script, style, textarea';
 
   function textNode(node) {
     if (written.get(node) === node.data || !LETTERS.test(node.data) || node.parentElement?.closest(SKIP)) return;

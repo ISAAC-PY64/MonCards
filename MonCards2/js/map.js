@@ -39,7 +39,7 @@ const topOf = y => `${(100 * y / MAP_HEIGHT).toFixed(3)}%`;
 const portalPlace = () => ({ x: 50, y: 128 });
 
 // Em partes, para o aparelho abrir só as que aparecem na tela. No celular, a mesma arte com menos pixels. Trocou a arte, aumente o ?v= dela.
-const sceneryHtml = () => [5, 4, 3, 2, 1].map((part, index) => `<img class="map-art" style="top:${20 * index}%" src="../MonCards2/art/mapa-1/${part}${matchMedia('(max-width: 600px)').matches ? '-celular' : ''}.webp?v=1" alt="">`).join('');
+const sceneryHtml = () => [5, 4, 3, 2, 1].map((part, index) => `<img class="map-art" style="top:${20 * index}%" src="../MonCards2/art/mapa-1/${part}${matchMedia('(max-width: 600px)').matches ? '-celular' : ''}.webp?v=2" alt="">`).join('');
 const partHtml = part => `<h2 class="map-part" style="left:${100 * PART_PLACES[part.id][0] / MAP_WIDTH}%;top:${topOf(PART_PLACES[part.id][1])}"><small>Parte ${part.id}</small>${esc(part.name)}</h2>`;
 
 // Trecho da estrada entre duas alturas (ela sempre sobe).
