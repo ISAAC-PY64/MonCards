@@ -8,7 +8,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const N = MC2Numbers;
 const G = MC2Game;
 let Net = null;
-const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'mapa', minutes: 30, rest: [], repeated: new Set(), clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
+const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'focar', world: 'santuario', shop: null, minutes: 30, rest: [], repeated: new Set(), clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
 let C = null;
 
 const def = id => C.monsters.find(monster => monster.id === id);
@@ -33,6 +33,9 @@ const ICONS = {
   friends: '<circle cx="9" cy="8.500" r="3.300"/><path d="M3 19c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M15.500 5.500a3.200 3.200 0 0 1 0 6M17.500 14c2.200.6 3.500 2.400 3.500 5"/>',
   heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11Z"/>',
   back: '<path d="M14.500 5 8 12l6.500 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  grove: '<path d="M12 21v-7M12 14c-4 0-7-2-7-5.500C5 5.500 8 3 12 3s7 2.500 7 5.500c0 3.500-3 5.500-7 5.500ZM12 17.500l3-2.500M7 21h10"/>',
+  move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M20 3v4.500h-4.500"/>',
+  box: '<path d="M4 8h16v12H4ZM3 4h18v4H3ZM10 12h4"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   play: '<path d="M8 5.500v13l10.500-6.500Z"/>',
   up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>'
@@ -197,8 +200,8 @@ let painted = '';
 // O mapa não dá zoom (pedido do dono); as outras telas continuam dando, para quem precisa de letra maior.
 // Quem chega ao mapa com a tela já ampliada ainda pode voltar ao tamanho normal.
 const zoomed = () => (window.visualViewport?.scale || 1) > 1.01;
-const mapFixed = () => document.body.dataset.view === 'mapa' && !App.sheet && !Battle.stage && !zoomed();
-const syncZoom = () => document.documentElement.classList.toggle('no-zoom', document.body.dataset.view === 'mapa' && !zoomed());
+const mapFixed = () => isWorld(document.body.dataset.view) && !App.sheet && !Battle.stage && !zoomed();
+const syncZoom = () => document.documentElement.classList.toggle('no-zoom', isWorld(document.body.dataset.view) && !zoomed());
 window.visualViewport?.addEventListener('resize', syncZoom);
 document.addEventListener('gesturestart', event => { if (mapFixed()) event.preventDefault(); });
 document.addEventListener('wheel', event => { if (event.ctrlKey && mapFixed()) event.preventDefault(); }, { passive: false });
@@ -222,7 +225,7 @@ function imagesIn(html) {
   box.innerHTML = html;
   return [...box.content.querySelectorAll('img')].map(image => image.getAttribute('src'));
 }
-const VIEWS = { mapa: () => (journeyOn() ? journeyHtml() : mapHtml()), focar: () => startFocusHtml(), monstros: () => monstersHtml(), amigos: () => friendsHtml(), loja: () => shopHtml() };
+const VIEWS = { mapa: () => (journeyOn() ? journeyHtml() : portalButton('santuario') + mapHtml()), santuario: () => sanctuaryHtml(), focar: () => startFocusHtml(), monstros: () => monstersHtml(), amigos: () => friendsHtml(), loja: () => shopHtml() };
 let keptFor = '';
 // Guarda as imagens das outras abas e, depois, as das lutas. Só refaz a lista quando a coleção ou os amigos mudam.
 async function keepImages() {
@@ -231,7 +234,7 @@ async function keepImages() {
   const now = JSON.stringify([state.monsters.map(monster => [monster.id, monster.variant]), Object.keys(state.cards), state.profile, social()?.friends?.map(friend => friend.profile)]);
   if (now === keptFor) return;
   keptFor = now;
-  const urls = Object.values(VIEWS).flatMap(view => { try { return imagesIn(view()); } catch { return []; } });
+  const urls = [...Object.values(VIEWS), havenShopHtml].flatMap(view => { try { return imagesIn(view()); } catch { return []; } });
   await Promise.all([...new Set(urls)].map(keepImage));
   for (const url of [...C.monsters.map(monster => art(monster.id)), ...C.npcs.filter(npc => npc.face).map(npc => `./Assets/${npc.face}`)]) await keepImage(url);
 }
@@ -255,6 +258,7 @@ function paint() {
   const state = G.newDay(App.state, context().today, C);
   const focusing = Boolean(state.focus || state.demoStartedAt);
   const onboarding = !state.demoDone;
+  if (isWorld(App.view)) App.world = App.view;
   document.documentElement.classList.toggle('is-focusing', focusing);
   document.body.classList.toggle('is-onboarding', onboarding);
   document.body.dataset.view = focusing ? 'foco' : onboarding ? 'inicio' : App.view;
@@ -274,6 +278,7 @@ function paint() {
     if (key === 'mapa') scrollToCurrent(false);
   }
   syncWorld();
+  syncGrove();
 }
 
 function paintTabs() { $('#tabs').innerHTML = !App.state.demoDone || App.state.focus || App.state.demoStartedAt ? '' : tabsHtml(); }
@@ -295,7 +300,8 @@ function hudHtml() {
     <button class="hud-dev" type="button" data-go="conta" aria-label="Conta e opções">${icon('menu')}</button>`;
 }
 
-const tabsHtml = () => [['mapa', 'map', 'Jornada'], ['focar', 'clock', 'Focar'], ['monstros', 'paw', 'Monstros'], ['amigos', 'friends', 'Amigos'], ['loja', 'shop', 'Loja']]
+// A segunda aba é o último mundo em que a pessoa esteve: o Santuário ou a Jornada.
+const tabsHtml = () => [['focar', 'clock', 'Focar'], [App.world, App.world === 'mapa' ? 'map' : 'grove', WORLD_NAMES[App.world]], ['monstros', 'paw', 'Monstros'], ['amigos', 'friends', 'Amigos'], ['loja', 'shop', 'Loja']]
   .map(([view, symbol, label]) => `<button type="button" data-view="${view}" class="${App.view === view ? 'active' : ''}" ${App.view === view ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
 
 // ---------- começo ----------
@@ -586,7 +592,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -662,7 +668,8 @@ function shopHtml() {
   const missing = price => (open && state.gold < price ? `<small class="need">Faltam ${price - state.gold} de ouro</small>` : '');
   const rows = list => `<div class="shop">${list.map(item => `<article class="shop-item">${itemIcon(item.id)}<div><b>${esc(item.name)}</b><small>${esc(item.text)}</small><small class="muted">Você tem ${state.items?.[item.id] || 0}</small>${missing(item.price)}</div>
       <button class="btn gold" type="button" data-act="buy" data-item="${item.id}" ${open && state.gold >= item.price ? '' : 'disabled'} aria-label="Comprar ${esc(item.name)} por ${item.price} de ouro">${COIN}${item.price}</button></article>`).join('')}</div>`;
-  return `<section class="collection"><h1>Loja</h1>    ${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
+  if (shopPart() === 'santuario') return `<section class="collection"><h1>Loja</h1>${shopTabsHtml()}${havenShopHtml()}</section>`;
+  return `<section class="collection"><h1>Loja</h1>${shopTabsHtml()}${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
     <div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
       ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" aria-label="Abrir ovo grátis">${state.freeEggs > 1 ? `Grátis ×${state.freeEggs}` : 'Grátis'}</button>` : `<button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div>
     ${freezeHtml(open, missing)}
@@ -900,7 +907,7 @@ function focusSheet(data) {
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
     ${data.demo ? '<p>Agora, um treino antes da primeira luta!</p>' : ''}
-    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="to-map">Ir para a Jornada</button>${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
+    <div class="sheet-foot">${data.demo ? '<button class="btn gold big" type="button" data-act="to-map">Ir para a Jornada</button>' : `<div class="foot-pair">${[App.world, App.world === 'mapa' ? 'santuario' : 'mapa'].map((view, index) => `<button class="btn ${index ? 'alt' : 'gold'}" type="button" data-act="${view === 'mapa' ? 'to-map' : 'to-haven'}">${icon(view === 'mapa' ? 'map' : 'grove')}<span>${WORLD_NAMES[view]}</span></button>`).join('')}</div>`}${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
 }
 
 function stopFocusSheet() {
@@ -1067,6 +1074,7 @@ function playFight(live, jump = null) {
 function resumeFight() {
   const { fight: live } = App.state;
   if (!live || Battle.stage || App.sheet || App.busy) return false;
+  App.view = 'mapa';
   playFight(live, Live.saved(live.seed));
   return true;
 }
@@ -1160,7 +1168,7 @@ async function submitAccount(form) {
 
 function devSheet() {
   return `${closeButton}<header class="sheet-head"><small>Só nesta versão</small><h2>Testes</h2></header>
-    <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
+    <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="santuario">Santuário completo</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
     <h3>Tempo</h3><button class="btn" type="button" data-dev="day">Avançar 1 dia</button><button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
     <h3>Ir para uma parada</h3><p class="muted">Monta uma equipe parecida com a de quem chega lá focando 45 minutos por dia. Troca o seu progresso atual.</p>
     <select id="devStop" aria-label="Parada">${C.region.stops.map(stop => `<option value="${stop.id}">${stop.id ? `Parada ${stop.id} · ` : ''}${KIND_NAMES[stop.kind]}${ROUTE_NAMES[stop.route] ? ` (${ROUTE_NAMES[stop.route].toLowerCase()})` : ''}</option>`).join('')}</select><button class="btn" type="button" data-dev="jump">Ir</button>
@@ -1181,25 +1189,37 @@ async function devAction(name) {
     state.covers.open.push(cover); save();
     return openSheet('capa', { cover });
   }
+  if (name === 'santuario') fillHaven(state);
   if (name === 'hurt') G.activeMonsters(state).forEach((monster, index) => { monster.life = [.3, 0, .6][index]; });
   if (name === 'xp') for (const monster of G.activeMonsters(state)) { monster.xp += 60; while (monster.xp >= MC2Engine.xpForNext(monster.level)) { monster.xp -= MC2Engine.xpForNext(monster.level); monster.level++; } }
   if (name === 'card') { const pool = C.cards.filter(card => card.compatibility === 'universal'); const card = pool[Math.floor(Math.random() * pool.length)]; state.cards[card.id] = (state.cards[card.id] || 0) + 1; toast(`Você ganhou ${card.name}.`); }
   if (name === 'day') { Net.offset += 86400000; save(); await reload(); render(); return toast('Passou um dia.'); }
   if (name === 'focus') { if (!await act('focus.start', { minutes: 20 })) return; App.state.focus.startedAt -= 20 * 60000; save(); return finishFocus(); }
   if (name === 'restart') return openSheet('recomecar');
-  if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; App.view = 'mapa'; App.person = null; }
+  if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; Object.assign(App, { view: 'focar', world: 'santuario', shop: null }); App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
   save();
   if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
 }
 
 const save = () => Net.put(App.state);
+// Tudo do Santuário liberado e posto, e um monstro de cada espécie comum, para ver como fica.
+function fillHaven(state) {
+  const { sanctuary } = state;
+  sanctuary.lands = Haven.LANDS.slice(1).map(land => land.id);
+  const add = (kind, x, z, extra) => { const item = { id: sanctuary.next++, kind, turn: 0, placed: false, ...extra }; const spot = Haven.freeSpot(sanctuary, kind, x, z); if (spot) sanctuary.items.push(Object.assign(item, spot, { placed: true })); };
+  for (const [kind, x, z] of [['casa', -9.5, -1], ['poco', 4, 5], ['moinho', 17, -9], ['horta', 17, 3], ['treino', -7, 7.5], ['fonte', 1, -16], ['acampamento', -22, -2]]) if (!buildingItem(kind)) add(kind, x, z, { level: 3, styles: ['1', '2', '3'], look: { level: 3, style: '1' } });
+  for (const [kind, x, z] of [['cerejeira', 9, 2], ['flores', 1, 9], ['banco', 8, 7], ['poste', 0, 1.5], ['cristal', -20, 5]]) add(kind, x, z);
+  for (const id of ['Ignis', 'Aquilo', 'Sylvi', 'Voltik', 'Bronti']) if (def(id) && !state.monsters.some(monster => monster.id === id)) state.monsters.push({ instanceId: crypto.randomUUID(), id, level: 3, xp: 0, variant: '1', equipment: [] });
+}
 
 // Conclui as paradas anteriores usando as regras de verdade para montar monstros e cartas.
 function jumpTo(id) {
   const rules = (action, payload) => { App.state = G.applyAction(App.state, action, payload, { ...context(), data: C, uuid: () => crypto.randomUUID(), randomInt: max => Math.floor(Math.random() * max) }).state; };
   const starter = App.state.starter || N.starters[0];
+  const { sanctuary } = App.state;
   App.state = G.createState(context());
+  App.state.sanctuary = { ...sanctuary, walk: null, mood: {} };
   rules('starter.choose', { id: starter });
   App.state.demoDone = true;
   const target = G.stopById(C.region, id);
@@ -1235,6 +1255,7 @@ const handlers = {
   ...noticeHandlers,
   ...goalHandlers,
   ...journeyHandlers,
+  ...havenHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
   async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { App.rest = []; render(); } },
@@ -1250,12 +1271,12 @@ const handlers = {
   'reset-account'() {
     openSheet('confirmar', {
       question: 'Recomeçar o jogo do zero?', label: 'Apagar e recomeçar', back: ['conta'],
-      note: 'Você perde os monstros, as cartas, o ouro, os Brilhos, as capas, as conquistas, a energia, o nível, a sequência e o caminho na Jornada. Não dá para desfazer. A sua conta e os seus amigos não mudam.',
+      note: 'Você perde os monstros, as cartas, o ouro, os Brilhos, as capas, as conquistas, a energia, o nível, a sequência, o Santuário e o caminho na Jornada. Não dá para desfazer. A sua conta e os seus amigos não mudam.',
       async yes() {
         if (!await act('account.reset', { confirm: 'RECOMECAR' })) return;
         heardNow.clear();
         Jornada.here = null;
-        Object.assign(App, { view: 'mapa', person: null, people: [], pending: [], rest: [], use: null });
+        Object.assign(App, { view: 'focar', world: 'santuario', shop: null, person: null, people: [], pending: [], rest: [], use: null });
         App.repeated.clear();
         closeSheet();
         tellStory();
@@ -1294,6 +1315,7 @@ const handlers = {
     if (!App.sheet) walkTo(id, () => openStopSheet(id));
   },
   'to-map'() { App.view = 'mapa'; closeSheet(); },
+  'to-haven'() { App.view = 'santuario'; closeSheet(); },
   'go-focus'() { App.view = 'focar'; App.pending = []; closeSheet(); },
   // Vindo de uma equipe desmaiada: ela já chega marcada para descansar, e a pessoa pode mudar.
   'rest-focus'() {
@@ -1367,7 +1389,8 @@ document.addEventListener('click', async event => {
   const data = target.dataset;
   // Durante a luta, o primeiro toque em Fechar leva ao resultado; o segundo sai.
   if (target.id === 'bfClose') return closeBattle();
-  if (data.act) return handlers[data.act]?.(data);
+  if (data.act) return handlers[data.act]?.(data, target);
+  if (data.cross) return crossTo(data.cross);
   if (data.person) return openPerson(data.person);
   if (data.view) { App.view = data.view; App.people = []; App.person = null; painted = ''; render(); if (data.view === 'amigos') refreshSocial(); return; }
   if (data.starter) { if (await act('starter.choose', { id: data.starter })) { render(); tellStory(); } return; }

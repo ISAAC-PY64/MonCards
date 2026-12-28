@@ -77,7 +77,7 @@ function journeyHtml() {
     if (stop === C.region.stops.at(-1)) actions += '<button class="btn alt" type="button" data-go="portal">Próximo mundo</button>';
   }
   const review = Jornada.going === null && progress.done && ['fight', 'boss', 'tournament'].includes(stop.kind);
-  return `<h1 class="sr-only">Jornada</h1><section class="journey" aria-label="Jornada">
+  return `<h1 class="sr-only">Jornada</h1>${portalButton('santuario')}<section class="journey" aria-label="Jornada">
     <div class="journey-top"><div class="journey-place" aria-live="polite"><small>${Jornada.going !== null ? 'A caminho' : kindLine(stop)}</small><h2>${esc(placeName(stop.id))}</h2></div>
       ${Jornada.going === null && progress.done ? `<span class="journey-done${progress.platinum ? ' is-platinum' : ''}" role="img" aria-label="${progress.platinum ? 'Platina conquistada' : 'Parada concluída'}">${progress.platinum ? GEM : icon('check')}</span>` : winPips(stop, progress.wins)}
       ${review ? `<button class="journey-icon" type="button" data-stop="${stop.id}" aria-label="Ver esta parada">${icon('swords')}</button>` : ''}
@@ -99,7 +99,7 @@ function placesSheet() {
     <button class="btn alt" type="button" data-go="portal">Próximo mundo</button>`;
 }
 
-const graphicsHtml = () => (has3d() ? `<label class="notice-hour">Gráficos da Jornada <select id="graphics">${[['auto', 'Automático'], ['leve', 'Leve'], ['completo', 'Completo']].map(([value, label]) => `<option value="${value}" ${graphicsChoice() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : '');
+const graphicsHtml = () => (has3d() ? `<label class="notice-hour">Gráficos em 3D <select id="graphics">${[['auto', 'Automático'], ['leve', 'Leve'], ['completo', 'Completo']].map(([value, label]) => `<option value="${value}" ${graphicsChoice() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : '');
 
 // ---------- o mundo ----------
 
@@ -148,14 +148,18 @@ function visitStop(id) {
 }
 function endWorld() { clearTimeout(Jornada.timer); Jornada.frame?.remove(); Object.assign(Jornada, { here: Jornada.going ?? Jornada.here, running: false, frame: null, api: null, going: null, arrive: null, sent: '', size: '' }); }
 function restartWorld() { endWorld(); if (App.state) render(); }
-function startWorld() {
+// A página de um mundo (Jornada ou Santuário), atrás das telas.
+function worldFrame(id, title, page) {
   const mode = graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice();
   const frame = document.createElement('iframe');
-  Object.assign(frame, { id: 'mundo', title: 'Jornada', tabIndex: -1, src: `../MonCards2/mundo/index.html?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}` });
+  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}` });
   frame.setAttribute('aria-hidden', 'true');
-  Jornada.frame = frame;
-  Jornada.timer = setTimeout(() => window.MC2Mundo.falhou(), 60000);
   document.body.prepend(frame);
+  return frame;
+}
+function startWorld() {
+  Jornada.frame = worldFrame('mundo', 'Jornada', 'index.html');
+  Jornada.timer = setTimeout(() => window.MC2Mundo.falhou(), 60000);
 }
 const JOURNEY_VERSION = document.currentScript.src.split('?v=')[1] || '0';
 
@@ -163,6 +167,7 @@ const JOURNEY_VERSION = document.currentScript.src.split('?v=')[1] || '0';
 function syncWorld() {
   const on = journeyOn();
   document.body.classList.toggle('has-journey', on);
+  if (App.view === 'santuario' && Jornada.frame) endWorld();
   if (!on || !App.state?.starter || App.state.focus) return;
   if (!Jornada.frame) { if (App.view === 'mapa') startWorld(); return; }
   if (!Jornada.api) return;
@@ -173,14 +178,18 @@ function syncWorld() {
   measureWorld();
   pulseWorld();
 }
-function measureWorld() {
+// Quanto o topo, o painel e (com a tela deitada) o lado esquerdo cobrem do mundo.
+function panelSpace() {
   const panel = $('.journey');
-  if (!Jornada.api || !panel) return;
+  if (!panel) return null;
   // Com a tela deitada, o painel fica ao lado do herói, não embaixo.
   const box = panel.getBoundingClientRect();
   const aside = box.left < 40 && box.right < innerWidth * .6;
-  const size = [$('#hud').offsetHeight, aside ? $('#tabs').offsetHeight : innerHeight - box.top, aside ? box.right : 0].map(Math.round);
-  if (String(size) !== Jornada.size) { Jornada.size = String(size); Jornada.api.espaco(...size); }
+  return [$('#hud').offsetHeight, aside ? $('#tabs').offsetHeight : innerHeight - box.top, aside ? box.right : 0].map(Math.round);
+}
+function measureWorld() {
+  const size = Jornada.api && App.view === 'mapa' && panelSpace();
+  if (size && String(size) !== Jornada.size) { Jornada.size = String(size); Jornada.api.espaco(...size); }
 }
 // O mundo só trabalha quando está à vista.
 function pulseWorld() {
@@ -193,6 +202,6 @@ function pulseWorld() {
 setInterval(pulseWorld, 300);
 addEventListener('resize', () => requestAnimationFrame(measureWorld));
 
-document.addEventListener('change', event => { if (event.target.id === 'graphics') { store(GRAPHICS_KEY, event.target.value); restartWorld(); } });
+document.addEventListener('change', event => { if (event.target.id === 'graphics') { store(GRAPHICS_KEY, event.target.value); endGrove(); restartWorld(); } });
 
 const journeyHandlers = { hurry() { Jornada.api?.correr(); } };

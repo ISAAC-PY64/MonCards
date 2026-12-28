@@ -7,6 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..', 'MonCards2');
 const N = require('../MonCards2/rules/numbers.js');
 const G = require('../MonCards2/rules/game.js');
+const Haven = require('../MonCards2/rules/sanctuary.js');
 const engine = require('../MonCards2/rules/engine.js');
 const read = name => JSON.parse(fs.readFileSync(path.join(root, 'data', `${name}.json`), 'utf8'));
 const data = {
@@ -508,7 +509,7 @@ test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo e
     assert.ok(fs.existsSync(path.join(root, 'mundo', source)), source);
     assert.equal(number, version, source);
   }
-  for (const [, source] of [...file('mundo/src/9jogo.js').matchAll(/EM_3D = (\{[^}]+\})/g)][0][1].matchAll(/: '(\w+)'/g)) assert.ok(fs.existsSync(path.join(root, 'mundo/esculturas', `${source}.json`)), source);
+  for (const [, source] of [...file('mundo/src/8bichos.js').matchAll(/EM_3D = (\{[^}]+\})/g)][0][1].matchAll(/: '(\w+)'/g)) assert.ok(fs.existsSync(path.join(root, 'mundo/esculturas', `${source}.json`)), source);
   // Quem fala no mundo tem fala, e nenhuma delas conta o que é surpresa.
   const code = file('mundo/src/8povo.js') + file('mundo/src/9jogo.js') + file('mundo/src/7vida.js');
   for (const who of Object.keys(journey.people)) assert.ok(code.includes(who) || code.toLowerCase().includes(who.replace('faisca', 'faísca')), who);
@@ -525,7 +526,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'js/jornada', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'js/jornada', 'js/santuario', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -1059,4 +1060,66 @@ test('MonCards2: contas de antes abrem com tudo, e quem usava uma capa fica com 
   assert.deepEqual(G.upgradeState(next, data), next, 'abrir de novo não muda nada');
   p.state = old;
   p.act('profile.set', { monster: 'Magmor', variant: '1' });
+});
+
+test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
+  const p = player().start();
+  const { sanctuary } = p.state;
+  assert.deepEqual([sanctuary.lands, sanctuary.items.map(item => item.kind)], [[], ['carvalho']], 'começa só com o mato, o lago e uma árvore');
+  p.state.gold = 79;
+  assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /Faltam 1 de ouro/);
+  p.state.gold = 200;
+  const { id } = p.act('sanctuary.buy', { kind: 'poco' });
+  assert.equal(p.state.gold, 120);
+  const item = () => p.state.sanctuary.items.find(entry => entry.id === id);
+  assert.equal(item().placed, false, 'fica guardado até a pessoa escolher o lugar');
+  assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /já tem/);
+  assert.throws(() => p.act('sanctuary.buy', { kind: 'constructor' }), /não está à venda/);
+  for (const [x, z, why] of [[40, 0, 'mato'], [7.4, -5.6, 'agua'], [-4.6, -9.4, 'portal'], [-9, 2.5, 'objeto']]) {
+    assert.equal(Haven.blockedBy(p.state.sanctuary, 'poco', x, z, id), why);
+    assert.throws(() => p.act('sanctuary.place', { id, x, z, turn: 0 }), /não cabe/);
+  }
+  for (const bad of [{ x: NaN, z: 0, turn: 0 }, { x: '3', z: 0, turn: 0 }, { x: 0, z: 0, turn: 8 }]) assert.throws(() => p.act('sanctuary.place', { id, ...bad }), /outro lugar/);
+  p.act('sanctuary.place', { id, x: 3, z: 5, turn: 2 });
+  assert.deepEqual([item().x, item().z, item().turn, item().placed], [3, 5, 2, true]);
+  assert.throws(() => p.act('sanctuary.look', { id, level: 2, style: '1' }), /ainda não tem/);
+  p.act('sanctuary.upgrade', { id });
+  assert.deepEqual([p.state.gold, item().level, item().look], [0, 2, { level: 2, style: '1' }]);
+  p.state.brilhos = 15;
+  p.act('sanctuary.style', { id, style: '3' });
+  assert.deepEqual([p.state.brilhos, item().look], [0, { level: 2, style: '3' }]);
+  p.act('sanctuary.look', { id, level: 1, style: '1' });
+  assert.deepEqual([item().look, item().level, item().styles], [{ level: 1, style: '1' }, 2, ['1', '3']], 'voltar à aparência antiga não perde nada');
+  p.state.gold = 1000;
+  p.act('sanctuary.upgrade', { id });
+  assert.throws(() => p.act('sanctuary.upgrade', { id }), /nível máximo/);
+  p.act('sanctuary.store', { id });
+  assert.equal(item().placed, false);
+  p.state.gold = 1000;
+  for (const [index, land] of ['campo', 'bosque', 'cachoeira', 'jardim'].entries()) { const before = p.state.gold; p.act('sanctuary.land', { id: land }); assert.equal(before - p.state.gold, 100 * (index + 1)); }
+  assert.throws(() => p.act('sanctuary.land', { id: 'campo' }), /já é seu/);
+});
+
+test('Santuário: humor, passeio e contas antigas', () => {
+  const p = player().start();
+  const [monster] = p.state.monsters;
+  const mood = () => Haven.moodOf(p.state.sanctuary, monster.instanceId, p.ctx().today);
+  assert.equal(mood(), 60);
+  for (let i = 0; i < 5; i++) p.act('sanctuary.pet', { id: monster.instanceId });
+  assert.equal(mood(), 84, 'só os 3 primeiros carinhos do dia contam');
+  assert.equal(Haven.moodOf(p.state.sanctuary, monster.instanceId, '2099-01-01'), Haven.MOOD.floor);
+  assert.throws(() => p.act('sanctuary.pet', { id: 'de-outra-pessoa' }), /não encontrado/);
+  assert.throws(() => p.act('sanctuary.walk', { ids: Array(9).fill(monster.instanceId) }), /Até 8/);
+  p.act('sanctuary.walk', { ids: [] });
+  assert.deepEqual(Haven.walkers(p.state), []);
+  const old = JSON.parse(JSON.stringify(p.state));
+  delete old.sanctuary;
+  assert.deepEqual(G.upgradeState(old, data).sanctuary, Haven.create());
+  // Lugar livre: sempre acha um que as próprias regras aceitam.
+  for (const { id } of [...Haven.BUILDINGS, ...Haven.DECOR]) { const spot = Haven.freeSpot(Haven.create(), id); assert.equal(Haven.blockedBy(Haven.create(), id, spot.x, spot.z), null); }
+  // Todo retrato usado nas telas existe.
+  const art = name => assert.ok(fs.existsSync(path.join(root, 'art/santuario', `${name}.webp`)), name);
+  for (const { id } of Haven.BUILDINGS) for (const level of [1, 2, 3]) for (const { id: style } of Haven.STYLES) art(`${id}-${level}-${style}`);
+  for (const { id } of Haven.DECOR) art(id);
+  for (const { id } of Haven.LANDS.slice(1)) art(`terra-${id}`);
 });

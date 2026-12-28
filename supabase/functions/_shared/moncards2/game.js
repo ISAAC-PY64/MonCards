@@ -10,6 +10,7 @@
   const engine = root.MC2Engine || require('./engine.js');
   const Live = root.MC2Live || require('./live.js');
   const Goals = root.MC2Goals || require('./goals.js');
+  const Sanctuary = root.MC2Sanctuary || require('./sanctuary.js');
   const SCHEMA = 'moncards2-1';
 
   class GameError extends Error {}
@@ -31,7 +32,7 @@
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
-      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null
+      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
     };
   }
 
@@ -44,7 +45,7 @@
     const next = giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
-      stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null });
+      stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null, sanctuary: state.sanctuary ? clone(state.sanctuary) : Sanctuary.create() });
     if (!next.profile && next.monsters.length) next.profile = profileOf(next);
     return Goals.award(next, data);
   }
@@ -292,6 +293,8 @@
     for (const cardId of monster.equipment) state.cards[cardId] = (state.cards[cardId] || 0) + 1;
     state.monsters.splice(state.monsters.indexOf(monster), 1);
     state.team = state.team.filter(id => id !== monster.instanceId);
+    delete state.sanctuary.mood[monster.instanceId];
+    if (state.sanctuary.walk) state.sanctuary.walk = state.sanctuary.walk.filter(id => id !== monster.instanceId);
   }
   const sameSpecies = (monsters, id) => monsters.filter(monster => monster.id === id).length;
   // Lugar livre na equipe é ocupado por quem está esperando: primeiro as espécies que faltam, depois as repetidas.
@@ -515,6 +518,8 @@
   }
 
   const actions = {
+    ...Sanctuary.actions(fail),
+
     // Fim de uma luta ao vivo: `commands` são os toques da pessoa. O resultado é o que o servidor calcula com eles.
     'fight.finish'(state, { seed, commands }, ctx) {
       if (!state.fight || state.fight.seed !== seed) fail('Esta luta já terminou.');
@@ -622,7 +627,7 @@
         if (time && state.stats[`${time}Day`] !== state.day.date) { state.stats[`${time}Day`] = state.day.date; count(state, time); }
         advance(state, ctx, 'sessions', 1, state.day.date);
       }
-      if (minutes) advance(state, ctx, 'minutes', minutes, state.day.date);
+      if (minutes) { advance(state, ctx, 'minutes', minutes, state.day.date); Sanctuary.focused(state, minutes, ctx.today); }
       if (reached) advance(state, ctx, 'days', 1, state.day.date);
       // O foco atravessou a meia-noite: agora sim o dia vira.
       newDay(state, ctx.today, ctx.data);

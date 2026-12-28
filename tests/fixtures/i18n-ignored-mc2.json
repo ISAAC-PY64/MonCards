@@ -152,6 +152,17 @@
     "Boneco",
     "../MonCards2/art/interrogacao.webp",
     "{}-auto",
-    "../MonCards2/mundo/index.html?v={}{}"
+    "Bronti",
+    "../MonCards2/mundo/{}?v={}{}",
+    "../MonCards2/art/santuario/{}{}.webp",
+    "../MonCards2/art/santuario/terra-{}.webp",
+    "circle(26px at {}px {}px)",
+    "circle(150vmax at {}px {}px)",
+    "cubic-bezier(.5,0,.8,.5)",
+    "left:{}%;bottom:{}%;z-index:{}",
+    "data-kind=\"{}\"",
+    "data-id=\"{}\" data-style=\"{}\"",
+    "data-next=\"1\"",
+    "left:{}px;top:{}px"
   ]
 }

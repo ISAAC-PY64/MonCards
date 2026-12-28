@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>MonCards: Santuário</title>
+  <!-- O Santuário em 3D: usa as peças da Jornada. Só abre dentro do jogo (js/santuario.js). -->
+  <style>
+    @font-face { font-family: 'Barlow'; font-weight: 500; src: url('../../MonCards/Assets/Fonts/barlow-500-latin.woff2') format('woff2'); font-display: swap; }
+    @font-face { font-family: 'Barlow'; font-weight: 700; src: url('../../MonCards/Assets/Fonts/barlow-700-latin.woff2') format('woff2'); font-display: swap; }
+    @font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-style: italic; src: url('../../MonCards/Assets/Fonts/barlow-condensed-800-italic-latin.woff2') format('woff2'); font-display: swap; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #0a3563; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; } html { touch-action: none; }
+    #marcas { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .marca { position: absolute; left: 0; top: 0; padding: 5px 10px 6px; background: #041a35e6; color: #d3dbe8; box-shadow: 0 0 0 2px #56637a; font: italic 800 17px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; white-space: nowrap; }
+    .marca.prox { color: #ffe2a0; box-shadow: 0 0 0 2px #d59f2b; font-size: 20px; } .marca.feita { box-shadow: 0 0 0 2px #5fae4c; } .marca.longe::before { content: '\2191  '; }
+    #balao { position: absolute; z-index: 5; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(240px, 72vw); padding: 9px 12px 10px; background: #fffaf0; color: #1c2b44; box-shadow: 0 0 0 2px #041a35; border-radius: 10px; font: 500 15px/1.3 'Barlow', sans-serif; text-align: center; }
+    #balao::after { content: ''; position: absolute; left: calc(50% + clamp(-88px, var(--bico, 0px), 88px) - 7px); top: calc(100% - 4px); width: 12px; height: 12px; background: #fffaf0; border: solid #041a35; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .marca.humor { background: #7a1238; color: #ffe6ee; box-shadow: 0 0 0 2px #ff8fb0; z-index: 3; }
+    .marca[hidden], #balao[hidden] { display: none; }
+    #veu { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; background: #0a3563; color: #ffe2a0; font: italic 800 clamp(34px, 9vw, 64px)/1 'Barlow Condensed', sans-serif; text-align: center; text-transform: uppercase; text-wrap: balance; transition: opacity .35s; }
+    #veu.pronto { opacity: 0; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { #veu { transition: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="tela" aria-hidden="true"></canvas>
+  <div id="marcas" aria-hidden="true"></div>
+  <div id="veu"></div>
+  <script>
+    // Modo leve: celulares, tablets e computadores fracos. A escolha da Conta chega pelo endereço (?g=leve ou ?g=completo).
+    const LEVE = (escolha => escolha ? escolha === 'leve' : matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4)(new URLSearchParams(location.search).get('g'));
+    document.addEventListener('gesturestart', evento => evento.preventDefault());
+    window.addEventListener('error', () => { try { if (!window.MUNDO_ABERTO) parent.MC2Santuario.falhou(); } catch {} });
+  </script>
+  <script src="three.min.js"></script>
+  <script src="src/0dados.js?v=37"></script>
+  <script src="src/1base.js?v=37"></script>
+  <script src="src/2arte.js?v=37"></script>
+  <script src="src/3heroi.js?v=37"></script>
+  <script src="src/4mundo.js?v=37"></script>
+  <script src="src/5lugares.js?v=37"></script>
+  <script src="src/6plantas.js?v=37"></script>
+  <script src="src/7vida.js?v=37"></script>
+  <script src="src/8esculpidos.js?v=37"></script>
+  <script src="src/8monstros.js?v=37"></script>
+  <script src="src/8efeitos.js?v=37"></script>
+  <script src="src/8bichos.js?v=37"></script>
+  <script src="../rules/sanctuary.js?v=37"></script>
+  <script src="src/s1terra.js?v=37"></script>
+  <script src="src/s2pecas.js?v=37"></script>
+  <script src="src/s3vida.js?v=37"></script>
+  <script src="src/s4tela.js?v=37"></script>
+</body>
+</html>
