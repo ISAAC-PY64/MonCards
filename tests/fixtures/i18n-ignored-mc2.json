@@ -176,6 +176,17 @@
     "MonCards: a luta em 3D não abriu.",
     "calc(-50% + {}px) {}px",
     "marcarFora",
-    "../MonCards2/index.html"
+    "../MonCards2/index.html",
+    "../MonCards2/art/icones/bau-aberto.webp?v=1",
+    "../MonCards2/art/icones/{}.webp?v=1",
+    "rotate(0) scale(1)",
+    "rotate(-150deg) scale(1.5)",
+    "cubic-bezier(.4,0,.6,1)",
+    "scale(.45)",
+    "scale(.82)",
+    "scale(1)",
+    "cubic-bezier(.6,0,.9,.5)",
+    "scale(3)",
+    "scale(5)"
   ]
 }

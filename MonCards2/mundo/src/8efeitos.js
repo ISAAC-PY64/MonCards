@@ -13,3 +13,17 @@ const particulas = (() => {
 })();
 const _dir = V3();
 const jorro = (p, n, cores, vel, o = {}) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, b = rr(.1, 1), v = V3(Math.cos(a) * Math.sqrt(1 - b * b * .8), b, Math.sin(a) * Math.sqrt(1 - b * b * .8)).multiplyScalar(vel * rr(.4, 1)); particulas.solta(p.clone(), v, pick(cores), Object.assign({}, o, { tam: (o.tam || .09) * rr(.6, 1.4) })); } };
+/* --- o círculo dos portais: o redemoinho pintado (scripts/portal-passagem.mjs), que gira devagar, com estrelas que piscam ---
+   Enquanto a pintura não chega (`tem` = 0), vale um azul liso com o centro claro. `luz` e `giro` menores: portal trancado. */
+const discoPortal = (luz = 1, giro = 1) => {
+  const u = { t: { value: 0 }, arte: { value: null }, tem: { value: 0 }, luz: { value: luz }, giro: { value: giro } };
+  new THREE.TextureLoader().load('../art/icones/portal-disco.webp?v=1', tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; u.arte.value = tx; u.tem.value = 1; }, undefined, () => {});
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform float t,tem,luz,giro;uniform sampler2D arte;
+vec3 pega(float a,float k){float s=sin(a),c=cos(a);return texture2D(arte,mat2(c,-s,s,c)*v*k*.5+.5).rgb;}
+void main(){float r=length(v),g=t*giro;vec3 c=mix(vec3(.1,.55,1.),vec3(.01,.06,.35),smoothstep(0.,1.,r));
+if(tem>.5){c=pega(g*.42,.84);c=c*1.12+vec3(0.,.008,.03);}
+c+=vec3(.75,.97,1.)*smoothstep(.2,0.,r)*(.25+.1*sin(g*2.1));c+=vec3(.2,.75,1.)*smoothstep(.86,1.,r)*.4;
+gl_FragColor=vec4(c*luz,.98*smoothstep(1.,.965,r));
+#include <colorspace_fragment>
+}` });
+};

@@ -983,7 +983,7 @@ test('MonCards2: Brilhos do foco contam os minutos do dia, até 120', () => {
   assert.equal(brilhos, 2);
 });
 
-test('MonCards2: 1 Brilho a cada 2 vitórias normais, e a capa surpresa só entra na loja', () => {
+test('MonCards2: 1 Brilho a cada 2 vitórias normais, e a capa surpresa já é da pessoa', () => {
   const p = strong(player().start());
   const got = [];
   const [stop] = fights;
@@ -993,11 +993,57 @@ test('MonCards2: 1 Brilho a cada 2 vitórias normais, e a capa surpresa só entr
     const { won, rewards } = p.act('stop.fight', { stop: stop.id });
     assert.ok(won);
     got.push(rewards.brilhos || 0);
-    if (rewards.cover) assert.ok(p.state.covers.open.includes(rewards.cover) && !p.state.covers.owned.includes(rewards.cover));
+    if (rewards.cover) assert.ok(p.state.covers.owned.includes(rewards.cover) && !p.state.covers.open.includes(rewards.cover));
   }
   assert.deepEqual(got.slice(0, 3), [0, 1, 0]);
   const [first, second] = [data.region.stops.find(item => item.id === 20), data.region.stops.find(item => item.id === 33)];
   assert.deepEqual([first.reward.brilhos, second.reward.brilhos, N.rewards.platinum.brilhos], [8, 10, 3]);
+});
+
+test('MonCards2: a tela "Você ganhou" nunca mostra algo que ainda precisa ser comprado', () => {
+  assert.equal(N.covers.winChance, 5);
+  const boss = data.region.stops.find(item => item.id === 20);
+  for (let round = 0; round < 12; round++) {
+    const p = strong(player().start());
+    for (const id of boss.after) p.state.stops[id] = { wins: 0, seen: [], done: true, platinum: false, platinumSeen: false };
+    // Só falta uma capa, e ela já estava à venda: vem de graça e sai da lista de compras.
+    const last = N.covers.list.find(cover => !p.state.covers.owned.includes(cover));
+    p.state.covers = { owned: N.covers.list.filter(cover => cover !== last), open: [last] };
+    const { won, rewards } = p.act('stop.fight', { stop: boss.id });
+    if (!won) continue;
+    assert.equal(rewards.cover, last);
+    assert.deepEqual(p.state.covers.open, []);
+    assert.ok(p.state.covers.owned.includes(last));
+    const [monster, variant] = last.split(':');
+    p.act('profile.set', { monster, variant });
+    const source = fs.readFileSync(path.join(__dirname, '../MonCards2/js/conquistas.js'), 'utf8');
+    const sheet = source.slice(source.indexOf('function coverSheet('), source.indexOf('function coversHtml(')).replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(sheet, /price|Brilho|loja|comprar/i);
+    return;
+  }
+  assert.fail('O chefe não foi vencido nenhuma vez.');
+});
+
+test('MonCards2: quem "ganhou" uma capa que precisava comprar recebe de graça, uma vez, com uma mensagem', () => {
+  const p = player().start();
+  assert.deepEqual(p.state.coverGift, []);
+  const own = G.coverOf('Ignis', p.state.monsters[0].variant);
+  const old = JSON.parse(JSON.stringify(p.state));
+  delete old.coverGift;
+  old.monsters.push({ ...old.monsters[0], id: 'Bronti', variant: '1', instanceId: 'outro' });
+  old.covers = { owned: [own], open: ['Bronti:3', 'Glacius:2', 'Cryon:3'] };
+  const next = G.upgradeState(old, data);
+  assert.deepEqual(next.covers, { owned: [own, 'Glacius:2', 'Cryon:3'], open: ['Bronti:3'] }, 'a do monstro que ela tem continua à venda');
+  assert.deepEqual(next.coverGift, ['Glacius:2', 'Cryon:3']);
+  assert.equal(next.brilhos, old.brilhos);
+  assert.deepEqual(old.covers.owned, [own], 'o estado lido não é mudado');
+  assert.deepEqual(G.upgradeState(next, data).coverGift, next.coverGift, 'a mensagem fica até ser vista');
+  p.state = next;
+  p.act('covers.seen');
+  assert.deepEqual(p.state.coverGift, []);
+  p.state.covers.open.push('Zaptor:2');
+  const again = G.upgradeState(p.state, data);
+  assert.deepEqual([again.coverGift, again.covers.open], [[], ['Bronti:3', 'Zaptor:2']], 'só uma vez');
 });
 
 test('MonCards2: a capa do primeiro monstro é grátis; as outras são liberadas e custam Brilhos', () => {
@@ -1198,7 +1244,11 @@ test('Santuário: humor, passeio e contas antigas', () => {
   assert.equal(mood(), 84, 'só os 3 primeiros carinhos do dia contam');
   assert.equal(Haven.moodOf(p.state.sanctuary, monster.instanceId, '2099-01-01'), Haven.MOOD.floor);
   assert.throws(() => p.act('sanctuary.pet', { id: 'de-outra-pessoa' }), /não encontrado/);
-  assert.throws(() => p.act('sanctuary.walk', { ids: Array(9).fill(monster.instanceId) }), /Até 8/);
+  assert.throws(() => p.act('sanctuary.walk', { ids: Array(5).fill(monster.instanceId) }), /Até 4/);
+  // O tamanho do Santuário decide quantos passeiam: 4 no começo, mais 1 por terreno. Quem não cabe volta depois.
+  const many = JSON.parse(JSON.stringify(p.state));
+  many.monsters = Array.from({ length: 10 }, (_, index) => ({ ...many.monsters[0], instanceId: `m${index}` }));
+  for (const walk of [null, many.monsters.map(item => item.instanceId)]) for (const lands of [[], ['campo'], ['campo', 'bosque', 'cachoeira', 'jardim']]) assert.equal(Haven.walkers({ ...many, sanctuary: { ...many.sanctuary, walk, lands } }).length, 4 + lands.length);
   p.act('sanctuary.walk', { ids: [] });
   assert.deepEqual(Haven.walkers(p.state), []);
   const old = JSON.parse(JSON.stringify(p.state));

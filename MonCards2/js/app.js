@@ -15,7 +15,7 @@ const def = id => C.monsters.find(monster => monster.id === id);
 const cardDef = id => C.cards.find(card => card.id === id);
 const art = (id, variant) => MonCardsMonsterCard.battleImageFor(def(id), 'jovem', variant);
 const ELEMENT_FILES = { Fogo: 'fire', Água: 'water', Natureza: 'nature', Elétrico: 'electric', Terra: 'earth', Gelo: 'ice', Normal: 'normal' };
-const elementIcon = element => `<img class="el-icon" src="./Assets/Cards/Elements/${ELEMENT_FILES[element]}.svg" alt="${esc(element)}">`;
+const elementIcon = element => `<img class="el-icon" src="../MonCards2/art/icones/${ELEMENT_FILES[element]}.webp?v=1" alt="${esc(element)}">`;
 
 const ICONS = {
   chat: '<path d="M4 5h16v11H11l-4.500 4V16H4Z"/><path d="M8 9h8M8 12.300h5"/>',
@@ -41,9 +41,9 @@ const ICONS = {
   up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
-const BOLT = '<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.500 1.500 4 13.500h6L8.500 22.500 20 9.500h-6.500Z"/></svg>';
-const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10l4 5.500L12 21 3 9.500Z"/><path class="gem-line" d="M3 9.500h18M7 4l5 17 5-17"/></svg>';
-const FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.500 1.500c.5 4.500 6.500 7 6.500 13a7 7 0 0 1-14 0c0-3 1.500-5 3-6.500.2 2 .9 3 2 3.500-.3-4 .5-7.500 2.500-10Z" fill="#e4622a"/><path d="M12.300 11c.4 2.200 3 3.200 3 6a3.300 3.300 0 0 1-6.600 0c0-1.400.6-2.300 1.400-3 .2.800.6 1.200 1.100 1.300 0-1.600.3-3 1.100-4.300Z" fill="#ffd15a"/></svg>';
+const BOLT = symbolPic('energia', 'bolt');
+const GEM = symbolPic('platina', 'gem');
+const FLAME = symbolPic('sequencia', 'flame');
 const COIN = '<img class="coin" src="./Assets/UI/moeda.webp" alt="">';
 
 // ---------- relógio, estado e ações ----------
@@ -231,7 +231,7 @@ async function keepImages() {
   if (now === keptFor) return;
   keptFor = now;
   const urls = [...Object.values(VIEWS), havenShopHtml].flatMap(view => { try { return imagesIn(view()); } catch { return []; } });
-  await Promise.all([...new Set(urls)].map(keepImage));
+  await Promise.all([...new Set([...urls, ...PASSAGE, ...imagesIn(GIFT)])].map(keepImage));
   for (const url of [...C.monsters.map(monster => art(monster.id)), ...C.npcs.filter(npc => npc.face).map(npc => `./Assets/${npc.face}`)]) await keepImage(url);
 }
 // Ao abrir o jogo, a primeira tela espera as próprias imagens, por no máximo 2,5 segundos.
@@ -576,7 +576,7 @@ function nodeHtml(stop, current) {
   const boss = stop.kind === 'boss';
   const picture = {
     training: () => '<img src="./Assets/UI/boneco-treino.webp" alt="">', fight: () => mapArt('espadas'), tournament: () => mapArt('trofeu'), story: () => mapArt('livro'),
-    chest: () => `<img src="./Assets/Chests/basico.webp" alt="">`, egg: () => `<img src="./Assets/Eggs/basico${progress.done ? '-quebrado' : ''}.webp" alt="">`,
+    chest: () => (progress.done ? symbolPic('bau-aberto') : '<img src="./Assets/Chests/basico.webp" alt="">'), egg: () => `<img src="./Assets/Eggs/basico${progress.done ? '-quebrado' : ''}.webp" alt="">`,
     boss: () => (progress.seen.length ? `<img src="${esc(art(stop.fights[0].foes[0].monsterId))}" alt="">` : UNKNOWN)
   }[stop.kind]();
   const pips = stop.kind === 'fight' && open && !progress.done ? `<span class="pips">${[0, 1, 2].map(index => `<i class="${index < progress.wins ? 'on' : ''}"></i>`).join('')}</span>` : '';
@@ -611,7 +611,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -671,14 +671,7 @@ function teamOrderHtml({ duel = false } = {}) {
     <span class="order-side">${team.length > 1 ? `<span class="order-buttons"><button type="button" data-move="${index}" data-by="-1" ${index ? '' : 'disabled'} aria-label="${esc(def(monster.id).name)} luta antes">${icon('up')}</button><button type="button" data-move="${index}" data-by="1" ${index < team.length - 1 ? '' : 'disabled'} aria-label="${esc(def(monster.id).name)} luta depois">${icon('down')}</button></span>` : ''}${duel ? '' : careButton(monster)}</span></li>`).join('')}</ol>`;
 }
 
-const ITEM_ICONS = {
-  vida: '<path d="M9.500 3h5M10.500 3v5.500L6 15.500A3.800 3.800 0 0 0 9.300 21h5.400a3.800 3.800 0 0 0 3.300-5.500L13.500 8.500V3"/><path class="fill" d="M8 14.500h8l1.300 2.500a2.300 2.300 0 0 1-2.200 3H8.900a2.300 2.300 0 0 1-2.200-3Z"/>',
-  forca: '<path class="fill" d="M12 2.500 15 9h-1.500v8h-3V9H9Z"/><path d="M7 17h10M12 17v4.500"/>',
-  curativo: '<path class="fill" d="M8.500 4 20 15.500a3.200 3.200 0 0 1-4.500 4.500L4 8.500A3.200 3.200 0 0 1 8.500 4Z"/><path d="m9 13.500 4.500-4.500M10.500 15l4.500-4.500"/>',
-  reviver: '<path class="fill" d="M12 20.500C6 16.500 3 13 3 9.200A4.700 4.700 0 0 1 12 7a4.700 4.700 0 0 1 9 2.200c0 3.800-3 7.300-9 11.300Z"/><path d="M12 10v6M9 13h6"/>',
-  escudo: '<path class="fill" d="M12 3 5 5.500v6c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500v-6Z"/>'
-};
-const itemIcon = id => `<svg class="item-icon item-${id}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ITEM_ICONS[id]}</svg>`;
+const itemIcon = id => symbolPic(id, 'item-icon');
 
 function shopHtml() {
   const state = App.state;
@@ -791,9 +784,10 @@ function stopSheetHtml({ id }) {
   }
   if (stop.kind === 'chest' || stop.kind === 'egg') {
     const chest = stop.kind === 'chest';
-    const picture = chest ? './Assets/Chests/basico.webp' : `./Assets/Eggs/basico${progress.done ? '-quebrado' : ''}.webp`;
+    const newMonster = G.missingSpecies(state, { data: C }).length > 0;
+    const picture = chest ? (progress.done ? '../MonCards2/art/icones/bau-aberto.webp?v=1' : './Assets/Chests/basico.webp') : `./Assets/Eggs/basico${progress.done ? '-quebrado' : ''}.webp`;
     return `${head}<img class="prize-art" src="${picture}" alt="">
-      ${progress.done ? `<p class="done-note">${chest ? 'Você já abriu este baú.' : 'Você já abriu este ovo.'}</p>` : `<p>${chest ? 'Traz ouro e uma carta de efeito. Com sorte, também um monstro.' : 'Traz um monstro novo para a sua coleção.'}</p>
+      ${progress.done ? `<p class="done-note">${chest ? 'Você já abriu este baú.' : 'Você já abriu este ovo.'}</p>` : `<p>${chest ? (newMonster ? 'Traz ouro e uma carta de efeito. Com sorte, também um monstro.' : 'Traz ouro e uma carta de efeito.') : newMonster ? 'Traz um monstro novo para a sua coleção.' : 'Você já tem todos os monstros dos ovos. Este traz um repetido.'}</p>
       ${payButton(chest ? 'Abrir baú' : 'Abrir ovo', stop.cost, stop.kind, `data-id="${id}"`)}`}`;
   }
   const fights = stop.fights;
@@ -920,7 +914,7 @@ function trainedSheet({ xp, levelUps }) {
 function portalSheet() {
   const last = C.region.stops[C.region.stops.length - 1];
   const reached = G.progressOf(App.state, last.id).done;
-  return `${closeButton}<header class="sheet-head"><h2>Próximo mundo</h2></header><div class="closed">${icon('lock')}
+  return `${closeButton}<header class="sheet-head"><h2>Próximo mundo</h2></header><div class="closed">${symbolPic('proximo-mundo', 'prize-art')}
     <p>${reached ? 'Você venceu o último chefe! O próximo mundo ainda está sendo construído.' : 'Existe outro mundo depois deste. O último chefe guarda a passagem.'}</p></div>`;
 }
 
@@ -942,7 +936,7 @@ function stopFocusSheet() {
 }
 
 const UNLOCK_TEXT = {
-  effectCards: 'Cartas de efeito para equipar nos monstros', secondSlot: '2º lugar na equipe', platinum: 'Lutas de platina nas paradas concluídas',
+  effectCards: `Cartas de efeito, para monstros do nível ${N.cardSlotLevels[0]} em diante`, secondSlot: '2º lugar na equipe', platinum: 'Lutas de platina nas paradas concluídas',
   thirdSlot: '3º lugar na equipe', shop: 'Loja, com ovos, cura, itens para as lutas e capas', freeEgg: '1 ovo grátis, esperando na Loja'
 };
 // Aberta pelo nível, no alto da tela.
@@ -985,9 +979,12 @@ function rewardSheet({ title, gold, brilhos, cards = [], monster, item }) {
     ${cards.map(id => cardChip(cardDef(id))).join('')}
     ${item ? `<div class="card-chip">${itemIcon(item)}<div><b>${esc(G.itemById(item).name)}</b>${G.itemById(item).bonus ? `<small>${esc(G.itemById(item).text)}, em uma luta</small>` : `<small>${esc(G.itemById(item).text)}</small>`}</div></div>` : ''}
     ${monster ? `<div class="reveal-card">${monsterCard(monster, 'medium')}</div>` : ''}
-    ${cards.length && !G.unlocked(App.state, 'effectCards') ? `<p class="muted">Você poderá equipar cartas no nível ${N.player.unlocks.effectCards}.</p>` : ''}
+    ${cards.length && !G.unlocked(App.state, 'effectCards') ? `<p class="muted">Você poderá equipar cartas no nível ${N.player.unlocks.effectCards}.</p>` : ''}${cards.length ? cardSlotNote() : ''}
     <div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
 }
+
+// Sem nenhum monstro com espaço, a carta ainda não serve: a tela diz quando vai servir.
+const cardSlotNote = () => (App.state.monsters.some(monster => G.cardSlots(monster.level)) ? '' : `<p class="muted">Cada monstro abre o primeiro espaço para cartas no nível ${N.cardSlotLevels[0]} dele.</p>`);
 
 // O ovo abre com toques, como no MonCards.
 const EGG_TAPS = 4;
@@ -1025,7 +1022,7 @@ function monstersHtml() {
   const tile = monster => `<div class="tile${G.lifeOf(monster) ? '' : ' is-faint'}"><div class="tile-card">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${G.lifeOf(monster) ? '' : '<b class="faint-tag">Desmaiado</b>'}</div>${lifeHtml(monster, null, false)}${xpHtml(monster)}</div>`;
   return `<section class="collection"><h1>Sua equipe</h1><div class="tiles is-team">${G.activeMonsters(state).map(tile).join('')}${empty}</div>
     ${reserve.length ? `<h2>Na reserva</h2><div class="tiles">${reserve.map(tile).join('')}</div>` : ''}
-    <h2>Cartas de efeito</h2>${Object.keys(state.cards).length ? `<div class="chips">${Object.entries(state.cards).map(([id, count]) => cardChip(cardDef(id), count > 1 ? `<span class="count">×${count}</span>` : '')).join('')}</div><p class="muted">Toque em um monstro para equipar.</p>` : '<p class="muted">Você ainda não tem cartas livres. Elas vêm dos baús e das platinas.</p>'}</section>`;
+    <h2>Cartas de efeito</h2>${Object.keys(state.cards).length ? `<div class="chips">${Object.entries(state.cards).map(([id, count]) => cardChip(cardDef(id), count > 1 ? `<span class="count">×${count}</span>` : '')).join('')}</div>${cardSlotNote() || '<p class="muted">Toque em um monstro para equipar.</p>'}` : '<p class="muted">Você ainda não tem cartas livres. Elas vêm dos baús e das platinas.</p>'}</section>`;
 }
 
 function monsterSheet({ id }) {
@@ -1088,7 +1085,8 @@ function playFight(live, resume = null) {
         if (result) return { winner: result.winner, ...fightResult(stop, cup, platinum, result) };
         if (App.state.fight) return null;
         // O servidor já tinha confirmado esta luta (a resposta se perdeu, ou ela terminou em outro aparelho).
-        return { winner: G.replayOf(App.state, id, key, C)?.winner ?? null, resultHtml: '<p>Esta luta já estava guardada. O que você ganhou já está na sua conta.</p>', actionsHtml: '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>' };
+        const winner = G.replayOf(App.state, id, key, C)?.winner ?? null;
+        return { winner, resultHtml: winner === 0 ? '<p>Esta luta já estava guardada. O que você ganhou já está na sua conta.</p>' : '<p>Esta luta já estava guardada.</p>', actionsHtml: '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>' };
       }
     });
   };
@@ -1125,7 +1123,8 @@ function fightResult(stop, cup, platinum, result) {
   const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
     ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
-  const healedHtml = won ? '<p>Sua equipe recuperou metade da vida.</p>' : '';
+  // Quem já estava quase cheio recupera menos: a frase diz o que aconteceu de verdade.
+  const healedHtml = !won ? '' : G.activeMonsters(App.state).every(monster => G.lifeOf(monster) >= 1) ? '<p>Sua equipe está com a vida cheia.</p>' : '<p>Sua equipe recuperou metade da vida.</p>';
   const actionsHtml = won
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`)
@@ -1223,9 +1222,9 @@ async function devAction(name, id) {
   if (name === 'gold') state.gold += 150;
   if (name === 'brilhos') state.brilhos += 20;
   if (name === 'capa') {
-    const cover = N.covers.list.find(item => !state.covers.owned.includes(item) && !state.covers.open.includes(item));
-    if (!cover) return toast('Todas as capas já foram liberadas.');
-    state.covers.open.push(cover); save();
+    const cover = N.covers.list.find(item => !state.covers.owned.includes(item));
+    if (!cover) return toast('Você já tem todas as capas.');
+    state.covers.owned.push(cover); state.covers.open = state.covers.open.filter(item => item !== cover); save();
     return openSheet('capa', { cover });
   }
   if (name === 'santuario') fillHaven(state);

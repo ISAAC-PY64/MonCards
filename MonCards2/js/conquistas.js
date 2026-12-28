@@ -3,15 +3,15 @@
 // Janelas de prêmios: conquistas, missões, sequência, Protetor e capas. As regras ficam em rules/goals.js e
 // rules/game.js; os desenhos das conquistas, em js/desenhos.js.
 
-const badgeHtml = (id, tier) => BadgeArt.svg(id, MC2Goals.badgeById(id), tier);
+const badgeHtml = (id, tier) => BadgeArt.html(id, MC2Goals.badgeById(id), tier);
 const BADGE_GROUPS = { foco: 'Foco e sequência', aventura: 'Aventura', monstros: 'Monstros', amigos: 'Amigos e coleção' };
 const TIER_NAMES = ['Bronze', 'Prata', 'Ouro'];
 // As de um nível só são de ouro.
 const tierName = (badge, tier) => (badge.levels.length === 1 ? 'Ouro' : TIER_NAMES[tier - 1]);
 
 const BRILHO = '<img class="coin brilho" src="./Assets/UI/brilhos.webp" alt="">';
-const SHIELD = '<svg class="item-icon item-protetor" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill" d="M12 2.500 20 5.500v6c0 5-3.500 8.300-8 10-4.500-1.700-8-5-8-10v-6Z"/><path class="flake" d="M12 7v9.500M7.900 9.400l8.200 4.700M16.100 9.400l-8.200 4.700"/></svg>';
-const GIFT = '<svg class="gift-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10.500" rx="1.500" fill="#8a62c9"/><rect x="3" y="7.500" width="18" height="4.500" rx="1.200" fill="#a581de"/><path d="M10.500 7.500h3v14h-3Z" fill="#f7c948"/><path d="M12 7.500C9 7.500 6.500 6.500 7 4.500s4-1.500 5 3c1-4.500 4.500-5 5-3s-2 3-5 3Z" fill="none" stroke="#dca21f" stroke-width="1.700"/></svg>';
+const SHIELD = symbolPic('protetor', 'item-icon');
+const GIFT = symbolPic('presente', 'gift-icon');
 const brilhosText = count => `${count} ${count === 1 ? 'Brilho' : 'Brilhos'}`;
 const coverParts = cover => { const [monster, variant] = cover.split(':'); return { monster, variant }; };
 
@@ -80,6 +80,7 @@ function showNews() {
   const { state } = App;
   if (!state?.demoDone || state.focus || App.sheet || App.scene || touring() || App.busy || Battle.stage || App.pending.length || document.hidden || Date.now() < quietUntil) return false;
   if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return false;
+  if (state.coverGift.length && !shownNews.has('capas')) { shownNews.add('capas'); openSheet('capas', { covers: state.coverGift }); return true; }
   const news = freshNews();
   if (!news.length) return false;
   const freeze = news.find(item => item.freeze);
@@ -92,9 +93,13 @@ function showNews() {
 let clearing = 0;
 async function clearNews() {
   const ids = (App.state?.inbox || []).map(news => news.id).filter(id => shownNews.has(id));
-  if (!ids.length || App.sheet || App.busy || ended.saved || Battle.stage || !navigator.onLine || Date.now() < clearing) return;
+  const covers = shownNews.has('capas') && App.state?.coverGift.length > 0;
+  if (!(ids.length || covers) || App.sheet || App.busy || ended.saved || Battle.stage || !navigator.onLine || Date.now() < clearing) return;
   clearing = Date.now() + 15000;
-  try { receive(await Net.act('inbox.clear', { ids })); } catch { /* fica para a próxima */ }
+  try {
+    if (covers) receive(await Net.act('covers.seen'));
+    if (ids.length) receive(await Net.act('inbox.clear', { ids }));
+  } catch { /* fica para a próxima */ }
 }
 setInterval(() => { if (!showNews()) clearNews(); }, 1200);
 
@@ -157,8 +162,17 @@ const coverName = cover => def(coverParts(cover).monster).name;
 function coverSheet({ cover, open }) {
   if (!open) return `<header class="sheet-head"><h2>Um presente!</h2></header><button class="gift-tap" type="button" data-act="open-gift" aria-label="Abrir o presente">${GIFT}</button><p>Toque para abrir.</p>`;
   return `<header class="sheet-head"><small>Você ganhou uma</small><h2>Capa nova</h2></header><div class="cover-show"><img src="${coverImage(cover)}" alt=""></div>
-    <p>Esta capa de perfil foi liberada na loja por ${N.covers.price} Brilhos.</p>
-    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button><button class="btn alt" type="button" data-act="to-shop" data-part="capas">Ver na loja</button></div>`;
+    <p>Ela já é sua. Quer usar no seu perfil?</p>
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="use-gift" data-cover="${esc(cover)}">Usar agora</button><button class="btn alt" type="button" data-act="close">Agora não</button></div>`;
+}
+
+// Capas dadas de uma vez a quem tinha "ganhado" uma que ainda precisava comprar.
+function coversGiftSheet({ covers }) {
+  const one = covers.length === 1;
+  return `<header class="sheet-head"><small>${one ? 'Você recebeu uma capa nova' : `Você recebeu ${covers.length} capas novas`}</small><h2>Parabéns!</h2></header>
+    ${one ? `<div class="cover-show"><img src="${coverImage(covers[0])}" alt=""></div>` : `<div class="covers">${covers.map(cover => `<article class="cover"><span class="cover-art"><img src="${coverImage(cover)}" alt=""></span><b>${esc(coverName(cover))}</b></article>`).join('')}</div>`}
+    <p>${one ? 'É um presente, e ela já é sua. Quer usar no seu perfil?' : 'São um presente, e já são suas. Quer usar uma no seu perfil?'}</p>
+    <div class="sheet-foot">${one ? `<button class="btn gold big" type="button" data-act="use-gift" data-cover="${esc(covers[0])}">Usar agora</button>` : `<button class="btn gold big" type="button" data-act="pick-gift" data-cover="${esc(covers[0])}">Escolher uma</button>`}<button class="btn alt" type="button" data-act="close">Agora não</button></div>`;
 }
 
 function coversHtml(open) {
@@ -168,7 +182,7 @@ function coversHtml(open) {
   const rank = cover => (covers.open.includes(cover) ? 0 : covers.owned.includes(cover) ? 1 : 2);
   const list = [...new Set([...covers.owned, ...N.covers.list])].sort((a, b) => rank(a) - rank(b));
   const missing = N.covers.price - brilhos;
-  return `<h2 id="capas">Capas do perfil</h2><p class="muted">Mudam a capa e a foto do seu perfil. Uma capa é liberada quando você ganha o monstro ou como surpresa depois de uma vitória na Jornada.</p>${missing > 0 && covers.open.length ? `<p class="need">${missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`} para comprar uma capa.</p>` : ''}
+  return `<h2 id="capas">Capas do perfil</h2><p class="muted">Mudam a capa e a foto do seu perfil. Ganhar um monstro libera a compra da capa dele. Às vezes, uma vitória na Jornada dá uma capa de presente.</p>${missing > 0 && covers.open.length ? `<p class="need">${missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`} para comprar uma capa.</p>` : ''}
     <div class="covers">${list.map(cover => {
     const state = rank(cover);
     const name = esc(coverName(cover));
@@ -195,5 +209,7 @@ const goalHandlers = {
       }
     });
   },
+  'pick-gift'(data) { openSheet('icone', coverParts(data.cover)); },
+  async 'use-gift'(data) { if (await act('profile.set', coverParts(data.cover))) { closeSheet(); toast('Capa nova no seu perfil!'); } },
   async 'use-cover'(data) { if (await act('profile.set', coverParts(data.cover))) { render(); toast('Capa trocada.'); } }
 };

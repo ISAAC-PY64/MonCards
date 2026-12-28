@@ -55,9 +55,9 @@
     // Repetidos, como no MonCards: vender rende ouro; usar como XP dá `baseXp` e parte do XP que a carta usada já tinha.
     repeated: Object.freeze({ gold: 50, baseXp: 400, refundShare: .5 }),
     // Brilhos só compram aparência: nada aqui muda as lutas.
-    // Capas do perfil (monstro:carta). A do primeiro monstro é grátis; as outras são compradas depois de liberadas: ao ganhar o
-    // monstro ou, com `winChance`% por vitória no mapa, sorteadas entre as que faltam (sempre no chefe e na final do torneio).
-    covers: Object.freeze({ price: 20, winChance: 15, list: Object.freeze([
+    // Capas do perfil (monstro:carta). A do primeiro monstro é grátis. Ganhar um monstro libera a compra da capa dele. Com
+    // `winChance`% por vitória no mapa (sempre no chefe e na final do torneio), a pessoa ganha de graça uma das que não tem.
+    covers: Object.freeze({ price: 20, winChance: 5, list: Object.freeze([
       'Ignis:1', 'Ignis:2', 'Ignis:3', 'Aquilo:1', 'Aquilo:2', 'Aquilo:3', 'Sylvi:1', 'Sylvi:2', 'Sylvi:3',
       'Magmor:2', 'Nébulo:3', 'Bronti:3', 'Voltik:3', 'Zaptor:2', 'Terrak:1', 'Granito:2', 'Glacius:2', 'Cryon:3', 'Polektor:2'
     ]) }),

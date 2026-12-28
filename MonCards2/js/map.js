@@ -66,13 +66,5 @@ function roadsHtml(region, isDone, isOpen) {
 function portalHtml(isReached) {
   const { x, y } = portalPlace();
   return `<button type="button" class="portal${isReached ? ' is-reached' : ''}" style="left:${x}%;top:${topOf(y)}" data-go="portal" aria-label="Próximo mundo: ainda fechado">
-    <svg viewBox="0 0 160 170" aria-hidden="true" focusable="false">
-      <defs><radialGradient id="portalGlow" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#7fd8ff"/><stop offset="1" stop-color="#27318f"/></radialGradient></defs>
-      <path class="portal-light" d="M40 158V80a40 40 0 0 1 80 0v78Z" fill="url(#portalGlow)"/>
-      <path class="portal-swirl" d="M80 66c22 0 28 24 12 34s-34-2-28-16 26-10 24 4M58 128c14 10 32 8 44-4"/>
-      <path class="portal-stone" fill-rule="evenodd" d="M18 160V80a62 62 0 0 1 124 0v80h-26V80a36 36 0 0 0-72 0v80Z"/>
-      <path class="portal-joint" d="M18 122h26M18 92h26M116 122h26M116 92h26M34 42l20 17M126 42l-20 17M64 21l6 24M96 21l-6 24"/>
-      <path class="portal-base" d="M8 158h46v10H8ZM106 158h46v10h-46Z"/>
-      <path class="portal-gem" d="m80 4 12 13-12 16-12-16Z"/>
-    </svg><span class="portal-lock">${icon('lock')}</span><span class="portal-name">Próximo mundo</span></button>`;
+    ${symbolPic('proximo-mundo')}<span class="portal-name">Próximo mundo</span></button>`;
 }

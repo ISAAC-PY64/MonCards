@@ -92,13 +92,12 @@ function porPlacas() {
 }
 /* --- o portal para a Jornada --- */
 let portalEm = null;
-const discoPortal = (c1, c2, c3) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, a: { value: C(c1) }, b: { value: C(c2) }, c: { value: C(c3) } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float t;uniform vec3 a,b,c;void main(){float r=length(v),g=atan(v.y,v.x);float s=sin(g*3.+r*9.-t*1.7)*.5+.5,q=sin(g*5.-r*14.+t*1.1)*.5+.5;vec3 k=mix(a,b,s*(.35+r*.65));k=mix(k,c,smoothstep(.72,.95,q)*.35*(1.-r)+smoothstep(.8,1.,r)*.75);k+=vec3(1.,.95,.75)*smoothstep(.28,0.,r)*.55;gl_FragColor=vec4(k,.95*smoothstep(1.,.965,r));\n#include <colorspace_fragment>\n}' });
 function porPortal() {
   const { x, z } = S.PORTAL, y = H(x, z), p = L.em(base(x, y, z, .12)), s = .78;
   p(M.pedra, cil(3.1, 3.35, .3, 26), 0, .1, 0, '#e4dac8'); p(M.calcada, cil(2.6, 2.75, .24, 26), 0, .3, 0, '#fff2dc'); p(M.pedra, caixa(2.6, .2, .9), 0, .06, 3.2, '#d8cdb9');
   const q = L.em(base(x, y + .36, z, .12)); arco(q, s); q(M.liso, new THREE.TorusGeometry(.62, .1, 6, 4), 0, 6, .05, '#f2bd45', null, [.9, 1.4, 1]); q(M.liso, new THREE.OctahedronGeometry(.5), 0, 6, .05, '#2fb4ff', null, [.95, 1.5, .8]);
   for (const k of [-1, 1]) { const e = 2.75 * k; p(M.pedra, caixa(.7, .5, .7), e, .5, 1.9, p2c); cristal(p, e, 1.1, 1.9, .55, '#6fe0ff'); BRILHO.push([V3(x + e, y + 1.4, z + 1.9), 2]); }
-  const m = discoPortal('#123a8c', '#35a7ff', '#ffe08a'), d = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), m); aguas.push(m); d.position.set(x, y + 2.95, z); d.scale.set(1.02, 1.22, 1); d.rotation.y = .12; mundo.add(d); BRILHO.push([V3(x, y + 6.4, z), 3.6]); portalEm = V3(x, y + 3, z);
+  const m = discoPortal(), d = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), m); aguas.push(m); d.position.set(x, y + 2.95, z); d.scale.set(1.02, 1.22, 1); d.rotation.y = .12; mundo.add(d); BRILHO.push([V3(x, y + 6.4, z), 3.6]); portalEm = V3(x, y + 3, z);
   for (const [a, b] of [[-2.2, -.2], [2.2, -.2], [0, -.6]]) troncos.push([x + a, z + b, 1.15]);
 }
 /* a cachoeira, no fundo do vale: já se vê de longe */

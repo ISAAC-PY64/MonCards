@@ -20,10 +20,13 @@ const moodFor = monster => { const value = Haven.moodOf(App.state.sanctuary, mon
 
 // ---------- passar de um mundo para o outro ----------
 
-const PORTAL_ART = '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle cx="50" cy="50" r="47" fill="#2a2f55"/><circle cx="50" cy="50" r="42.500" fill="none" stroke="#c9c3b4" stroke-width="9"/><circle cx="50" cy="50" r="42.500" fill="none" stroke="#6b6a78" stroke-width="9" stroke-dasharray="2 14.700"/><circle cx="50" cy="50" r="37" fill="#1f62d8" stroke="#2a2f55" stroke-width="3"/><g class="portal-spin" fill="none" stroke-linecap="round"><g stroke="#8fd0ff" stroke-width="7"><path d="M50 50c4-14 18-18 28-8"/><path d="M50 50c14 4 18 18 8 28"/><path d="M50 50c-4 14-18 18-28 8"/><path d="M50 50c-14-4-18-18-8-28"/></g><circle cx="50" cy="50" r="6" fill="#fff" stroke="none"/></g><path d="m50 1 9 11-9 11-9-11Z" fill="#5fd0ff" stroke="#d59f2b" stroke-width="4" stroke-linejoin="round"/></svg>';
-const portalButton = to => `<button class="portal-button" type="button" data-cross="${to}" aria-label="${to === 'mapa' ? 'Ir para a Jornada' : 'Ir para o Santuário'}">${PORTAL_ART}<span aria-hidden="true">${WORLD_NAMES[to]}</span></button>`;
+// As duas imagens da passagem: o interior do portal (scripts/portal-passagem.mjs) e o portal do dono, grande.
+const PASSAGE = ['portal-dentro', 'portal-grande'].map(name => `../MonCards2/art/icones/${name}.webp?v=1`);
+const PORTAL_TURN = 9000; // uma volta do redemoinho, igual no CSS; a tela refeita continua do mesmo ponto
+const portalButton = to => `<button class="portal-button" type="button" data-cross="${to}" aria-label="${to === 'mapa' ? 'Ir para a Jornada' : 'Ir para o Santuário'}"><span class="portal-pic">${symbolPic('portal')}<i style="animation-delay:-${Date.now() % PORTAL_TURN}ms"></i></span><span class="portal-word" aria-hidden="true">${WORLD_NAMES[to]}</span></button>`;
 
-// O portal cresce a partir do botão, cobre a tela, e o outro mundo aparece por baixo.
+// A pessoa entra no portal: ele se abre a partir do botão, cresce até ela passar por dentro, o redemoinho de luz cobre a
+// tela, e o outro mundo aparece no fim. Só `transform` e `opacity`, para continuar liso enquanto o mundo novo carrega.
 async function crossTo(view) {
   if (App.view === view || App.sheet || Battle.stage || App.busy || crossTo.busy) return;
   if (touring()) hear('tutorial');
@@ -32,16 +35,22 @@ async function crossTo(view) {
   const box = $('.portal-button')?.getBoundingClientRect();
   const x = box ? box.left + box.width / 2 : innerWidth / 2;
   const y = box ? box.top + 34 : innerHeight / 2;
-  const wipe = calm() ? null : Object.assign(document.createElement('div'), { className: 'portal-wipe', innerHTML: PORTAL_ART });
+  const wipe = calm() ? null : Object.assign(document.createElement('div'), { className: 'portal-wipe', innerHTML: `<img class="passage-swirl" src="${PASSAGE[0]}" alt=""><img class="passage-gate" src="${PASSAGE[1]}" alt=""><i></i>` });
   try {
     if (wipe) {
       document.body.append(wipe);
-      await wipe.animate([{ clipPath: `circle(26px at ${x}px ${y}px)` }, { clipPath: `circle(150vmax at ${x}px ${y}px)` }], { duration: 460, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).finished;
+      const [swirl, gate, light] = wipe.children;
+      const last = { fill: 'both' };
+      swirl.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-150deg) scale(1.5)' }], { duration: 1700, easing: 'cubic-bezier(.4,0,.6,1)', ...last });
+      gate.animate([{ transform: 'scale(.45)', opacity: 0 }, { transform: 'scale(.82)', opacity: 1, offset: .22 }, { transform: 'scale(1)', opacity: 1, offset: .5, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'scale(3)', opacity: 1, offset: .86 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1000, ...last });
+      light.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: 1500, ...last });
+      wipe.animate([{ clipPath: `circle(26px at ${x}px ${y}px)` }, { clipPath: `circle(150vmax at ${x}px ${y}px)` }], { duration: 480, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' });
+      await new Promise(done => { setTimeout(done, 1040); });
     }
     App.view = view;
     painted = '';
     render();
-    if (wipe) await wipe.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: 120, fill: 'forwards' }).finished;
+    if (wipe) await wipe.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 140, fill: 'forwards' }).finished;
   } finally { wipe?.remove(); crossTo.busy = false; }
 }
 
@@ -51,7 +60,7 @@ async function crossTo(view) {
 const TOUR = [
   { title: 'Seu Santuário', text: 'Seus monstros moram aqui. Toque no chão para andar até lá.' },
   { title: 'Faça carinho', text: 'Toque num monstro para fazer carinho. O humor dele melhora.' },
-  { title: 'Foque', text: 'Na aba Focar, cada tempo de foco dá energia e XP para os seus monstros.', show: 'focar' },
+  { title: 'Foque', text: 'Na aba Focar, o seu tempo de foco vira energia para você e XP para os seus monstros.', show: 'focar' },
   { title: 'Vá para a Jornada', text: 'Este portal leva às lutas e à história. Use a energia lá.', show: 'portal' }
 ];
 let tourStep = 0;
@@ -133,17 +142,21 @@ function buildingSheet({ what: kind, see }) {
 function landSheet({ id }) {
   const land = Haven.LANDS.find(item => item.id === id);
   return `${closeButton}<header class="sheet-head"><small>Terreno novo</small><h2>${esc(land.name)}</h2></header><img class="land-hero" src="${landPic(id)}" alt="">
-    <p>Mais espaço para os seus monstros e para as suas construções.</p>${payFoot('Liberar', Haven.landPrice(App.state.sanctuary), 'gold', 'haven-land', `data-id="${id}"`)}`;
+    <p>Mais espaço para construir, e mais ${Haven.LIMITS.walkingPerLand} monstro passeando: de ${Haven.walkingLimit(App.state.sanctuary)} para ${Haven.walkingLimit(App.state.sanctuary) + Haven.LIMITS.walkingPerLand}.</p>${payFoot('Liberar', Haven.landPrice(App.state.sanctuary), 'gold', 'haven-land', `data-id="${id}"`)}`;
 }
 
 const boughtSheet = ({ id }) => { const item = havenItem(id); return `<header class="sheet-head"><small>Agora é seu</small><h2>${esc(Haven.defOf(item.kind).name)}</h2></header><img class="haven-hero" src="${havenPic(item.kind, item.look)}" alt="">
     <div class="sheet-foot"><button class="btn gold big" type="button" data-act="haven-move" data-id="${id}">Colocar no Santuário</button><button class="btn alt" type="button" data-act="close">Continuar na Loja</button></div>`; };
 
+const LAND_GAIN = `Cada terreno novo leva mais ${Haven.LIMITS.walkingPerLand} monstro para passear.`;
 function walkSheet() {
   const walking = Haven.walkers(App.state).map(monster => monster.instanceId);
-  const full = walking.length >= Haven.LIMITS.walking;
+  const limit = Haven.walkingLimit(App.state.sanctuary);
+  const full = walking.length >= limit;
+  const more = Haven.landPrice(App.state.sanctuary) !== null;
   const list = [...App.state.monsters].sort((a, b) => walking.includes(b.instanceId) - walking.includes(a.instanceId) || b.level - a.level);
-  return `${closeButton}<header class="sheet-head"><h2>Quem passeia</h2></header><p class="muted">${full ? `${Haven.LIMITS.walking} já estão passeando, o máximo. Tire um para levar outro.` : `Até ${Haven.LIMITS.walking} monstros passeiam ao mesmo tempo.`}</p>
+  return `${closeButton}<header class="sheet-head"><h2>Quem passeia</h2></header><p class="muted">${full ? more ? `${limit} já estão passeando, o máximo para este tamanho. Tire um para levar outro.` : `${limit} já estão passeando, o máximo. Tire um para levar outro.` : `Até ${limit} monstros passeiam ao mesmo tempo.`}</p>
+    ${more ? `<p class="walk-more"><span>${LAND_GAIN}</span><button class="btn alt" type="button" data-act="haven-lands">Ver terrenos</button></p>` : ''}
     <ul class="walk-list">${list.map(monster => {
     const id = esc(monster.instanceId);
     const name = esc(def(monster.id).name);
@@ -183,7 +196,7 @@ function havenShopHtml() {
     return `<article class="haven-card is-land"><img src="${landPic(entry.id)}" alt=""><b>${esc(entry.name)}</b>${owned ? '<small class="done-note">Já é seu</small>' : `${lacks(landPrice, 'gold')}<button class="btn gold" type="button" data-act="haven-land" data-id="${entry.id}" ${App.state.gold < landPrice ? 'disabled' : ''} aria-label="Liberar ${esc(entry.name)} por ${landPrice} de ouro">${priceText(landPrice, 'gold')}</button>`}</article>`;
   };
   return `<h2>Construções</h2><p class="muted">Aprimore para ficarem mais bonitas e troque de aparência quando quiser. Nada aqui muda as lutas.</p><div class="haven-grid">${Haven.BUILDINGS.map(building).join('')}</div>
-    <h2>Terrenos</h2><p class="muted">${landPrice ? 'Cada terreno novo custa mais que o anterior.' : 'Você liberou todos os terrenos.'}</p><div class="haven-grid is-lands">${Haven.LANDS.filter(entry => entry.id !== 'inicio').map(land).join('')}</div>
+    <h2 id="terrenos">Terrenos</h2><p class="muted">${landPrice ? `Cada terreno novo leva mais ${Haven.LIMITS.walkingPerLand} monstro para passear. Hoje, passeiam até ${Haven.walkingLimit(sanctuary)}. O preço sobe a cada terreno.` : 'Você liberou todos os terrenos.'}</p><div class="haven-grid is-lands">${Haven.LANDS.filter(entry => entry.id !== 'inicio').map(land).join('')}</div>
     <h2>Enfeites</h2>${full ? `<p class="need">O Santuário aceita até ${Haven.LIMITS.decor} enfeites.</p>` : `<p class="muted">Compre quantos quiser, até ${Haven.LIMITS.decor} no total.</p>`}<div class="haven-grid">${Haven.DECOR.map(piece).join('')}</div>`;
 }
 
@@ -320,12 +333,13 @@ const havenHandlers = {
   async 'haven-upgrade'(data) { changed(Number(data.id), await act('sanctuary.upgrade', { id: Number(data.id) }), 'Ficou mais bonito!', 'coin'); },
   async 'haven-style'(data) { changed(Number(data.id), await act('sanctuary.style', { id: Number(data.id), style: data.style }), 'Versão nova!', 'coin'); },
   async 'haven-look'(data) { changed(Number(data.id), await act('sanctuary.look', { id: Number(data.id), level: Number(data.level), style: data.style }), 'Aparência trocada.'); },
+  'haven-lands'() { App.shop = 'santuario'; handlers['to-shop']({ part: 'terrenos' }); },
   async 'haven-land'(data) {
     if (!await act('sanctuary.land', { id: data.id })) return;
     App.view = 'santuario';
     if (App.sheet) closeSheet(); else { painted = ''; render(); }
     Som.play('coin');
-    toast('Terreno liberado!');
+    toast(`Terreno liberado! Agora, até ${Haven.walkingLimit(App.state.sanctuary)} monstros passeiam.`);
   },
   async 'haven-walk'(data) {
     const walking = Haven.walkers(App.state).map(monster => monster.instanceId);

@@ -34,7 +34,9 @@
     { id: 'pinheiro', name: 'Pinheiro', r: 1.1, gold: 20 }, { id: 'banco', name: 'Banco', r: 1, gold: 20 }, { id: 'poste', name: 'Poste de luz', r: .5, gold: 20 },
     { id: 'cerejeira', name: 'Cerejeira', r: 1.2, brilhos: 4 }, { id: 'bandeira', name: 'Bandeira', r: .5, brilhos: 3 }, { id: 'cristal', name: 'Cristal', r: .8, brilhos: 5 }
   ]);
-  const LIMITS = freeze({ decor: 60, walking: 8, levels: 3 });
+  // `walking`: quantos monstros passeiam ao mesmo tempo só com a Clareira; cada terreno liberado leva mais `walkingPerLand`.
+  // Com todos os terrenos são 8, o máximo já testado nos aparelhos (cada espécie em 3D ocupa memória).
+  const LIMITS = freeze({ decor: 60, walking: 4, walkingPerLand: 1, levels: 3 });
   // Humor de 0 a 100. Nunca fica triste: sem visitas, só volta devagar até a saudade (`floor`).
   const MOOD = freeze({ start: 60, floor: 30, perDay: 10, pet: 8, petsPerDay: 3, focusMinutes: 5 });
   const MOODS = freeze([{ id: 'radiante', name: 'Radiante', from: 85 }, { id: 'feliz', name: 'Feliz', from: 65 }, { id: 'tranquilo', name: 'Tranquilo', from: 45 }, { id: 'saudade', name: 'Com saudade', from: 0 }]);
@@ -94,12 +96,14 @@
     sanctuary.mood[instanceId] = { v: Math.min(100, moodOf(sanctuary, instanceId, today) + amount), day: today, pets: used + pets };
   }
   const petsLeft = (sanctuary, instanceId, today) => { const saved = sanctuary.mood[instanceId]; return MOOD.petsPerDay - (saved?.day === today ? saved.pets : 0); };
-  // Quem passeia: os escolhidos ou, sem escolha, a equipe e depois os de nível mais alto.
+  const walkingLimit = sanctuary => LIMITS.walking + LIMITS.walkingPerLand * sanctuary.lands.length;
+  // Quem passeia: os escolhidos ou, sem escolha, a equipe e depois os de nível mais alto. Quem passa do limite espera na
+  // lista e volta quando um terreno novo é liberado.
   function walkers(state) {
     const { walk } = state.sanctuary;
-    if (walk) return walk.map(id => state.monsters.find(monster => monster.instanceId === id)).filter(Boolean);
+    if (walk) return walk.map(id => state.monsters.find(monster => monster.instanceId === id)).filter(Boolean).slice(0, walkingLimit(state.sanctuary));
     const inTeam = monster => state.team.includes(monster.instanceId);
-    return [...state.monsters].sort((a, b) => inTeam(b) - inTeam(a) || b.level - a.level).slice(0, LIMITS.walking);
+    return [...state.monsters].sort((a, b) => inTeam(b) - inTeam(a) || b.level - a.level).slice(0, walkingLimit(state.sanctuary));
   }
   const landPrice = sanctuary => PRICES.lands[sanctuary.lands.length] ?? null;
   const upgradePrice = item => BUILDINGS.find(entry => entry.id === item.kind)?.price[item.level] ?? null;
@@ -181,7 +185,8 @@
       },
 
       'sanctuary.walk'(state, { ids }) {
-        if (!Array.isArray(ids) || ids.length > LIMITS.walking || new Set(ids).size !== ids.length) fail(`Até ${LIMITS.walking} monstros passeiam ao mesmo tempo.`);
+        const limit = walkingLimit(state.sanctuary);
+        if (!Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length) fail(`Até ${limit} monstros passeiam ao mesmo tempo.`);
         ids.forEach(id => monsterOf(state, id));
         state.sanctuary.walk = [...ids];
         return {};
@@ -201,7 +206,7 @@
     if (amount) for (const monster of state.monsters) addMood(state.sanctuary, monster.instanceId, amount, today);
   }
 
-  const api = { PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, landPrice, upgradePrice, actions, focused };
+  const api = { PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, walkingLimit, landPrice, upgradePrice, actions, focused };
   root.MC2Sanctuary = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
