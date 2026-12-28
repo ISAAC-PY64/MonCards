@@ -1,4 +1,4 @@
-/* ===== 8f. OS PODERES NA LUTA: um efeito em 3D por espécie (do pacote do dono, novos-monstros/monstros-3d) =====
+/* ===== 8f. OS PODERES NA LUTA: um efeito em 3D por espécie (do pacote do dono, novos-monstros/originais/monstros-3d) =====
    Só o desenho. c e al são { pe, meio, alt, dir }: quem usa o poder e o adversário. */
 let tremor = 0, fxs = [];
 const fx = (dur, f, fim) => { fxs.push({ t: 0, dur, f, fim }); };
