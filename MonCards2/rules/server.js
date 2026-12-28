@@ -196,10 +196,10 @@
     },
 
     // Duelo entre amigos: grátis e sem prêmio; só conta no placar entre os dois.
-    async 'friend.duel'(store, userId, { username }, player, ctx) {
+    async 'friend.duel'(store, userId, { username, live }, player, ctx) {
       const other = await findFriend(store, userId, username);
-      const duel = G.duel(player.state, other.state, ctx);
-      if (duel.battle.winner !== null) await store.addDuel(duel.won ? userId : other.userId, duel.won ? other.userId : userId);
+      const duel = G.duel(player.state, other.state, ctx, live === true);
+      if (duel.winner !== null) await store.addDuel(duel.won ? userId : other.userId, duel.won ? other.userId : userId);
       const row = (await store.duels(userId)).find(item => [item.low_id, item.high_id].includes(other.userId));
       const low = row?.low_id === userId;
       const wins = (await store.duels(userId)).reduce((sum, item) => sum + (item.low_id === userId ? item.low_wins : item.high_wins), 0);

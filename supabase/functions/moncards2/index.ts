@@ -7,6 +7,7 @@ import { createPush } from '../game/push.ts';
 import '../_shared/moncards/web-push.js';
 import '../_shared/moncards2/numbers.js';
 import '../_shared/moncards2/engine.js';
+import '../_shared/moncards2/live.js';
 import '../_shared/moncards2/goals.js';
 import '../_shared/moncards2/game.js';
 import '../_shared/moncards2/notices.js';

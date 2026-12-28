@@ -164,14 +164,16 @@ test('MonCards2, pedido repetido: focos, lutas, baús, ovos, loja, duelos e mens
   let fights = 0;
   for (const stop of data2.region.stops.filter(item => item.id > 0 && item.id <= 5)) {
     for (let guard = 0; !G.progressOf(store.db.states[ana].state, stop.id).done && guard < 40; guard++) {
+      const live = stop.kind === 'fight' && guard % 2 === 0;
       const action = { fight: 'stop.fight', boss: 'stop.fight', chest: 'stop.chest', egg: 'stop.egg', story: 'stop.story' }[stop.kind];
-      await twice(ana, action, { stop: stop.id });
+      const answer = await twice(ana, action, { stop: stop.id, ...(live ? { live } : {}) });
+      if (live) await twice(ana, 'fight.finish', { seed: answer.result.fight.seed, commands: [[0, 'a']] });
       fights += action === 'stop.fight' ? 1 : 0;
     }
   }
   assert.ok(fights >= 3);
   assert.ok(JSON.stringify(store.db.states[ana].state.lastRequest).length < 4000);
-  await twice(ana, 'friend.duel', { username: 'bia' });
+  await twice(ana, 'friend.duel', { username: 'bia', live: true });
   assert.equal(store.db.duels.reduce((sum, item) => sum + item.low_wins + item.high_wins, 0), 1);
   const id = newId();
   await act(ana, 'chat.send', { username: 'bia', text: 'oi' }, id);

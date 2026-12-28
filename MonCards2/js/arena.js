@@ -217,6 +217,7 @@ function buildStage() {
     layout: 'wide',
     recent: []
   };
+  Golpes.load();
   const reduced = Anim.reduced();
   stage.fx.back.enabled = stage.fx.front.enabled = !reduced;
   Battle.stage = stage;
@@ -238,7 +239,7 @@ function buildStage() {
     element.append(sprite);
     stage.unitsBox.append(element);
     const remaining = monster.remainingHp ?? result.remaining?.[side]?.[index] ?? 0;
-    stage.units.set(element.dataset.unit, { element, sprite, side, index, monster, hp: monster.maxHp, max: monster.maxHp, remaining, defeated: false });
+    stage.units.set(element.dataset.unit, { element, sprite, side, index, place: index, monster, hp: monster.maxHp, max: monster.maxHp, remaining, defeated: false });
     // Quem entrou machucado já aparece com a vida que tinha.
     setHp(stage.units.get(element.dataset.unit), monster.startHp ?? monster.maxHp, { instant: true });
   }));
@@ -460,7 +461,7 @@ async function performAttack(entry) {
       const point = { x: where.center.x + dx / length * where.radius * 0.6, y: where.center.y + dy / length * where.radius * 0.45 };
       Fx.impact(stage.fx, element, point, { radius: where.radius, feet: where.feet, strength: entry.critical ? 1.4 : 1 });
       Fx.hitSpark(stage.fx, point, entry.critical);
-      if (entry.bleed) Fx.slashes(stage.fx, point, where.radius);
+      if (entry.bleed) Golpes.play('Polektor', actor, target);
       if (entry.critical && !Anim.reduced()) Fx.shake(stage.scene, 5, Anim.speed);
       Anim.hit(target.sprite, actor.sprite, stage.scene, { critical: entry.critical });
       setHp(target, entry.targetHp);
@@ -490,7 +491,7 @@ async function performAbility(entry) {
   if (!failed) {
     setTimeout(() => {
       if (Battle.stage !== stage) return;
-      Fx.abilityEffect(stage.fx, visual.effect, owner.monster.element, geometry(effectUnit));
+      if (!Golpes.play(entry.monsterId, owner, opponent)) Fx.abilityEffect(stage.fx, visual.effect, owner.monster.element, geometry(effectUnit));
     }, Anim.ms(160));
   }
   if (entry.hp !== undefined) setHp(owner, entry.hp);
@@ -574,6 +575,12 @@ async function intro(token) {
   const stage = Battle.stage;
   const units = [...stage.units.values()];
   const push = stage.layout === 'wide' ? 60 : 50;
+  const chief = units.find(unit => unit.monster.boss);
+  if (chief) {
+    chief.element.querySelector('.bf-evo').innerHTML = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12Z"/></svg>Chefe';
+    Golpes.boss();
+    if (!Anim.reduced()) Fx.shake(stage.scene, 7, Anim.speed);
+  }
   await Promise.all(units.map((unit, order) => {
     const near = unit.side === stage.near;
     const dx = stage.layout === 'wide' ? (near ? -push : push) : 0;
@@ -583,12 +590,16 @@ async function intro(token) {
   if (token !== Battle.playback) return;
   const first = [0, 1].map(side => units.find(unit => unit.side === side && unit.index === 0));
   first.forEach(unit => unit && setActive(unit.side, unit));
-  banner('Batalha!', 'start');
+  banner(chief ? `Chefe ${chief.monster.name}` : 'Batalha!', 'start');
   await Promise.all(first.map(unit => unit && Anim.engage(unit.sprite)));
   await sleep(380);
 }
 
 async function finale(token) {
+  await celebrate(token);
+  if (token === Battle.playback) showResult();
+}
+async function celebrate(token) {
   const stage = Battle.stage;
   if (!stage || token !== Battle.playback) return;
   const { result } = Battle.replay;
@@ -606,7 +617,6 @@ async function finale(token) {
   } else {
     await sleep(400);
   }
-  if (token === Battle.playback) showResult();
 }
 
 async function playReplay(token = Battle.playback) {

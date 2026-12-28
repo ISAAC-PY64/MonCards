@@ -8,6 +8,7 @@
 
   const N = root.MC2Numbers || require('./numbers.js');
   const engine = root.MC2Engine || require('./engine.js');
+  const Live = root.MC2Live || require('./live.js');
   const Goals = root.MC2Goals || require('./goals.js');
   const SCHEMA = 'moncards2-1';
 
@@ -30,7 +31,7 @@
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
-      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: []
+      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null
     };
   }
 
@@ -43,7 +44,7 @@
     const next = giveLevelGift({ ...state, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
-      stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80) });
+      stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null });
     if (!next.profile && next.monsters.length) next.profile = profileOf(next);
     return Goals.award(next, data);
   }
@@ -377,7 +378,8 @@
     return Object.defineProperty(result, 'input', { value: input, enumerable: false });
   }
 
-  function battle(state, ctx, foes, use) {
+  // Quem entra na luta. O item escolhido é gasto aqui.
+  function lineup(state, use) {
     const team = activeMonsters(state);
     if (!team.length) fail('Escolha pelo menos um monstro para a equipe.');
     // Desmaiado não luta: a equipe entra sem ele.
@@ -389,17 +391,40 @@
       if (!mine.some(monster => monster.instanceId === use.instanceId)) fail('Escolha um monstro da equipe para usar o item.');
       if (!--state.items[item.id]) delete state.items[item.id];
     }
-    const result = simulate({
-      mode: 'normal',
-      teams: [
-        mine.map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant, ...(lifeOf(monster) < 1 ? { life: lifeOf(monster) } : {}), ...(item && use.instanceId === monster.instanceId ? { itemId: item.id, itemBonus: item.bonus } : {}) })),
-        foes.map(foe => ({ cardIds: [], ...foe }))
-      ]
-    }, ctx);
-    // Cada um sai da luta com a vida que sobrou.
-    result.teams[0].forEach((after, index) => setLife(mine[index], after.remainingHp / after.maxHp));
-    if (result.winner === 0) for (const monster of team) setLife(monster, lifeOf(monster) + N.winHeal);
+    return mine.map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant, ...(lifeOf(monster) < 1 ? { life: lifeOf(monster) } : {}), ...(item && use.instanceId === monster.instanceId ? { itemId: item.id, itemBonus: item.bonus } : {}) }));
+  }
+  const lineupOf = foes => foes.map(foe => ({ cardIds: [], ...foe }));
+  // Cada um sai da luta com a vida que sobrou.
+  function applyLife(state, result) {
+    for (const after of result.teams[0]) setLife(state.monsters.find(monster => monster.instanceId === after.instanceId), after.remainingHp / after.maxHp);
+    if (result.winner === 0) for (const monster of activeMonsters(state)) setLife(monster, lifeOf(monster) + N.winHeal);
     return result;
+  }
+  // Luta de uma vez só, como até a versão 33 do site: ainda atende a página que ficou aberta antes da mudança.
+  const battle = (state, ctx, foes, use) => applyLife(state, simulate({ mode: 'normal', teams: [lineup(state, use), lineupOf(foes)] }, ctx));
+
+  // ---------- luta ao vivo (rules/live.js) ----------
+  // `live: true` em stop.fight ou stop.platinum: a energia e o item são gastos aqui, e a luta fica guardada em `state.fight` até a tela
+  // mandar os toques (fight.finish). O servidor refaz a luta com eles e só então entrega o resultado. Quem abandona não escapa da luta:
+  // na próxima ação do jogo, ela termina sozinha, no automático.
+  const foesOf = (stop, key) => (key === 'platinum' ? stop?.platinum : stop?.fights?.[key])?.foes;
+  function beginLive(state, ctx, stop, key, use) {
+    state.fight = { stop: stop.id, key, seed: ctx.randomInt(2 ** 31), mine: lineup(state, use) };
+    return { fight: clone(state.fight) };
+  }
+  // As equipes de uma luta em andamento, para a tela jogar.
+  const fightTeams = (fight, data) => [fight.mine, lineupOf(foesOf(stopById(data.region, fight.stop), fight.key) || [])];
+  const auto = [[0, 'a']];
+  function settleLive(state, ctx, commands) {
+    const { fight } = state;
+    state.fight = null;
+    const stop = stopById(ctx.data.region, fight.stop);
+    if (!foesOf(stop, fight.key)) return null;
+    const result = applyLife(state, Live.run(fightTeams(fight, ctx.data), ctx.data, fight.seed, commands));
+    Object.defineProperty(result, 'input', { value: { teams: [fight.mine] }, enumerable: false });
+    const progress = state.stops[stop.id] = clone(progressOf(state, stop.id));
+    const outcome = fight.key === 'platinum' ? platinumOutcome(state, ctx, progress, result) : fightOutcome(state, ctx, stop, progress, fight.key, result);
+    return { ...outcome, battle: undefined, winner: result.winner, left: endOf(result) };
   }
 
   // Replay das lutas do mapa: a última tentativa de cada luta fica na parada (`replays`: 0, 1, 2… ou 'platinum'), só com a
@@ -407,7 +432,11 @@
   const endOf = result => result.teams.map(team => team.map(monster => monster.remainingHp));
   function record(progress, key, result) {
     const mine = result.input.teams[0].map(({ monsterId, level, cardIds, variant, life, itemId }) => ({ monsterId, level, ...(cardIds.length ? { cardIds: [...cardIds] } : {}), ...(variant ? { variant } : {}), ...(life === undefined ? {} : { life }), ...(itemId ? { itemId } : {}) }));
-    progress.replays = { ...progress.replays, [key]: { seed: result.seed, mine, end: endOf(result) } };
+    const { live, commands = [] } = result;
+    const replays = { ...progress.replays };
+    // Toques demais (alguém ligando e desligando o Auto sem parar) pesariam no progresso: a luta fica sem replay.
+    if (commands.length > 60) delete replays[key]; else replays[key] = { seed: result.seed, mine, end: endOf(result), ...(live ? { live: commands } : {}) };
+    progress.replays = replays;
   }
   const hasReplay = (state, id, key) => Boolean(progressOf(state, id).replays?.[key]);
   // Refaz a luta gravada. Se as regras mudaram depois dela e o final já não é o mesmo, devolve null: a tela nunca mostra outra luta.
@@ -417,26 +446,81 @@
     const foes = (key === 'platinum' ? stop?.platinum : stop?.fights?.[key])?.foes;
     if (!saved || !foes) return null;
     try {
-      const result = engine.simulateBattle({ mode: 'normal', teams: [
+      const teams = [
         saved.mine.map((monster, index) => ({ cardIds: [], ...monster, instanceId: String(index), ...(monster.itemId ? { itemBonus: itemById(monster.itemId).bonus } : {}) })),
-        foes.map(foe => ({ cardIds: [], ...foe }))
-      ] }, data, saved.seed);
+        lineupOf(foes)
+      ];
+      const result = saved.live ? { ...Live.run(teams, data, saved.seed, saved.live), input: teams } : engine.simulateBattle({ mode: 'normal', teams }, data, saved.seed);
       return JSON.stringify(endOf(result)) === JSON.stringify(saved.end) ? result : null;
     } catch { return null; }
   }
 
   // Duelo entre amigos: todos começam com a vida cheia, e ela não muda depois. As duas equipes lutam com o mesmo número de monstros.
-  function duel(state, other, ctx) {
+  // Com `live`, valem as regras das lutas ao vivo, com os dois lados no automático: só um dos amigos está olhando.
+  function duel(state, other, ctx, live = false) {
     if (state.focus) fail('Encerre o foco antes de lutar.');
     const teams = [activeMonsters(state), activeMonsters(other)];
     const size = Math.min(...teams.map(team => team.length));
     if (!size) fail('As duas equipes precisam de pelo menos um monstro.');
-    const result = simulate({ mode: 'normal', teams: teams.map(team => team.slice(0, size)
-      .map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant }))) }, ctx);
-    return { battle: result, won: result.winner === 0, size };
+    const input = teams.map(team => team.slice(0, size)
+      .map(monster => ({ monsterId: monster.id, instanceId: monster.instanceId, level: monster.level, cardIds: monster.equipment, variant: monster.variant })));
+    if (live) {
+      const seed = ctx.randomInt(2 ** 31);
+      const { winner } = Live.run(input, ctx.data, seed, [], [true, true]);
+      return { duel: clone({ seed, teams: input }), winner, won: winner === 0, size };
+    }
+    const result = simulate({ mode: 'normal', teams: input }, ctx);
+    return { battle: result, winner: result.winner, won: result.winner === 0, size };
+  }
+
+  function fightOutcome(state, ctx, stop, progress, index, result) {
+    record(progress, index, result);
+    countFight(state, ctx, result);
+    const won = result.winner === 0;
+    let rewards = null;
+    let levelUp = null;
+    if (won) {
+      progress.wins++;
+      progress.done = progress.wins >= fightsOf(stop).length;
+      // Chefe e torneio têm prêmio próprio, entregue de uma vez ao terminar.
+      rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
+      if (progress.done && stop.reward?.card) rewards.cards = [giveCard(state, ctx, stop.reward.card)];
+      // Lutas normais: 1 Brilho a cada duas vitórias.
+      if (!stop.reward) {
+        state.winRest = (state.winRest + 1) % N.rewards.winsPerBrilho;
+        rewards.brilhos = state.winRest ? 0 : 1;
+      }
+      Object.assign(rewards, winCover(state, ctx, Boolean(progress.done && stop.reward)));
+      state.gold += rewards.gold;
+      state.brilhos += rewards.brilhos || 0;
+      levelUp = addPlayerXp(state, rewards.xp);
+    }
+    return { battle: result, won, index, done: progress.done, rewards, levelUp };
+  }
+
+  function platinumOutcome(state, ctx, progress, result) {
+    record(progress, 'platinum', result);
+    countFight(state, ctx, result);
+    const won = result.winner === 0;
+    let rewards = null;
+    let levelUp = null;
+    if (won) {
+      progress.platinum = true;
+      rewards = { ...N.rewards.platinum, cards: [giveCard(state, ctx, pickWeighted(ctx, N.platinumRarity))], ...winCover(state, ctx, false) };
+      state.gold += rewards.gold;
+      state.brilhos += rewards.brilhos;
+      levelUp = addPlayerXp(state, rewards.xp);
+    }
+    return { battle: result, won, platinum: true, rewards, levelUp };
   }
 
   const actions = {
+    // Fim de uma luta ao vivo: `commands` são os toques da pessoa. O resultado é o que o servidor calcula com eles.
+    'fight.finish'(state, { seed, commands }, ctx) {
+      if (!state.fight || state.fight.seed !== seed) fail('Esta luta já terminou.');
+      return settleLive(state, ctx, commands);
+    },
+
     'starter.choose'(state, { id }, ctx) {
       if (state.starter) fail('Você já escolheu seu primeiro monstro.');
       if (!N.starters.includes(id)) fail('Escolha um dos monstros iniciais.');
@@ -744,65 +828,37 @@
       return { monster: addMonster(state, ctx, chosen, bornLevel(ctx, stop)) };
     },
 
-    'stop.fight'(state, { stop: id, item }, ctx) {
+    'stop.fight'(state, { stop: id, item, live }, ctx) {
       const { stop, progress } = openStop(state, ctx, id, ['fight', 'boss', 'tournament']);
       if (progress.done) fail('Você já venceu esta parada.');
       const index = progress.wins;
       pay(state, stop.cost);
-      const result = battle(state, ctx, fightsOf(stop)[index].foes, item);
       if (!progress.seen.includes(index)) progress.seen.push(index);
-      record(progress, index, result);
-      countFight(state, ctx, result);
-      const won = result.winner === 0;
-      let rewards = null;
-      let levelUp = null;
-      if (won) {
-        progress.wins++;
-        progress.done = progress.wins >= fightsOf(stop).length;
-        // Chefe e torneio têm prêmio próprio, entregue de uma vez ao terminar.
-        rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
-        if (progress.done && stop.reward?.card) rewards.cards = [giveCard(state, ctx, stop.reward.card)];
-        // Lutas normais: 1 Brilho a cada duas vitórias.
-        if (!stop.reward) {
-          state.winRest = (state.winRest + 1) % N.rewards.winsPerBrilho;
-          rewards.brilhos = state.winRest ? 0 : 1;
-        }
-        Object.assign(rewards, winCover(state, ctx, Boolean(progress.done && stop.reward)));
-        state.gold += rewards.gold;
-        state.brilhos += rewards.brilhos || 0;
-        levelUp = addPlayerXp(state, rewards.xp);
-      }
-      return { battle: result, won, index, done: progress.done, rewards, levelUp };
+      if (live === true) return beginLive(state, ctx, stop, index, item);
+      return fightOutcome(state, ctx, stop, progress, index, battle(state, ctx, fightsOf(stop)[index].foes, item));
     },
 
-    'stop.platinum'(state, { stop: id, item }, ctx) {
+    'stop.platinum'(state, { stop: id, item, live }, ctx) {
       const { stop, progress } = openStop(state, ctx, id, ['fight']);
       if (!progress.done) fail('Vença as três lutas desta parada primeiro.');
       if (!unlocked(state, 'platinum')) fail(`As lutas de platina abrem no nível ${N.player.unlocks.platinum}.`);
       if (progress.platinum) fail('Você já conquistou a platina desta parada.');
       pay(state, stop.platinum.cost);
-      const result = battle(state, ctx, stop.platinum.foes, item);
       progress.platinumSeen = true;
-      record(progress, 'platinum', result);
-      countFight(state, ctx, result);
-      const won = result.winner === 0;
-      let rewards = null;
-      let levelUp = null;
-      if (won) {
-        progress.platinum = true;
-        rewards = { ...N.rewards.platinum, cards: [giveCard(state, ctx, pickWeighted(ctx, N.platinumRarity))], ...winCover(state, ctx, false) };
-        state.gold += rewards.gold;
-        state.brilhos += rewards.brilhos;
-        levelUp = addPlayerXp(state, rewards.xp);
-      }
-      return { battle: result, won, platinum: true, rewards, levelUp };
+      if (live === true) return beginLive(state, ctx, stop, 'platinum', item);
+      return platinumOutcome(state, ctx, progress, battle(state, ctx, stop.platinum.foes, item));
     }
   };
+
+  // O que pode acontecer com uma luta aberta, sem encerrá-la.
+  const DURING_FIGHT = new Set(['fight.finish', 'talk.seen', 'inbox.clear', 'settings.notifications']);
 
   // Devolve um estado novo; o recebido nunca é alterado (se a ação falhar, nada muda).
   function applyAction(state, action, payload, ctx) {
     if (!Object.hasOwn(actions, action)) fail('Ação desconhecida.');
     const next = clone(upgradeState(state, ctx.data));
+    // Luta ao vivo abandonada: termina no automático antes de o jogo seguir.
+    if (next.fight && !DURING_FIGHT.has(action)) settleLive(next, ctx, auto);
     newDay(next, ctx.today, ctx.data);
     const result = actions[action](next, payload || {}, ctx);
     Goals.award(next, ctx.data);
@@ -812,7 +868,7 @@
   const api = {
     SCHEMA, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
-    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf
+    isOpen, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

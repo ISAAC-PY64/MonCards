@@ -36,6 +36,8 @@
   const exactStat = value => Number(value).toLocaleString(numberLocale(), { maximumFractionDigits: 2 });
 
   function abilityDescription(ability, level) {
+    // No jogo novo, os poderes têm regras próprias (MonCards2/js/luta.js).
+    if (typeof ability.describe === 'function') return ability.describe(level);
     const tier = level >= 50 ? 4 : level >= 35 ? 3 : level >= 20 ? 2 : level >= 10 ? 1 : 0;
     const value = Number(ability.values?.[tier]);
     if (!Number.isFinite(value)) return ability.trigger || 'Ativação automática.';

@@ -502,7 +502,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/map', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/map', 'rules/game', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -719,6 +719,104 @@ test('MonCards2: repetidos viram ouro ou XP, e o ovo do mapa nunca trava', () =>
   for (const id of egg.after) p.state.stops[id] = { wins: 3, seen: [], done: true };
   p.act('stop.egg', { stop: egg.id });
   assert.equal(p.state.stops[egg.id].done, true);
+});
+
+// ---------- lutas ao vivo ----------
+
+const Live = require('../MonCards2/rules/live.js');
+// Joga como a tela: toca em tudo o que der, em golpes sorteados, e manda os toques.
+function playLive(p, action, stop, taps = 7) {
+  const { fight } = p.act(action, { stop, live: true });
+  const live = Live.create(G.fightTeams(fight, data), data, fight.seed);
+  while (live.state.winner === undefined) {
+    if (live.state.step % taps === 2) live.command('p');
+    if (live.state.step % taps === 5) live.command(live.state.step % 3);
+    if (live.state.step === 9) live.command('a');
+    if (live.state.step === 13) live.command('m');
+    live.step();
+  }
+  return { fight, live, result: p.act('fight.finish', { seed: fight.seed, commands: live.state.commands }) };
+}
+function team(p, level = 8) {
+  p.state.monsters = ['Ignis', 'Cryon', 'Aquilo'].map((id, index) => ({ instanceId: `t${index}`, id, level, xp: 0, variant: '1', equipment: [] }));
+  p.state.team = ['t0', 't1', 't2'];
+  p.state.xp = 99999;
+  p.state.energyPoints = 99999;
+  return p;
+}
+
+test('MonCards2, luta ao vivo: o servidor chega ao mesmo resultado que a tela, em todas as lutas do mapa', () => {
+  let count = 0;
+  let won = 0;
+  for (const stop of data.region.stops.filter(item => item.fights)) {
+    const p = team(player().start(), stop.level + 1);
+    p.state.monsters[1].life = .4;
+    p.state.items = { vida: 9 };
+    for (const before of data.region.stops) if (before.id !== stop.id) p.state.stops[before.id] = { wins: 0, seen: [], done: true };
+    const energy = p.state.energyPoints;
+    const { live, result, fight } = playLive(p, 'stop.fight', stop.id);
+    assert.ok(energy > p.state.energyPoints, 'a energia é gasta');
+    assert.equal(result.winner, live.state.winner);
+    assert.deepEqual(result.left, live.state.teams.map(list => list.map(monster => monster.hp)), 'mesma vida no fim');
+    for (const monster of live.state.teams.flat()) assert.ok(Number.isInteger(monster.hp) && monster.hp >= 0);
+    assert.equal(p.state.fight, null);
+    assert.throws(() => p.act('fight.finish', { seed: fight.seed, commands: [] }), /já terminou/);
+    const replay = G.replayOf(JSON.parse(JSON.stringify(p.state)), stop.id, 0, data);
+    assert.equal(replay.live, true);
+    assert.deepEqual(replay.commands, live.state.commands);
+    assert.ok(JSON.stringify(p.state.stops[stop.id].replays).length < 1200);
+    count++; if (result.won) { won++; assert.equal(p.state.stops[stop.id].wins, 1); }
+  }
+  assert.ok(won > 3 && won < count, `${won} de ${count}`);
+});
+
+test('MonCards2, luta ao vivo: toques inventados não mudam as regras, e quem abandona não escapa', () => {
+  const p = team(player().start());
+  p.state.stops[0] = { wins: 0, seen: [], done: true };
+  const before = JSON.parse(JSON.stringify(p.state));
+  const { fight } = p.act('stop.fight', { stop: 1, live: true });
+  assert.equal(fight.seed, p.state.fight.seed);
+  const open = p.state;
+  // Lixo e toques impossíveis (poder ainda carregando, monstro que não existe) são ignorados.
+  const clean = p.act('fight.finish', { seed: fight.seed, commands: [] });
+  p.state = open;
+  const dirty = p.act('fight.finish', { seed: fight.seed, commands: [null, 'x', [0, 9], [-1, 'p'], [1.5, 'p'], [0, '__proto__'], [2, 0]] });
+  assert.deepEqual(dirty.left, clean.left);
+  p.state = open;
+  assert.doesNotThrow(() => p.act('fight.finish', { seed: fight.seed, commands: Array.from({ length: 5000 }, () => [0, 'p']) }));
+  // Ver uma conversa não encerra a luta; mexer no jogo encerra, no automático.
+  p.state = open;
+  p.act('talk.seen', { id: 'boas-vindas' });
+  assert.ok(p.state.fight);
+  const auto = Live.run(G.fightTeams(fight, data), data, fight.seed, [[0, 'a']]);
+  p.act('team.set', { ids: ['t0', 't1'] });
+  assert.equal(p.state.fight, null);
+  assert.equal(p.state.stops[1].wins, auto.winner === 0 ? 1 : 0);
+  assert.ok(p.state.energyPoints < before.energyPoints);
+  // Conta antiga, sem o campo novo.
+  delete before.fight;
+  assert.equal(G.upgradeState(before, data).fight, null);
+});
+
+test('MonCards2, luta ao vivo: troca custa o primeiro ataque, abre depois de 3, e o poder respeita a recarga', () => {
+  const mine = ['Ignis', 'Cryon'].map((monsterId, index) => ({ monsterId, instanceId: `m${index}`, level: 20 }));
+  const live = Live.create([mine, [{ monsterId: 'Bronti', level: 20 }]], data, 5, [false, false]);
+  assert.equal(live.command('p').length, 1);
+  assert.equal(live.command('p').length, 0, 'carregando');
+  assert.equal(live.command(1).length, 1);
+  assert.equal(live.command(0).length, 0, 'ainda não pode trocar de volta');
+  const mineOnly = [];
+  while (mineOnly.length < 7) mineOnly.push(...live.step().filter(item => item.side === 0 && ['attack', 'wait'].includes(item.kind)));
+  assert.deepEqual(mineOnly.slice(0, 3).map(item => item.kind), ['wait', 'wait', 'attack']);
+  assert.equal(live.canSwap(0, 0), true);
+  assert.equal(live.command(0).length, 1);
+});
+
+test('MonCards2: o duelo ao vivo é igual para quem refaz, e a página antiga continua atendida', () => {
+  const [a, b] = [team(player().start()), team(player().start(), 6)];
+  const duel = G.duel(a.state, b.state, a.ctx(), true);
+  assert.equal(Live.run(duel.duel.teams, data, duel.duel.seed, [], [true, true]).winner, duel.winner);
+  assert.ok(G.duel(a.state, b.state, a.ctx()).battle.log.length);
 });
 
 test('MonCards2: o replay refaz a luta igual, e nunca mostra outra no lugar', () => {

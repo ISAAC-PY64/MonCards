@@ -52,8 +52,18 @@ const context = () => ({ now: nowMs(), ...G.daysIn(nowMs(), App.state?.timeZone)
 // Manda uma intenção ao servidor e devolve o resultado, ou null se foi recusada. Uma de cada vez:
 // toques repetidos enquanto a resposta não chega são ignorados.
 async function act(action, payload = {}) {
+  // Uma luta que ficou por confirmar entra antes, com os toques que a pessoa deu.
+  if (App.state?.fight && !G.DURING_FIGHT.has(action) && !await sendFight()) return null;
   const answer = await ask(() => Net.act(action, payload));
   return answer ? answer.result || {} : null;
+}
+
+async function sendFight() {
+  const { fight } = App.state;
+  const saved = Live.saved(fight.seed);
+  const answer = await ask(() => Net.act('fight.finish', { seed: fight.seed, commands: [...(saved?.commands || []), [saved?.step || 0, 'a']] }));
+  if (answer) { Live.clear(); toast(answer.result.won ? 'A luta que estava guardada terminou: você venceu!' : 'A luta que estava guardada terminou: você não venceu.'); }
+  return Boolean(answer);
 }
 
 // `onError`: mostra a mensagem perto de onde a pessoa está; sem ele, ou sem conexão, ela sai no aviso.
@@ -917,6 +927,7 @@ function helpSheet() {
   return `${closeButton}<header class="sheet-head"><h2>Como funciona</h2></header><div class="help">
     <h3>Elementos</h3><p>Cada elemento bate mais forte em alguns e mais fraco em quem leva vantagem sobre ele.</p>
     <ul class="help-elements">${Object.keys(C.elements.advantages).map(element => `<li>${elementIcon(element)}<b>${esc(element)}</b><span>vence</span>${strongAgainst(element).map(other => `${elementIcon(other)}<b>${esc(other)}</b>`).join('')}</li>`).join('')}</ul>
+    <h3>Lutas</h3><p>Os monstros atacam sozinhos. Você escolhe a hora de usar o poder e de trocar de monstro.</p><p>Quem entra numa troca perde o primeiro ataque, e a próxima troca só abre depois de 3 ataques. Quem entra porque o outro desmaiou não perde nada.</p><p>No Auto, os poderes saem sozinhos, mas usar na hora certa rende mais. Pular termina a luta no Auto.</p><p>Nos duelos com amigos, os dois lados lutam no Auto.</p>
     <h3>Atributos</h3><dl class="help-stats"><div><dt>HP</dt><dd>Quanto dano o monstro aguenta.</dd></div><div><dt>ATQ</dt><dd>Força dos golpes.</dd></div><div><dt>DEF</dt><dd>Reduz o dano recebido.</dd></div><div><dt>VEL</dt><dd>Mais chance de agir primeiro e de acertar golpes críticos em quem é mais lento.</dd></div></dl>
     <h3>Vida</h3><p>A vida continua de uma luta para a outra. Vencer devolve metade, descansar durante um foco recupera e, a cada dia novo, todos acordam com a vida cheia.</p></div>`;
 }
@@ -1018,16 +1029,51 @@ const cupSides = cup => ({ me: { icon: avatarHtml(myProfile()), name: social()?.
 const fightTitle = (stop, key) => (stop.kind === 'tournament' ? stop.fights[key].round : stop.kind === 'boss' ? 'Chefe' : `Parada ${stop.id} · ${key === 'platinum' ? 'Platina' : `Luta ${key + 1}`}`);
 
 async function fight(id, platinum = false) {
-  const [first] = fighters();
-  const result = await act(platinum ? 'stop.platinum' : 'stop.fight', { stop: id, item: chosenItem() });
+  const result = await act(platinum ? 'stop.platinum' : 'stop.fight', { stop: id, item: chosenItem(), live: true });
   if (!result) return;
   App.use = null;
-  const draw = result.battle.winner === null;
+  playFight(result.fight);
+}
+// Joga a luta que está aberta no servidor (`state.fight`). A energia já foi gasta; o resultado sai no fim, com os toques da pessoa.
+function playFight(live, jump = null) {
+  const { stop: id, key } = live;
   const stop = G.stopById(C.region, id);
+  const platinum = key === 'platinum';
+  const [first] = live.mine;
+  const cup = stop.kind === 'tournament' ? { ...stop.fights[key], lines: C.tournament.fights[key] } : null;
+  const start = () => {
+    $('#sheet').close();
+    App.sheet = null;
+    openLive({
+      cup: Boolean(cup), sides: cup && cupSides(cup), title: fightTitle(stop, key), teams: G.fightTeams(live, C), seed: live.seed, jump,
+      async finish(commands) {
+        const result = await act('fight.finish', { seed: live.seed, commands });
+        if (result) return { winner: result.winner, ...fightResult(stop, cup, platinum, result) };
+        // Terminou em outro aparelho: não há mais o que esperar.
+        if (!App.state.fight) { Live.clear(); leaveBattle(); }
+        return null;
+      }
+    });
+  };
+  // A frase vem depois de a luta já valer: antes, ela mostraria quem é o "?" sem gastar energia.
+  if (jump || !isWild(stop) || platinum) return start();
+  openTalk([wildLine(stop.fights[key].foes, { id: first.monsterId })], 'Lutar!', start);
+  App.sheet.must = true;
+}
+// O site fechou no meio de uma luta: se ela mal começou, a pessoa joga; senão, termina no automático de onde parou.
+function resumeFight() {
+  const { fight: live } = App.state;
+  if (!live || Battle.stage || App.sheet || App.busy) return false;
+  playFight(live, Live.saved(live.seed));
+  return true;
+}
+
+function fightResult(stop, cup, platinum, result) {
+  const { id } = stop;
+  const draw = result.winner === null;
   const { won, rewards, done } = result;
   if (result.levelUp) App.pending.push(['nivel', result.levelUp]);
   if (won && platinum) App.pending.push(['premio', { title: 'Platina conquistada!', gold: rewards.gold, brilhos: rewards.brilhos, cards: rewards.cards }]);
-  const cup = stop.kind === 'tournament' ? { ...stop.fights[result.index], lines: C.tournament.fights[result.index] } : null;
   if (cup && done) {
     App.pending.unshift(['fala', { lines: C.tournament.champion, index: 0, label: 'Receber o prêmio', then: closeSheet, cup: true }], ['campeao', rewards]);
   }
@@ -1043,16 +1089,7 @@ async function fight(id, platinum = false) {
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar ao mapa</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`)
     : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Mapa</button>`;
-  const sides = cup && cupSides(cup);
-  const start = () => {
-    $('#sheet').close();
-    App.sheet = null;
-    openBattle({ cup: Boolean(cup), sides, result: result.battle, title: fightTitle(stop, platinum ? 'platinum' : result.index), resultHtml: resultHtml + healedHtml, actionsHtml });
-  };
-  // A frase vem depois de a luta já valer: antes, ela mostraria quem é o "?" sem gastar energia.
-  if (!isWild(stop) || platinum) return start();
-  openTalk([wildLine(stop.fights[result.index].foes, first)], 'Lutar!', start);
-  App.sheet.must = true;
+  return { resultHtml: resultHtml + healedHtml, actionsHtml };
 }
 
 // Assiste de novo a uma luta do mapa. Só mostra: não gasta energia, não dá prêmio e não fala com o servidor.
@@ -1063,13 +1100,13 @@ function watchReplay(id, key) {
   const cup = stop.kind === 'tournament' ? stop.fights[key] : null;
   $('#sheet').close();
   App.sheet = null;
-  openBattle({
-    cup: Boolean(cup), sides: cup && cupSides(cup), result, back: id, title: fightTitle(stop, key),
+  (result.live ? openLive : openBattle)({
+    ...(result.live ? { teams: result.input, seed: result.seed, commands: result.commands } : { result }), cup: Boolean(cup), sides: cup && cupSides(cup), back: id, title: fightTitle(stop, key),
     resultHtml: '<p>Replay: nada muda no seu progresso.</p>', actionsHtml: `<button class="btn gold" type="button" data-act="next" data-id="${id}">Voltar à parada</button>`
   });
 }
 
-function closeBattle() { if (Battle.replay?.back !== undefined) leaveBattle(Battle.replay.back); else if ($('#bfResult').hidden) skipToEnd(); else leaveBattle(); }
+function closeBattle() { if (Battle.replay?.back !== undefined) leaveBattle(Battle.replay.back); else if ($('#bfResult').hidden) (Battle.replay.live ? skipLive : skipToEnd)(); else leaveBattle(); }
 function leaveBattle(nextStop) {
   closeReplay();
   render();
@@ -1358,6 +1395,7 @@ async function boot() {
     if (!response.ok) throw new Error(`Não foi possível carregar ${name}.`);
     return response.json();
   }));
+  for (const ability of abilities.abilities) ability.describe = level => powerText(ability, level);
   C = { monsters: monsters.monsters, abilities: abilities.abilities, cards: cards.cards, elements, rules, battleEffects, region, npcs: npcs.npcs, tournament, story };
   try { App.minutes = clampMinutes(localStorage.getItem('moncards2-minutos')); } catch { /* fica em 30 */ }
   Net = MC2Net.create(C, social);
@@ -1375,13 +1413,13 @@ async function boot() {
   syncAccount();
   retryEnded();
   openSection(new URLSearchParams(location.search).get('secao'));
-  tellStory();
+  if (!resumeFight()) tellStory();
   openInvite();
   // Ao voltar para o app, busca o que mudou em outro aparelho, sem atrapalhar uma luta ou uma janela aberta.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || App.busy || App.sheet || Battle.stage || Date.now() - App.loadedAt < 30000) return;
     try { await reload(); } catch { return; }
-    if (!App.sheet && !Battle.stage) render();
+    if (!App.sheet && !Battle.stage) { render(); resumeFight(); }
   });
   // Recarrega sozinho durante a construção (scripts/mc2-dev.mjs), mas nunca no meio de uma luta.
   if (location.port === '8010') new EventSource('/mc2-recarregar').onmessage = function reload() { if (Battle.stage || App.sheet) return setTimeout(reload, 1500); location.reload(); };

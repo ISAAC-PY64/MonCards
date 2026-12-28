@@ -321,13 +321,13 @@ const friendHandlers = {
   'ask-remove'(data) { openSheet('desfazer', { name: data.name }); },
   async 'remove-friend'(data) { if (await friendAction('remove', { userId: personOf(data.name).userId }, 'Amizade desfeita.')) { App.people = []; App.person = null; closeSheet(); } },
   async duel(data) {
-    const result = await act('friend.duel', { username: data.name });
+    const result = await act('friend.duel', { username: data.name, live: true });
     if (!result) return;
     social().duels[data.name] = result.score;
     $('#sheet').close();
     App.sheet = null;
-    openBattle({
-      result: result.battle, title: `Duelo · ${personOf(data.name).displayName}`,
+    openLive({
+      ...result.duel, commands: [], auto: [true, true], title: `Duelo · ${personOf(data.name).displayName}`,
       resultHtml: `<div class="versus">${avatarHtml(myProfile())}<b>${result.score.wins}</b><span>×</span><b>${result.score.losses}</b>${avatarHtml(personOf(data.name).profile)}</div>`,
       actionsHtml: `<button class="btn gold" type="button" data-act="rematch" data-name="${esc(data.name)}">Revanche</button><button class="btn alt" type="button" data-act="leave">Voltar</button>`
     });

@@ -139,6 +139,13 @@
     "Glacius:2",
     "Cryon:3",
     "Polektor:2",
-    "Zaptor"
+    "Zaptor",
+    "Polektor",
+    "counterBoost",
+    "firstReduce",
+    "reduceNext",
+    "lastStand",
+    "shieldLow",
+    "Auto"
   ]
 }
