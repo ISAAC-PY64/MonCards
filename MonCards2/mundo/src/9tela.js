@@ -15,11 +15,11 @@ function cortina(id, f) {
   ocupado = true; calar(); veuEl.textContent = jogo.nomes[id] || ''; veuEl.classList.remove('pronto');
   return fila = fila.then(async () => { await espera(300); await f(); passo(.016); await Promise.race([Rz.compileAsync(cena, camera), espera(4000)]); desenhar(); veuEl.classList.add('pronto'); }).catch(erro => { console.error(erro); avisar('falhou'); }).then(() => { ocupado = false; });
 }
-function ir(id) {
+function ir(id, direto = false) { /* direto: atalho da versão de teste */
   if (ocupado || !E(id)) return false; const chegou = () => { jogo.atual = id; avisar('chegou', id); };
   if (id === jogo.atual && !estado.rota.length) { chegou(); return true; }
   const k = regiaoDe(id), pl = k === regiaoPronta && planejar(id); estado.destino = id; pressa = 1;
-  if (!pl || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(parada(id) - estado.u) > 190) { estado.rota = []; cortina(id, async () => { await montarRegiao(k); jogo.atual = id; chegarDireto(id); }).then(() => chegou()); return true; }
+  if (direto || !pl || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(parada(id) - estado.u) > 190) { estado.rota = []; estado.aoChegar = null; cortina(id, async () => { await montarRegiao(k); jogo.atual = id; chegarDireto(id); }).then(() => chegou()); return true; }
   estado.rota = pl; estado.aoChegar = chegou; return true;
 }
 function festejar() { heroi.userData.festa = 1; const p = heroi.position.clone(); p.y += 2.6; jorro(p, 40, ['#ffd86a', '#ffffff', '#6fd8ff', '#ff8fb8'], 5, { g: -5, tam: .11, vida: 1.3 }); setTimeout(() => { heroi.userData.festa = 0; }, 1700); }

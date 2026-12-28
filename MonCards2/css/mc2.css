@@ -55,7 +55,7 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 @keyframes camp-hit { 0%, 45%, 100% { transform: none; } 20% { transform: translateX(-5px) rotate(-1.500deg); } 32% { transform: translateX(13px) rotate(2deg); } }
 @keyframes camp-dummy { 0%, 30%, 100% { transform: none; } 38% { transform: rotate(9deg); } 52% { transform: rotate(-5deg); } 66% { transform: rotate(2deg); } }
 .focus-phase { margin: 0; font-size: 18px; } .focus-note { margin: 0; color: var(--muted); font-size: 14px; }
-.dev-inline { display: flex; align-items: center; gap: 8px; } .dev-inline button { min-height: 44px; padding: 0 12px; border: 1px dashed var(--muted); background: none; color: var(--cream); }
+.dev-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; } .sheet-foot + .dev-inline { margin-top: 22px; } .dev-inline small { flex: 1 0 100%; text-align: center; } .dev-inline button { min-height: 44px; padding: 0 12px; border: 1px dashed var(--muted); background: none; color: var(--cream); }
 
 .start-focus { text-align: center; } .start-focus .study-dial { margin: 14px auto 18px; } .mc2 main > .panel { max-width: 620px; margin: 18px auto; } @media (max-width: 660px) { .mc2 main > .panel { margin: 14px 12px; } }
 .focus-gain { font-size: 18px; } .focus-gain b { color: var(--gold-light); font-size: 21px; }

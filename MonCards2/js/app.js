@@ -300,6 +300,10 @@ function hudHtml() {
 const tabsHtml = () => [['focar', 'clock', 'Focar'], [App.world, App.world === 'mapa' ? 'map' : 'grove', WORLD_NAMES[App.world]], ['monstros', 'paw', 'Monstros'], ['amigos', 'friends', 'Amigos'], ['loja', 'shop', 'Loja']]
   .map(([view, symbol, label]) => `<button type="button" data-view="${view}" class="${App.view === view ? 'active' : ''}" ${App.view === view ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
 
+// Atalhos da versão de teste, ao lado do que faz esperar. No site publicado, não aparecem (e `devAction` não faz nada).
+const devSkips = (...buttons) => (Net.mode === 'local' ? `<div class="dev-inline"><small>Só na versão de teste:</small>${buttons.map(([name, label, id = '']) => `<button type="button" data-dev="${name}" data-id="${id}">${label}</button>`).join('')}</div>` : '');
+const SKIP_START = ['start', 'Pular todo o começo'];
+
 // ---------- começo ----------
 
 const STARTER_TEXT = {
@@ -311,12 +315,12 @@ function onboardingHtml() {
   if (!starter) {
     return `<section class="start"><h1>Escolha seu primeiro monstro</h1><p>Ele vai lutar e treinar com você desde o começo.</p>
       <div class="starters">${N.starters.map(id => `<button class="starter element-${esc(def(id).element)}" type="button" data-starter="${esc(id)}">
-        <img class="starter-art" src="${esc(art(id))}" alt=""><b>${esc(def(id).name)}</b><span>${elementIcon(def(id).element)} ${esc(def(id).element)}</span><small>${STARTER_TEXT[id]}</small></button>`).join('')}</div></section>`;
+        <img class="starter-art" src="${esc(art(id))}" alt=""><b>${esc(def(id).name)}</b><span>${elementIcon(def(id).element)} ${esc(def(id).element)}</span><small>${STARTER_TEXT[id]}</small></button>`).join('')}</div>${devSkips(SKIP_START)}</section>`;
   }
   return `<section class="start"><h1>${esc(def(starter).name)} está com você!</h1>
     <img class="start-hero" src="${esc(art(starter, App.state.monsters[0].variant))}" alt="">
     <p>Enquanto você foca, seus monstros treinam. O foco vira <b>energia</b> para você e <b>XP</b> para eles.</p>
-    <button class="btn gold big" type="button" data-act="demo">Focar por ${N.demo.seconds} segundos</button></section>`;
+    <button class="btn gold big" type="button" data-act="demo">Focar por ${N.demo.seconds} segundos</button>${devSkips(SKIP_START)}</section>`;
 }
 
 // ---------- foco ----------
@@ -366,9 +370,9 @@ function focusHtml() {
       ${team.map((monster, index) => `<div class="trainer" data-id="${esc(monster.instanceId)}" style="--train-delay:${(-1.4 * index).toFixed(1)}s"><span class="trainer-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt="" draggable="false"></span><span class="trainer-dummy"><img src="./Assets/UI/boneco-treino.webp" alt="" draggable="false"></span></div>`).join('')}
     </div>
     <p id="focusPhase" class="focus-phase" aria-live="polite"></p>
-    ${clock.demo ? '' : `<button class="btn alt focus-stop" type="button" data-act="stop-focus">Encerrar foco</button>
+    ${clock.demo ? devSkips(['demo-end', 'Pular os 10 segundos'], SKIP_START) : `<button class="btn alt focus-stop" type="button" data-act="stop-focus">Encerrar foco</button>
     <p class="focus-note">Você pode fechar o site: o tempo continua contando.</p>
-    ${Net.mode === 'local' ? '<div class="dev-inline"><small>Só na versão de teste:</small><button type="button" data-skip="6">+6 min</button><button type="button" data-skip="30">+30 min</button></div>' : ''}`}
+    ${Net.mode === 'local' ? '<div class="dev-inline"><small>Só na versão de teste:</small><button type="button" data-skip="6">+6 min</button><button type="button" data-skip="30">+30 min</button><button type="button" data-dev="focus-end">Terminar agora</button></div>' : ''}`}
   </section>`;
 }
 
@@ -742,7 +746,12 @@ function replayButton(id, key, name) {
 const bossReplay = id => (G.hasReplay(App.state, id, 0) ? `<button class="btn alt boss-replay" type="button" data-act="replay" data-id="${id}" data-key="0" aria-label="Rever a luta">${icon('play')}<span>Rever a luta</span></button>` : '');
 const replayNote = id => (Object.keys(G.progressOf(App.state, id).replays || {}).length ? '<p class="muted">Toque numa luta para assistir de novo.</p>' : '');
 
-function stopSheet({ id }) {
+function stopSheet(data) {
+  const stop = G.stopById(C.region, data.id);
+  const fights = G.fightsOf(stop).length && G.isOpen(App.state, stop) && !G.progressOf(App.state, stop.id).done;
+  return stopSheetHtml(data) + (fights ? devSkips(['win', 'Vencer a parada sem lutar', stop.id]) : '');
+}
+function stopSheetHtml({ id }) {
   const stop = G.stopById(C.region, id);
   const state = App.state;
   const progress = G.progressOf(state, id);
@@ -754,7 +763,7 @@ function stopSheet({ id }) {
     const [monster] = G.activeMonsters(state);
     return `${head}<div class="camp drill" id="drill" data-mode="${progress.done ? 'descanso' : 'espera'}"><div class="camper">${camperArt(monster)}<img class="camper-dummy" src="./Assets/UI/boneco-treino.webp" alt=""></div></div>
       ${progress.done ? '<p class="done-note">Treino concluído.</p>' : `<div class="drill-bar" id="drillBar" hidden><i style="animation-duration:${N.training.seconds}s"></i></div><p>Treine ${esc(def(monster.id).name)} antes da primeira luta. O treino leva ao nível 2.</p>
-      <button class="btn gold big" type="button" data-act="train" data-id="${id}">Treinar</button>`}`;
+      <button class="btn gold big" type="button" data-act="train" data-id="${id}">Treinar</button>${devSkips(['train', 'Pular o treino', id])}`}`;
   }
   if (stop.kind === 'tournament') return tournamentSheet(stop, progress);
   if (stop.kind === 'story') {
@@ -807,7 +816,7 @@ function talkSheet({ lines, index, label, cup }) {
   const last = index === lines.length - 1;
   return `<div class="talk">${line.wild ? `<figure class="talk-art is-wild">${line.wild.map(id => `<img src="${esc(art(id))}" alt="${esc(def(id).name)}">`).join('')}</figure>` : cup ? cupArt(npc) : `<figure class="talk-art">${npc.image ? `<img src="./Assets/${esc(npc.image)}" alt="">` : NPC_MYSTERY}</figure>`}
     <div class="talk-box" aria-live="polite"><b>${esc(npc.name)}</b><p>${esc(fillText(line.text))}</p></div>
-    <div class="row"><button class="btn gold big" type="button" data-act="talk-next">${last ? esc(label) : 'Continuar'}</button>${last ? '' : '<button class="btn alt" type="button" data-act="talk-skip">Pular</button>'}</div></div>`;
+    <div class="row"><button class="btn gold big" type="button" data-act="talk-next">${last ? esc(label) : 'Continuar'}</button>${last ? '' : '<button class="btn alt" type="button" data-act="talk-skip">Pular</button>'}</div>${devSkips(...(App.state.demoDone ? [] : [SKIP_START]), ['talks', 'Não mostrar mais conversas'])}</div>`;
 }
 
 // ---------- história ----------
@@ -1167,9 +1176,15 @@ async function submitAccount(form) {
 
 // ---------- ferramentas de teste (só no modo local) ----------
 
+// Compara a nitidez do Santuário (mundo/src/s4tela.js).
+const SHARP = { nitido: 'Imagem: nítida', medio: 'Imagem: média', pixel: 'Imagem: pixelada' };
+const sharpness = () => stored('moncards2-nitidez') || 'nitido';
 function devSheet() {
+  const { state } = App;
   return `${closeButton}<header class="sheet-head"><small>Só nesta versão</small><h2>Testes</h2></header>
     <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="santuario">Santuário completo</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
+    <h3>Santuário</h3><button class="btn" type="button" data-dev="sharp">${SHARP[sharpness()]}</button>
+    <h3>Pular</h3><button class="btn" type="button" data-dev="start" ${state.demoDone ? 'disabled' : ''}>Pular todo o começo</button>${state.demoDone ? '<p class="muted">Você já passou do começo. Para ver de novo, recomece.</p>' : ''}<button class="btn" type="button" data-dev="talks">Não mostrar mais conversas</button>
     <h3>Tempo</h3><button class="btn" type="button" data-dev="day">Avançar 1 dia</button><button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
     <h3>Ir para uma parada</h3><p class="muted">Monta uma equipe parecida com a de quem chega lá focando 45 minutos por dia. Troca o seu progresso atual.</p>
     <select id="devStop" aria-label="Parada">${C.region.stops.map(stop => `<option value="${stop.id}">${stop.id ? `Parada ${stop.id} · ` : ''}${KIND_NAMES[stop.kind]}${ROUTE_NAMES[stop.route] ? ` (${ROUTE_NAMES[stop.route].toLowerCase()})` : ''}</option>`).join('')}</select><button class="btn" type="button" data-dev="jump">Ir</button>
@@ -1178,8 +1193,8 @@ function devSheet() {
 const restartSheet = () => `<header class="sheet-head"><h2>Recomeçar do zero?</h2></header><p>O progresso desta versão de teste será apagado.</p>
   <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-dev="restart-yes">Recomeçar</button></div>`;
 
-async function devAction(name) {
-  if (Net.mode !== 'local') return;
+async function devAction(name, id) {
+  if (Net.mode !== 'local' || App.busy) return;
   const state = App.state;
   if (name === 'energy') state.energyPoints += 10 * N.energy.pointsPerEnergy;
   if (name === 'gold') state.gold += 150;
@@ -1196,6 +1211,18 @@ async function devAction(name) {
   if (name === 'card') { const pool = C.cards.filter(card => card.compatibility === 'universal'); const card = pool[Math.floor(Math.random() * pool.length)]; state.cards[card.id] = (state.cards[card.id] || 0) + 1; toast(`Você ganhou ${card.name}.`); }
   if (name === 'day') { Net.offset += 86400000; save(); await reload(); render(); return toast('Passou um dia.'); }
   if (name === 'focus') { if (!await act('focus.start', { minutes: 20 })) return; App.state.focus.startedAt -= 20 * 60000; save(); return finishFocus(); }
+  if (name === 'demo-end') { state.demoStartedAt -= N.demo.seconds * 1000; save(); return finishFocus(); }
+  if (name === 'focus-end') { state.focus.startedAt = nowMs() - state.focus.minutes * 60000; save(); return finishFocus(); }
+  if (name === 'train') { const result = await act('stop.training', { stop: id }); if (result) openSheet('treinado', result); return; }
+  if (name === 'arrive') { if (Jornada.going !== null) Jornada.api?.ir(Jornada.going, true); return; }
+  if (name === 'sharp') { const all = Object.keys(SHARP); store('moncards2-nitidez', all[(all.indexOf(sharpness()) + 1) % all.length]); App.view = 'santuario'; restartGrove(); return drawSheet(); }
+  if (name === 'start') return skipStart();
+  if (name === 'talks') {
+    state.talks = [...G.TALKS]; save();
+    if (App.sheet?.kind === 'fala') return App.sheet.then();
+    return toast('Pronto.');
+  }
+  if (name === 'win') { passStop(state, G.stopById(C.region, id)); save(); App.pending = []; closeSheet(); render(); toast('Pronto.'); return walkOn(); }
   if (name === 'restart') return openSheet('recomecar');
   if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; Object.assign(App, { view: 'focar', world: 'santuario', shop: null }); App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
@@ -1212,6 +1239,31 @@ function fillHaven(state) {
   for (const [kind, x, z] of [['casa', -9.5, -1], ['poco', 4, 5], ['moinho', 17, -9], ['horta', 17, 3], ['treino', -7, 7.5], ['fonte', 1, -16], ['acampamento', -22, -2]]) if (!buildingItem(kind)) add(kind, x, z, { level: 3, styles: ['1', '2', '3'], look: { level: 3, style: '1' } });
   for (const [kind, x, z] of [['cerejeira', 9, 2], ['flores', 1, 9], ['banco', 8, 7], ['poste', 0, 1.5], ['cristal', -20, 5]]) add(kind, x, z);
   for (const id of ['Ignis', 'Aquilo', 'Sylvi', 'Voltik', 'Bronti']) if (def(id) && !state.monsters.some(monster => monster.id === id)) state.monsters.push({ instanceId: crypto.randomUUID(), id, level: 3, xp: 0, variant: '1', equipment: [] });
+}
+
+// Escolhe o monstro (se faltar), faz a demonstração e o treino pelas regras de verdade e abre a Jornada.
+async function skipStart() {
+  if (!App.state.starter && !await act('starter.choose', { id: N.starters[0] })) return;
+  App.state.talks = [...new Set([...App.state.talks, 'boas-vindas', 'primeiro-monstro'])];
+  if (!App.state.demoDone) { App.state.demoStartedAt = nowMs() - N.demo.seconds * 1000; save(); if (!await act('demo.finish')) return; }
+  if (!G.progressOf(App.state, 0).done) await act('stop.training', { stop: 0 });
+  save();
+  App.pending = [];
+  App.view = 'mapa';
+  Jornada.here = null;
+  closeSheet();
+  painted = '';
+  render();
+}
+// Dá como vencidas as lutas que faltam numa parada, com o XP e o ouro delas (sem os prêmios sorteados).
+function passStop(state, stop) {
+  const fights = G.fightsOf(stop).length;
+  const progress = G.progressOf(state, stop.id);
+  const reward = stop.reward || N.rewards.fight;
+  const times = stop.reward ? 1 : fights - (progress.wins || 0);
+  state.stops[stop.id] = { platinum: false, platinumSeen: false, ...progress, wins: fights, seen: [...Array(fights).keys()], done: true };
+  state.xp += times * reward.xp;
+  state.gold += times * (reward.gold ?? 6);
 }
 
 // Conclui as paradas anteriores usando as regras de verdade para montar monstros e cartas.
@@ -1231,12 +1283,7 @@ function jumpTo(id) {
     if (['chest', 'egg', 'training'].includes(stop.kind)) rules(`stop.${stop.kind}`, { stop: stop.id });
     else {
       App.state.energyPoints -= stop.cost * N.energy.pointsPerEnergy;
-      const fights = G.fightsOf(stop).length;
-      App.state.stops[stop.id] = { wins: fights, seen: [...Array(fights).keys()], done: true, platinum: false, platinumSeen: false };
-      const reward = stop.reward || N.rewards.fight;
-      const times = stop.reward ? 1 : fights;
-      App.state.xp += times * reward.xp;
-      App.state.gold += times * (reward.gold ?? 6);
+      passStop(App.state, stop);
     }
     for (const monster of App.state.monsters) if (App.state.team.length < G.teamSlots(App.state) && !App.state.team.includes(monster.instanceId)) App.state.team.push(monster.instanceId);
   }
@@ -1399,7 +1446,7 @@ document.addEventListener('click', async event => {
   if (data.walk) { if (App.sheet) closeSheet(); return App.sheet || visitStop(Number(data.walk)); }
   if (data.skip && Net.mode === 'local') { Net.offset += Number(data.skip) * 60000; App.clockOffset = Net.offset; Net.persist(); return updateFocus(); }
   if (data.go) return openSheet(data.go);
-  if (data.dev) return devAction(data.dev);
+  if (data.dev) return devAction(data.dev, Number(data.id));
   if (data.monsterSelect) return openSheet('monstro', { id: data.monsterSelect });
   if (data.move) {
     const ids = [...App.state.team];

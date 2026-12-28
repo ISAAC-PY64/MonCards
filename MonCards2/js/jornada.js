@@ -67,7 +67,7 @@ function journeyHtml() {
   const progress = G.progressOf(App.state, stop.id);
   const next = nextStops();
   let actions;
-  if (Jornada.going !== null) actions = '<button class="btn alt" type="button" data-act="hurry">Apressar o passo</button>';
+  if (Jornada.going !== null) actions = '<button class="btn alt" type="button" data-act="hurry">Apressar o passo</button>' + devSkips(['arrive', 'Chegar agora']);
   else if (!progress.done) actions = `<button class="btn gold" type="button" data-stop="${stop.id}">${STOP_ACTIONS[stop.kind]}</button>`;
   else {
     // Onde a estrada se divide, os dois lados aparecem.
