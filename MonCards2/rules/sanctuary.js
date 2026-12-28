@@ -7,6 +7,8 @@
   const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 
   // ---------- PREÇOS (à espera da aprovação do dono) ----------
+  // Enquanto `open` for false, nada do Santuário pode ser comprado: a tela mostra "Em breve", sem preços, e o servidor recusa.
+  const SALE = { open: false };
   const PRICES = freeze({
     // Cada terreno novo custa mais que o anterior, em qualquer ordem.
     lands: [100, 200, 300, 400],
@@ -104,6 +106,7 @@
   // ---------- ações (rules/game.js as junta às outras) ----------
   function actions(fail) {
     const pay = (state, amount, currency) => {
+      if (!SALE.open) fail('As compras do Santuário chegam em breve.');
       const missing = amount - state[currency];
       if (missing > 0) fail(currency === 'gold' ? `Faltam ${missing} de ouro para isso.` : `Faltam ${missing} Brilhos para isso.`);
       state[currency] -= amount;
@@ -198,7 +201,7 @@
     if (amount) for (const monster of state.monsters) addMood(state.sanctuary, monster.instanceId, amount, today);
   }
 
-  const api = { PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, landPrice, upgradePrice, actions, focused };
+  const api = { SALE, PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, landPrice, upgradePrice, actions, focused };
   root.MC2Sanctuary = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

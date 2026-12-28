@@ -1090,7 +1090,18 @@ test('MonCards2: contas de antes abrem com tudo, e quem usava uma capa fica com 
   p.act('profile.set', { monster: 'Magmor', variant: '1' });
 });
 
-test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
+test('Santuário: enquanto os preços não são aprovados, nada pode ser comprado', () => {
+  assert.equal(Haven.SALE.open, false, 'só abre com o sim do dono para os preços');
+  const p = player().start();
+  Object.assign(p.state, { gold: 9999, brilhos: 999 });
+  p.state.sanctuary.items.push({ id: 90, kind: 'casa', x: 0, z: 0, turn: 0, placed: false, level: 1, styles: ['1'], look: { level: 1, style: '1' } });
+  for (const [action, payload] of [['buy', { kind: 'poco' }], ['buy', { kind: 'cristal' }], ['land', { id: 'campo' }], ['upgrade', { id: 90 }], ['style', { id: 90, style: '2' }]]) assert.throws(() => p.act(`sanctuary.${action}`, payload), /em breve/);
+  assert.deepEqual([p.state.gold, p.state.brilhos], [9999, 999]);
+});
+
+test('Santuário: comprar, colocar, aprimorar e trocar de aparência', t => {
+  Haven.SALE.open = true;
+  t.after(() => { Haven.SALE.open = false; });
   const p = player().start();
   const { sanctuary } = p.state;
   assert.deepEqual([sanctuary.lands, sanctuary.items.map(item => item.kind)], [[], ['carvalho']], 'começa só com o mato, o lago e uma árvore');
