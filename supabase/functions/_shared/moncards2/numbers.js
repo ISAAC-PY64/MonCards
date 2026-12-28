@@ -79,6 +79,8 @@
     cardSlotLevels: Object.freeze([5, 15, 30]),
     // Conversa entre amigos: tamanho da mensagem, quantas aparecem e o limite por minuto.
     chat: Object.freeze({ maxLength: 300, shown: 100, perMinute: 20, reportsPerDay: 5 }),
+    // Online para os amigos: sinal a cada `beatSeconds`; sem sinal por `onlineSeconds`, saiu; sem toque por `idleMinutes`, também.
+    presence: Object.freeze({ beatSeconds: 45, onlineSeconds: 110, idleMinutes: 5 }),
     // Torcida: frases prontas, uma por amigo por dia.
     cheers: Object.freeze([
       Object.freeze({ id: 'foco', text: 'Bora focar!', en: 'Let’s focus!' }), Object.freeze({ id: 'forca', text: 'Força nos estudos!', en: 'Keep studying strong!' }),

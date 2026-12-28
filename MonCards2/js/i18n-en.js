@@ -381,6 +381,8 @@ const MC2English = Object.freeze({
   "Automático": "Automatic",
   "Leve": "Light",
   "Completo": "Full",
+  "Pedido inválido.": "Invalid request.",
+  "Online agora": "Online now",
   "Santuário": "Sanctuary",
   "Ir para o Santuário": "Go to the Sanctuary",
   "Seu Santuário": "Your Sanctuary",

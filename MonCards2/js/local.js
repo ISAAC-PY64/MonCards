@@ -9,7 +9,7 @@
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict' });
 
   function createStore(saved) {
-    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], messages: [], reports: [] }, saved);
+    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], messages: [], reports: [], presence: {} }, saved);
     const pair = (a, b) => (a < b ? [a, b] : [b, a]);
     return {
       db,
@@ -37,6 +37,9 @@
       async unread(id) { return db.messages.filter(item => item.to_id === id && !item.read_at).map(item => ({ from_id: item.from_id })); },
       async sentSince(id, time) { return db.messages.filter(item => item.from_id === id && Date.parse(item.created_at) >= time).length; },
       async reportsSince(id, time) { return db.reports.filter(item => item.reporter_id === id && Date.parse(item.created_at) >= time).length; },
+      async setPresence({ userId, tab, now }) { db.presence[userId] = { tab, seen: now }; },
+      async clearPresence(id, tab) { if (db.presence[id]?.tab === tab) delete db.presence[id]; },
+      async online(ids, since) { return ids.filter(id => db.presence[id]?.seen >= since); },
       async addReport({ from, about, messages, now }) { db.reports.push({ reporter_id: from, reported_id: about, messages: clone(messages), created_at: new Date(now).toISOString() }); },
       // No site publicado, convites e amizades passam pelo servidor do MonCards.
       async friend(id, action, { username, userId }) {
@@ -75,6 +78,8 @@
         stops: Object.fromEntries(Array.from({ length: person.stop + 1 }, (_, stop) => [stop, { wins: 0, seen: [], done: true, platinum: stop > 0 && stop <= person.platinums, platinumSeen: false }]))
       } };
     }
+    // Duas pessoas de exemplo ficam sempre online.
+    for (const person of sample.people.slice(0, 2)) db.presence[`teste-${person.username}`] = { tab: '', seen: ctx.now };
     if (db.links.length) return;
     const add = (from, to, status = 'accepted') => { if (!db.links.some(link => [link.requester_id, link.addressee_id].sort().join() === [from, to].sort().join())) db.links.push({ requester_id: from, addressee_id: to, status }); };
     for (const name of sample.start.friends) add(ME, `teste-${name}`);

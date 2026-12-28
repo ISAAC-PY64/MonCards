@@ -81,8 +81,8 @@ function friendRow(person) {
   if (!person.started) return `<article class="friend-row"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml()}<span>${nameHtml(person)}<small>Ainda não começou a jogar</small></span></button></article>`;
   const duo = duoWith(person);
   const waiting = social().unread[person.username];
-  return `<article class="friend-row has-chat"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.todayMinutes ? 'is-active' : '')}
-      <span>${nameHtml(person)}<small>${person.todayMinutes ? 'Já focou hoje' : 'Ainda não focou hoje'}</small>${duo ? `<small class="duo-tag">Em dupla: ${daysText(duo)}</small>` : ''}</span>
+  return `<article class="friend-row has-chat"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile, person.online ? 'is-online' : '')}
+      <span>${nameHtml(person)}<span class="sr-only online-label" ${person.online ? '' : 'hidden'}>Online agora</span><small>${person.todayMinutes ? 'Já focou hoje' : 'Ainda não focou hoje'}</small>${duo ? `<small class="duo-tag">Em dupla: ${daysText(duo)}</small>` : ''}</span>
       <span class="friend-streak ${person.streak ? '' : 'is-off'}" aria-label="Sequência de ${daysText(person.streak)}">${FLAME}<b>${person.streak}</b></span></button><button class="friend-chat" type="button" data-act="open-chat" data-name="${esc(person.username)}" aria-label="Conversar com ${esc(person.displayName)}${waiting ? `, ${waiting} sem ler` : ''}">${icon('chat')}${countBadge(waiting)}</button></article>`;
 }
 

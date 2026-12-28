@@ -165,6 +165,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query(`select low_id, low_wins, high_wins from public.mc2_duels`);
   assert.deepEqual(r.rows, [{ low_id: A, low_wins: 1, high_wins: 2 }], 'o placar soma dos dois lados');
   await db.query(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, 'oi'), ($2, $1, 'olá')`, [A, B]);
+  await db.query(`insert into public.mc2_presence (user_id, tab, seen_at) values ($1, $1, now())`, [A]);
   await db.query(`insert into public.mc2_reports (reporter_id, reported_id, messages) values ($1, $2, '[]')`, [B, A]);
   await expectError(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, repeat('a', 301))`, [A, B], /check constraint/, 'mensagem longa demais');
   // Avisos do MonCards2: só contas com aparelho inscrito, e o lembrete de estudo é do app usado por último.
@@ -177,7 +178,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query('select player from public.push_players($1)', [A]);
   ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);
-  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports']) {
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence']) {
     await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
     await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
   }
@@ -206,7 +207,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
   r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
-  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int as n`);
+  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int + (select count(*) from public.mc2_presence)::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta apaga também o MonCards2');
   await db.close();
 });

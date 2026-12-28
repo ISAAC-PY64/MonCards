@@ -173,7 +173,7 @@ const MonCardsBackend = (() => {
 
     // Quando a resposta se perde, não dá para saber se o servidor fez o que foi pedido. Repetir o mesmo pedido leva
     // o mesmo número, e o servidor devolve o resultado guardado em vez de fazer (e cobrar) de novo.
-    const READS = ['load', 'social', 'person', 'chat.open', 'push.key'];
+    const READS = ['load', 'social', 'person', 'chat.open', 'push.key', 'presence'];
     const REPEAT_MS = 10 * 60000;
     const unanswered = {};
     async function perform(server, action, payload = {}) {

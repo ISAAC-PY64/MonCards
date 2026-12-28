@@ -134,6 +134,15 @@ const store = {
     check(answer);
     return answer.count || 0;
   },
+  async setPresence({ userId, tab, now }: { userId: string; tab: string; now: number }) {
+    check(await admin.from('mc2_presence').upsert({ user_id: userId, tab, seen_at: new Date(now).toISOString() }));
+  },
+  async clearPresence(userId: string, tab: string) {
+    check(await admin.from('mc2_presence').delete().eq('user_id', userId).eq('tab', tab));
+  },
+  async online(ids: string[], since: number) {
+    return (check(await admin.from('mc2_presence').select('user_id').in('user_id', ids).gte('seen_at', new Date(since).toISOString())) || []).map(row => row.user_id);
+  },
   async addReport({ from, about, messages, now }: { from: string; about: string; messages: unknown; now: number }) {
     check(await admin.from('mc2_reports').insert({ reporter_id: from, reported_id: about, messages, created_at: new Date(now).toISOString() }));
   }

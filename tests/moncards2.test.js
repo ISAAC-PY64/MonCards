@@ -281,6 +281,34 @@ test('MonCards2, servidor: amigos do MonCards aparecem sozinhos; torcida e duelo
   assert.deepEqual(seen, { wins: result.score.losses, losses: result.score.wins }, 'o placar é o mesmo dos dois lados');
 });
 
+test('MonCards2, servidor: online só para amigos, e só com o jogo à vista', async () => {
+  const w = world(['ana', 'bia', 'caio']);
+  w.friends('ana', 'bia'); w.friends('ana', 'caio', 'pending');
+  for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
+  const [one, two] = [1, 2].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+  const online = async who => (await w.act(who, 'social')).social.friends.filter(person => person.online).map(person => person.username);
+  assert.deepEqual(await online('bia'), [], 'focar hoje não é estar online');
+  const before = JSON.stringify(w.store.db.states.ana);
+  await w.act('ana', 'presence', { on: true, tab: one });
+  assert.equal(JSON.stringify(w.store.db.states.ana), before, 'o sinal não muda o progresso');
+  assert.deepEqual(await online('bia'), ['ana']);
+  assert.deepEqual((await w.act('bia', 'presence', { on: true, tab: two })).online, ['ana']);
+  const { incoming } = (await w.act('caio', 'social')).social;
+  assert.deepEqual([incoming.length, 'online' in incoming[0]], [1, false], 'quem ainda não é amigo não fica sabendo');
+  assert.deepEqual((await w.act('caio', 'presence', { on: true, tab: two })).online, []);
+  await w.act('ana', 'presence', { on: false, tab: one });
+  assert.deepEqual(await online('bia'), [], 'escondeu a aba: sai na hora');
+  await w.act('ana', 'presence', { on: true, tab: two });
+  await w.act('ana', 'presence', { on: false, tab: one });
+  assert.deepEqual(await online('bia'), ['ana'], 'esconder uma aba não apaga a que está à vista');
+  w.now += (N.presence.onlineSeconds + 1) * 1000;
+  assert.deepEqual(await online('bia'), [], 'a página fechou sem avisar: o sinal vence');
+  assert.ok(N.presence.onlineSeconds > 2 * N.presence.beatSeconds, 'um sinal perdido não apaga a bolinha');
+  await assert.rejects(w.act('ana', 'presence', { on: true, tab: 'x' }), Server.ServerError);
+  w.store.online = async () => { throw new Error('banco'); };
+  assert.equal((await w.act('bia', 'social')).social.friends.length, 1, 'sem a presença, a lista continua');
+});
+
 test('MonCards2, servidor: conversa só entre amigos, com lidas, limites e denúncia', async () => {
   const w = world(['ana', 'bia', 'caio']);
   w.friends('ana', 'bia'); w.friends('bia', 'caio');
@@ -551,7 +579,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/presenca', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));

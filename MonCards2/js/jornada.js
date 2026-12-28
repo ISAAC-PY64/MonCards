@@ -156,6 +156,8 @@ function worldFrame(id, title, page) {
   Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}` });
   frame.setAttribute('aria-hidden', 'true');
   // Os toques dentro do mundo também liberam o som.
+  // O uso dentro do mundo também conta para a pessoa aparecer online.
+  frame.addEventListener('load', () => { try { for (const type of ['pointerdown', 'pointermove', 'keydown']) frame.contentWindow.addEventListener(type, event => Presence.touch(event), true); } catch { /* só o resto da página conta */ } });
   frame.addEventListener('load', () => { try { for (const type of ['pointerdown', 'pointerup']) frame.contentWindow.addEventListener(type, () => Som.wake(), true); } catch { /* sem som no mundo */ } });
   document.body.prepend(frame);
   return frame;

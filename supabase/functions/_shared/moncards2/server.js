@@ -17,6 +17,8 @@
 //   readMessages(userId, otherId, now) -> void         (marca como lidas as que userId recebeu)
 //   unread(userId) -> { from_id }[]
 //   sentSince(userId, time) -> número de mensagens     reportsSince(userId, time) -> número de denúncias
+//   setPresence({ userId, tab, now }) -> void          clearPresence(userId, tab) -> void   (só se o último sinal é desta página)
+//   online(userIds, since) -> userId[]                 (quem deu sinal desde `since`)
 //   addReport({ from, about, messages, now }) -> void
 (function (root) {
   'use strict';
@@ -63,13 +65,23 @@
   const otherOf = (link, userId) => (link.requester_id === userId ? link.addressee_id : link.requester_id);
   const friendIds = (links, userId) => links.filter(link => link.status === 'accepted').map(link => otherOf(link, userId));
 
+  // Quem está com o jogo aberto agora. Se esta consulta falhar, a lista de amigos aparece do mesmo jeito, sem ninguém online.
+  const onlineAmong = async (store, ids, now) => (ids.length ? store.online(ids, now - N.presence.onlineSeconds * 1000).catch(() => []) : []);
+  // Sinal de que a pessoa está com o jogo à vista, ou de que saiu. Não lê nem muda o progresso. Só os amigos ficam sabendo.
+  async function presence(store, userId, { on, tab }, now) {
+    if (!REQUEST_ID.test(tab)) fail('Pedido inválido.');
+    if (on === true) await store.setPresence({ userId, tab, now }); else await store.clearPresence(userId, tab);
+    return { online: await onlineAmong(store, friendIds(await store.friendships(userId), userId), now) };
+  }
+
   async function socialView(store, userId, ctx, base) {
     const since = ctx.yesterday;
     const [links, cheers, duels, waiting] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId), store.unread(userId)]);
     const shown = links.filter(link => link.status === 'accepted' || link.status === 'pending');
     const rows = new Map((await store.people([userId, ...shown.map(link => otherOf(link, userId))])).map(row => [row.userId, row]));
     const me = rows.get(userId);
-    const views = (filter, friend) => shown.filter(filter).map(link => rows.get(otherOf(link, userId))).filter(Boolean).map(row => ({ userId: row.userId, ...personView(row, base, friend) }));
+    const online = await onlineAmong(store, friendIds(links, userId), base.now);
+    const views = (filter, friend) => shown.filter(filter).map(link => rows.get(otherOf(link, userId))).filter(Boolean).map(row => ({ userId: row.userId, ...personView(row, base, friend), ...(friend ? { online: online.includes(row.userId) } : {}) }));
     const nameOf = id => rows.get(id)?.username;
     const friends = new Set(friendIds(links, userId));
     const score = {};
@@ -283,6 +295,7 @@
     const base = { ...given, requestId: REQUEST_ID.test(given.requestId) ? given.requestId : null };
     if (typeof action !== 'string' || action.length > 40) fail('Ação desconhecida.');
     const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+    if (action === 'presence') return { ...await presence(store, userId, data, base.now), now: base.now };
     for (let round = 1; ; round++) {
       try {
         return { ...await attempt(store, userId, action, data, base), now: base.now };
