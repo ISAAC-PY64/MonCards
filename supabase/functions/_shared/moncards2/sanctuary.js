@@ -6,32 +6,33 @@
 
   const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 
-  // ---------- PREÇOS (à espera da aprovação do dono) ----------
-  // Enquanto `open` for false, nada do Santuário pode ser comprado: a tela mostra "Em breve", sem preços, e o servidor recusa.
-  const SALE = { open: false };
+  // ---------- PREÇOS (o dono deixou a escolha com o Claude em 28/12/2026) ----------
+  // Ouro para o que se constrói; Brilhos só para o que é pura aparência (outras versões e enfeites especiais), perto de 1 para 10.
+  // A conta: 30 minutos de foco num dia dão 15 de ouro, mais 10 da missão. Assim, a primeira construção sai em 1 ou 2 dias, há
+  // sempre algo pequeno ao alcance, e tudo leva perto de 3 meses para quem foca 1 hora por dia (gastando 70% do ouro aqui).
   const PRICES = freeze({
     // Cada terreno novo custa mais que o anterior, em qualquer ordem.
-    lands: [100, 200, 300, 400],
+    lands: [80, 120, 160, 200],
     // Outra versão de uma construção, em Brilhos.
     style: 15
   });
   // Construções: uma de cada. `price`: ouro para comprar (nível 1) e para chegar aos níveis 2 e 3. `r`: raio que ocupam.
   const BUILDINGS = freeze([
-    { id: 'poco', name: 'Poço', r: 1.9, price: [80, 120, 200] },
-    { id: 'horta', name: 'Horta', r: 3, price: [100, 150, 250] },
-    { id: 'acampamento', name: 'Acampamento', r: 3.1, price: [100, 150, 250] },
-    { id: 'fonte', name: 'Fonte', r: 2.7, price: [150, 220, 350] },
-    { id: 'treino', name: 'Centro de treinamento', r: 3.7, price: [150, 220, 350] },
-    { id: 'casa', name: 'Casa', r: 3.8, price: [180, 260, 400] },
-    { id: 'moinho', name: 'Moinho', r: 3.3, price: [200, 300, 450] }
+    { id: 'poco', name: 'Poço', r: 1.9, price: [50, 80, 120] },
+    { id: 'horta', name: 'Horta', r: 3, price: [60, 100, 150] },
+    { id: 'acampamento', name: 'Acampamento', r: 3.1, price: [60, 100, 150] },
+    { id: 'fonte', name: 'Fonte', r: 2.7, price: [80, 130, 200] },
+    { id: 'treino', name: 'Centro de treinamento', r: 3.7, price: [100, 150, 220] },
+    { id: 'casa', name: 'Casa', r: 3.8, price: [120, 180, 250] },
+    { id: 'moinho', name: 'Moinho', r: 3.3, price: [140, 200, 280] }
   ]);
   const STYLES = freeze([{ id: '1', name: 'Clássica' }, { id: '2', name: 'Real' }, { id: '3', name: 'Encantada' }]);
   // Enfeites: quantos a pessoa quiser, até o limite. Preço em ouro (`gold`) ou em Brilhos (`brilhos`).
   const DECOR = freeze([
-    { id: 'arbusto', name: 'Arbusto', r: .8, gold: 10 }, { id: 'flores', name: 'Canteiro de flores', r: 1, gold: 15 }, { id: 'pedras', name: 'Pedras', r: .9, gold: 10 },
-    { id: 'cerca', name: 'Cerca', r: 1.1, gold: 10 }, { id: 'cogumelos', name: 'Cogumelos', r: .8, gold: 15 }, { id: 'carvalho', name: 'Carvalho', r: 1.2, gold: 25 },
-    { id: 'pinheiro', name: 'Pinheiro', r: 1.1, gold: 25 }, { id: 'banco', name: 'Banco', r: 1, gold: 25 }, { id: 'poste', name: 'Poste de luz', r: .5, gold: 25 },
-    { id: 'cerejeira', name: 'Cerejeira', r: 1.2, brilhos: 5 }, { id: 'bandeira', name: 'Bandeira', r: .5, brilhos: 4 }, { id: 'cristal', name: 'Cristal', r: .8, brilhos: 6 }
+    { id: 'arbusto', name: 'Arbusto', r: .8, gold: 10 }, { id: 'flores', name: 'Canteiro de flores', r: 1, gold: 10 }, { id: 'pedras', name: 'Pedras', r: .9, gold: 5 },
+    { id: 'cerca', name: 'Cerca', r: 1.1, gold: 5 }, { id: 'cogumelos', name: 'Cogumelos', r: .8, gold: 10 }, { id: 'carvalho', name: 'Carvalho', r: 1.2, gold: 20 },
+    { id: 'pinheiro', name: 'Pinheiro', r: 1.1, gold: 20 }, { id: 'banco', name: 'Banco', r: 1, gold: 20 }, { id: 'poste', name: 'Poste de luz', r: .5, gold: 20 },
+    { id: 'cerejeira', name: 'Cerejeira', r: 1.2, brilhos: 4 }, { id: 'bandeira', name: 'Bandeira', r: .5, brilhos: 3 }, { id: 'cristal', name: 'Cristal', r: .8, brilhos: 5 }
   ]);
   const LIMITS = freeze({ decor: 60, walking: 8, levels: 3 });
   // Humor de 0 a 100. Nunca fica triste: sem visitas, só volta devagar até a saudade (`floor`).
@@ -106,7 +107,6 @@
   // ---------- ações (rules/game.js as junta às outras) ----------
   function actions(fail) {
     const pay = (state, amount, currency) => {
-      if (!SALE.open) fail('As compras do Santuário chegam em breve.');
       const missing = amount - state[currency];
       if (missing > 0) fail(currency === 'gold' ? `Faltam ${missing} de ouro para isso.` : `Faltam ${missing} Brilhos para isso.`);
       state[currency] -= amount;
@@ -201,7 +201,7 @@
     if (amount) for (const monster of state.monsters) addMood(state.sanctuary, monster.instanceId, amount, today);
   }
 
-  const api = { SALE, PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, landPrice, upgradePrice, actions, focused };
+  const api = { PRICES, BUILDINGS, STYLES, DECOR, LIMITS, MOOD, MOODS, LANDS, WATERS, PORTAL, defOf, isBuilding, openLands, depth, inWater, blockedBy, freeSpot, create, moodOf, moodName, petsLeft, walkers, landPrice, upgradePrice, actions, focused };
   root.MC2Sanctuary = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

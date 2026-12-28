@@ -106,8 +106,7 @@ const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa'
 const priceText = (amount, currency) => `${currency === 'gold' ? COIN : BRILHO}${amount}`;
 const missingText = (amount, currency) => { const missing = amount - App.state[currency]; return currency === 'gold' ? `Faltam ${missing} de ouro` : missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`; };
 const lacks = (amount, currency) => (App.state[currency] < amount ? `<small class="need">${missingText(amount, currency)}</small>` : '');
-const soonTag = '<span class="soon">Em breve</span>';
-const payFoot = (label, amount, currency, action, extra) => !Haven.SALE.open ? `<div class="sheet-foot"><p class="soon-note">${soonTag}</p></div>` : `<div class="sheet-foot">${App.state[currency] < amount ? `<p class="need">${missingText(amount, currency)}</p>` : ''}<button class="btn gold big" type="button" data-act="${action}" ${extra} ${App.state[currency] < amount ? 'disabled' : ''}><span>${label}</span> <span class="price">${priceText(amount, currency)}</span></button></div>`;
+const payFoot = (label, amount, currency, action, extra) => `<div class="sheet-foot">${App.state[currency] < amount ? `<p class="need">${missingText(amount, currency)}</p>` : ''}<button class="btn gold big" type="button" data-act="${action}" ${extra} ${App.state[currency] < amount ? 'disabled' : ''}><span>${label}</span> <span class="price">${priceText(amount, currency)}</span></button></div>`;
 
 // Uma construção: dá para ver todas as aparências antes de pagar. `see`: a que está sendo olhada.
 function buildingSheet({ what: kind, see }) {
@@ -158,16 +157,9 @@ function walkSheet() {
 
 // ---------- Loja ----------
 
-const shopPart = () => App.shop || (G.unlocked(App.state, 'shop') || !Haven.SALE.open ? 'itens' : 'santuario');
+const shopPart = () => App.shop || (G.unlocked(App.state, 'shop') ? 'itens' : 'santuario');
 const shopTabsHtml = () => `<div class="segmented" role="group" aria-label="Partes da Loja">${[['itens', 'Itens'], ['santuario', 'Santuário']].map(([part, label]) => `<button type="button" data-act="shop-part" data-part="${part}" aria-pressed="${shopPart() === part}">${label}</button>`).join('')}</div>`;
-// Antes de as compras abrirem: só o que vem por aí, sem preço e sem botão.
-function havenSoonHtml() {
-  const grid = (list, pic, land = false) => `<div class="haven-grid${land ? ' is-lands' : ''}">${list.map(entry => `<article class="haven-card is-soon${land ? ' is-land' : ''}">${land ? `<img src="${pic(entry.id)}" alt="">` : `<span class="haven-pic"><img src="${pic(entry.id)}" alt=""></span>`}<b>${esc(entry.name)}</b>${soonTag}</article>`).join('')}</div>`;
-  return `<div class="soon-banner"><b>Em breve</b><p>Construções, terrenos e enfeites para o seu Santuário estão a caminho.</p></div>
-    <h2>Construções</h2>${grid(Haven.BUILDINGS, havenPic)}<h2>Terrenos</h2>${grid(Haven.LANDS.filter(entry => entry.id !== 'inicio'), landPic, true)}<h2>Enfeites</h2>${grid(Haven.DECOR, havenPic)}`;
-}
 function havenShopHtml() {
-  if (!Haven.SALE.open) return havenSoonHtml();
   const { sanctuary } = App.state;
   const landPrice = Haven.landPrice(sanctuary);
   const decor = sanctuary.items.filter(item => !item.look);
@@ -325,13 +317,14 @@ const havenHandlers = {
   'haven-open'(data) { const item = buildingItem(data.kind); openSheet('construcao', { what: data.kind, see: data.next && item ? { level: item.level + 1, style: item.look.style } : null }); },
   'haven-see'(data) { App.sheet.see = { level: Number(data.level), style: data.style }; drawSheet(); },
   async 'haven-buy'(data) { const result = await act('sanctuary.buy', { kind: data.kind }); if (result) { render(); openSheet('comprado', { id: result.id }); } },
-  async 'haven-upgrade'(data) { changed(Number(data.id), await act('sanctuary.upgrade', { id: Number(data.id) }), 'Ficou mais bonito!'); },
-  async 'haven-style'(data) { changed(Number(data.id), await act('sanctuary.style', { id: Number(data.id), style: data.style }), 'Versão nova!'); },
+  async 'haven-upgrade'(data) { changed(Number(data.id), await act('sanctuary.upgrade', { id: Number(data.id) }), 'Ficou mais bonito!', 'coin'); },
+  async 'haven-style'(data) { changed(Number(data.id), await act('sanctuary.style', { id: Number(data.id), style: data.style }), 'Versão nova!', 'coin'); },
   async 'haven-look'(data) { changed(Number(data.id), await act('sanctuary.look', { id: Number(data.id), level: Number(data.level), style: data.style }), 'Aparência trocada.'); },
   async 'haven-land'(data) {
     if (!await act('sanctuary.land', { id: data.id })) return;
     App.view = 'santuario';
     if (App.sheet) closeSheet(); else { painted = ''; render(); }
+    Som.play('coin');
     toast('Terreno liberado!');
   },
   async 'haven-walk'(data) {
@@ -347,8 +340,9 @@ const havenHandlers = {
   }
 };
 // Depois de mudar uma construção: no Santuário, a janela fecha para a pessoa ver o resultado; na Loja, ela continua aberta.
-function changed(id, result, message) {
+function changed(id, result, message, sound) {
   if (!result) return;
+  if (sound) Som.play(sound);
   const item = havenItem(id);
   if (App.view === 'santuario' && item.placed && Grove.api) { closeSheet(); Grove.ready.then(() => { Grove.api?.mostrar(id); Grove.api?.brilhar(id); }); } else { App.sheet.see = null; render(); drawSheet(); }
   toast(message);

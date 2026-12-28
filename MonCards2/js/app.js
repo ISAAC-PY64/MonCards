@@ -250,12 +250,26 @@ function render() {
   paint();
   if (key && (!document.activeElement || document.activeElement === document.body)) refocus(key);
 }
+const VIEW_KEY = 'moncards2-aba';
+const RELOAD_KEY = 'moncards2-aba-hora';
+// Ao recarregar (atualização, ou o iPhone que fechou a página para liberar memória), a pessoa volta para a aba em que estava.
+// Duas recargas em menos de 20 segundos: abre em Focar, para uma tela com problema não prender ninguém.
+function viewBefore() {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0;
+    if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null;
+    sessionStorage.setItem(RELOAD_KEY, Date.now());
+    const view = sessionStorage.getItem(VIEW_KEY);
+    return Date.now() - last > 20000 && Object.hasOwn(VIEWS, view) ? view : null;
+  } catch { return null; }
+}
 function paint() {
   const state = G.newDay(App.state, context().today, C);
   const focusing = Boolean(state.focus || state.demoStartedAt);
   const onboarding = !state.demoDone;
   // A aba da Jornada volta no lugar em que a pessoa a deixou, neste aparelho.
   if (isWorld(App.view)) { App.world = App.view; try { localStorage.setItem('moncards2-mundo', App.world); } catch { /* abre no Santuário */ } }
+  try { sessionStorage.setItem(VIEW_KEY, App.view); } catch { /* ao recarregar, abre em Focar */ }
   document.documentElement.classList.toggle('is-focusing', focusing);
   document.body.classList.toggle('is-onboarding', onboarding);
   document.body.dataset.tour = '';
@@ -1510,6 +1524,7 @@ async function boot() {
   await firstImages().catch(() => {});
   // Na primeira vez, a Jornada abre no Santuário; depois, onde a pessoa a deixou.
   try { if (heard('tutorial') && localStorage.getItem('moncards2-mundo') === 'mapa') App.world = 'mapa'; } catch { /* fica no Santuário */ }
+  if (App.state.demoDone && !App.state.focus) App.view = viewBefore() || App.view;
   // Quem fechou o jogo antes de ver o tutorial volta para ele.
   if (App.state.hero && App.state.demoDone && !App.state.focus && !heard('tutorial')) App.view = 'santuario';
   render();

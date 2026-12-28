@@ -1112,26 +1112,26 @@ test('MonCards2: contas de antes abrem com tudo, e quem usava uma capa fica com 
   p.act('profile.set', { monster: 'Magmor', variant: '1' });
 });
 
-test('Santuário: enquanto os preços não são aprovados, nada pode ser comprado', () => {
-  assert.equal(Haven.SALE.open, false, 'só abre com o sim do dono para os preços');
-  const p = player().start();
-  Object.assign(p.state, { gold: 9999, brilhos: 999 });
-  p.state.sanctuary.items.push({ id: 90, kind: 'casa', x: 0, z: 0, turn: 0, placed: false, level: 1, styles: ['1'], look: { level: 1, style: '1' } });
-  for (const [action, payload] of [['buy', { kind: 'poco' }], ['buy', { kind: 'cristal' }], ['land', { id: 'campo' }], ['upgrade', { id: 90 }], ['style', { id: 90, style: '2' }]]) assert.throws(() => p.act(`sanctuary.${action}`, payload), /em breve/);
-  assert.deepEqual([p.state.gold, p.state.brilhos], [9999, 999]);
+test('Santuário: preços ao alcance, e Brilhos só para aparência', () => {
+  // Um dia com 30 minutos de foco: 15 de ouro, mais a missão do dia.
+  const day = G.focusCoins(30, 0) + require('../MonCards2/rules/numbers.js').missions.day.gold;
+  const first = Haven.BUILDINGS.map(item => item.price[0]);
+  assert.ok(Math.min(...first) <= 2 * day, 'a primeira construção sai em 2 dias, mesmo sem lutar');
+  for (const { id, price } of Haven.BUILDINGS) { assert.ok(price[0] < price[1] && price[1] < price[2], id); assert.ok(price[2] <= 12 * day, `${id}: nenhum passo leva mais de 12 dias`); }
+  assert.ok(Haven.DECOR.some(item => item.gold <= 5) && Haven.DECOR.every(item => Boolean(item.gold) !== Boolean(item.brilhos)));
+  assert.ok(Haven.DECOR.filter(item => item.gold).every(item => item.gold <= day), 'todo enfeite de ouro cabe num dia');
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'js/santuario.js'), 'utf8') + fs.readFileSync(path.join(root, 'rules/sanctuary.js'), 'utf8'), /em breve/i);
 });
 
-test('Santuário: comprar, colocar, aprimorar e trocar de aparência', t => {
-  Haven.SALE.open = true;
-  t.after(() => { Haven.SALE.open = false; });
+test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
   const p = player().start();
   const { sanctuary } = p.state;
   assert.deepEqual([sanctuary.lands, sanctuary.items.map(item => item.kind)], [[], ['carvalho']], 'começa só com o mato, o lago e uma árvore');
-  p.state.gold = 79;
+  p.state.gold = 49;
   assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /Faltam 1 de ouro/);
-  p.state.gold = 200;
+  p.state.gold = 130;
   const { id } = p.act('sanctuary.buy', { kind: 'poco' });
-  assert.equal(p.state.gold, 120);
+  assert.equal(p.state.gold, 80);
   const item = () => p.state.sanctuary.items.find(entry => entry.id === id);
   assert.equal(item().placed, false, 'fica guardado até a pessoa escolher o lugar');
   assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /já tem/);
@@ -1157,7 +1157,7 @@ test('Santuário: comprar, colocar, aprimorar e trocar de aparência', t => {
   p.act('sanctuary.store', { id });
   assert.equal(item().placed, false);
   p.state.gold = 1000;
-  for (const [index, land] of ['campo', 'bosque', 'cachoeira', 'jardim'].entries()) { const before = p.state.gold; p.act('sanctuary.land', { id: land }); assert.equal(before - p.state.gold, 100 * (index + 1)); }
+  for (const [index, land] of ['campo', 'bosque', 'cachoeira', 'jardim'].entries()) { const before = p.state.gold; p.act('sanctuary.land', { id: land }); assert.equal(before - p.state.gold, 80 + 40 * index); }
   assert.throws(() => p.act('sanctuary.land', { id: 'campo' }), /já é seu/);
 });
 

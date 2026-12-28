@@ -2,7 +2,7 @@
 // Atende só neste computador e recarrega a página quando um arquivo de MonCards2/ muda.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { watch } from 'node:fs';
+import { statSync, watch } from 'node:fs';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,7 +11,13 @@ const PORT = Number(process.env.PORT) || 8010;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 const pages = new Set();
 let timer;
-watch(join(root, 'MonCards2'), { recursive: true }, () => {
+// Só vale o que foi salvo de verdade: ao sincronizar, o OneDrive mexe nos arquivos sem mudar o conteúdo, e a página recarregava à toa.
+let latest = Date.now();
+watch(join(root, 'MonCards2'), { recursive: true }, (event, name) => {
+  let saved = 0;
+  try { const info = statSync(join(root, 'MonCards2', String(name))); if (info.isFile()) saved = info.mtimeMs; } catch { /* apagado ou trocado: o arquivo novo avisa */ }
+  if (saved <= latest) return;
+  latest = saved;
   clearTimeout(timer);
   timer = setTimeout(() => { for (const page of pages) page.write('data: mudou\n\n'); }, 700);
 });
