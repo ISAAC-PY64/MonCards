@@ -1176,14 +1176,14 @@ async function submitAccount(form) {
 
 // ---------- ferramentas de teste (só no modo local) ----------
 
-// Compara a nitidez do Santuário (mundo/src/s4tela.js).
+// Compara a nitidez da Jornada, das lutas e do Santuário (mundo/src/1base.js).
 const SHARP = { nitido: 'Imagem: nítida', medio: 'Imagem: média', pixel: 'Imagem: pixelada' };
 const sharpness = () => stored('moncards2-nitidez') || 'nitido';
 function devSheet() {
   const { state } = App;
   return `${closeButton}<header class="sheet-head"><small>Só nesta versão</small><h2>Testes</h2></header>
     <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="santuario">Santuário completo</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
-    <h3>Santuário</h3><button class="btn" type="button" data-dev="sharp">${SHARP[sharpness()]}</button>
+    <h3>Mundo em 3D</h3><button class="btn" type="button" data-dev="sharp">${SHARP[sharpness()]}</button>
     <h3>Pular</h3><button class="btn" type="button" data-dev="start" ${state.demoDone ? 'disabled' : ''}>Pular todo o começo</button>${state.demoDone ? '<p class="muted">Você já passou do começo. Para ver de novo, recomece.</p>' : ''}<button class="btn" type="button" data-dev="talks">Não mostrar mais conversas</button>
     <h3>Tempo</h3><button class="btn" type="button" data-dev="day">Avançar 1 dia</button><button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
     <h3>Ir para uma parada</h3><p class="muted">Monta uma equipe parecida com a de quem chega lá focando 45 minutos por dia. Troca o seu progresso atual.</p>
@@ -1215,7 +1215,7 @@ async function devAction(name, id) {
   if (name === 'focus-end') { state.focus.startedAt = nowMs() - state.focus.minutes * 60000; save(); return finishFocus(); }
   if (name === 'train') { const result = await act('stop.training', { stop: id }); if (result) openSheet('treinado', result); return; }
   if (name === 'arrive') { if (Jornada.going !== null) Jornada.api?.ir(Jornada.going, true); return; }
-  if (name === 'sharp') { const all = Object.keys(SHARP); store('moncards2-nitidez', all[(all.indexOf(sharpness()) + 1) % all.length]); App.view = 'santuario'; restartGrove(); return drawSheet(); }
+  if (name === 'sharp') { const all = Object.keys(SHARP); store('moncards2-nitidez', all[(all.indexOf(sharpness()) + 1) % all.length]); endGrove(); restartWorld(); return drawSheet(); }
   if (name === 'start') return skipStart();
   if (name === 'talks') {
     state.talks = [...G.TALKS]; save();

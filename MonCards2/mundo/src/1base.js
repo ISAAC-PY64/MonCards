@@ -1,4 +1,9 @@
 /* ===== 1. BASE: sorteio, ruído, estrada e terreno ===== */
+/* Nitidez: quantos pixels tem o lado menor da tela, na Jornada, nas lutas e no Santuário. 'pixel' é o visual antigo (380, ampliado em
+   quadradinhos); os outros são lisos. A escolha só existe na versão de teste. No aparelho com dificuldade, aliviar() desce até os
+   mesmos pixels do visual antigo. */
+const NITIDEZ = (() => { try { return localStorage.getItem('moncards2-nitidez') || 'nitido'; } catch { return 'nitido'; } })(), LISO = NITIDEZ !== 'pixel';
+const LADO = !LISO ? 380 : NITIDEZ === 'medio' ? 560 : Math.max(380, Math.min(LEVE ? 760 : 1080, Math.min(screen.width, screen.height) * devicePixelRatio)), MINIMO = 380 * .72 / LADO;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };

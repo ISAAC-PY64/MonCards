@@ -3,10 +3,6 @@
 const FORA = (() => { try { return window.parent !== window && window.parent.MC2Santuario || {}; } catch { return {}; } })();
 function avisar(nome, ...dados) { try { FORA[nome]?.(...dados); } catch (erro) { console.error(erro); } }
 const telaEl = document.getElementById('tela'), veuEl = document.getElementById('veu'), marcasEl = document.getElementById('marcas');
-/* Nitidez: quantos pixels tem o lado menor da tela. 'pixel' é o visual da Jornada (380, ampliado em quadradinhos); os outros são
-   lisos. A escolha só existe na versão de teste. No aparelho com dificuldade, aliviar() desce até os mesmos pixels da Jornada. */
-const NITIDEZ = (() => { try { return localStorage.getItem('moncards2-nitidez') || 'nitido'; } catch { return 'nitido'; } })(), LISO = NITIDEZ !== 'pixel';
-const LADO = !LISO ? 380 : NITIDEZ === 'medio' ? 560 : Math.max(380, Math.min(LEVE ? 760 : 1080, Math.min(screen.width, screen.height) * devicePixelRatio)), MINIMO = 380 * .72 / LADO;
 if (LISO) telaEl.style.imageRendering = 'auto';
 const Rz = new THREE.WebGLRenderer({ canvas: telaEl, antialias: LISO, powerPreference: 'high-performance' }); Rz.shadowMap.enabled = true; Rz.shadowMap.type = LEVE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; Rz.shadowMap.autoUpdate = !LEVE;
 let escala = 1, poupando = false;
@@ -56,7 +52,7 @@ let ligado = false, ant = 0, soma = 0, qt = 0, impar = false;
 function desenhar() { if (LEVE && !poupando && (impar = !impar)) Rz.shadowMap.needsUpdate = true; Rz.render(cena, camera); }
 function laco(ms) {
   if (!ligado) return; requestAnimationFrame(laco); if (document.hidden || !pronto) { ant = ms; return; } const passou = ms - ant, minimo = estado.v || dedo || mao ? 15 : 31; if (passou < minimo) return; ant = ms; const dt = Math.min(.05, passou / 1000); seguirDedo(); toqueV = Math.min(1, toqueV + dt * 1.8); toqueM.visible = toqueV < 1; toqueM.scale.setScalar(1 + toqueV * .9); toqueM.material.opacity = 1 - toqueV; passo(dt); desenhar();
-  if (minimo === 15 && passou < 400) { soma += passou; if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
+  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
 }
 function aliviar() { if (escala > MINIMO + .03) { escala = Math.max(MINIMO, escala - .14); tamanho(); return; } if (!LEVE) return avisar('pesado'); if (poupando) return; poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
 let fila = Promise.resolve();

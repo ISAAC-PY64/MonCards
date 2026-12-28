@@ -2,8 +2,8 @@
    Esta página roda dentro do jogo (js/jornada.js). Ela só mostra o mundo e avisa o que a pessoa fez; não guarda progresso nem decide nada. */
 const FORA = (() => { try { return window.parent !== window && window.parent.MC2Mundo || {}; } catch { return {}; } })(), avisar = (nome, ...dados) => { try { FORA[nome]?.(...dados); } catch (erro) { console.error(erro); } };
 const telaEl = document.getElementById('tela'), veuEl = document.getElementById('veu');
-/* o mundo é desenhado com poucos pixels de propósito: é o visual aprovado e também o que deixa leve */
-const LADO = 380, Rz = new THREE.WebGLRenderer({ canvas: telaEl, antialias: false, powerPreference: 'high-performance' });
+if (LISO) telaEl.style.imageRendering = 'auto';
+const Rz = new THREE.WebGLRenderer({ canvas: telaEl, antialias: LISO, powerPreference: 'high-performance' });
 Rz.shadowMap.enabled = true; Rz.shadowMap.type = LEVE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; Rz.shadowMap.autoUpdate = !LEVE;
 let escala = 1, poupando = false;
 function tamanho() { const w = innerWidth, h = innerHeight; if (!w || !h) return; Rz.setPixelRatio(LADO * escala / Math.min(w, h)); Rz.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const id in nomes) nomes[id].larg = 0; primeira = true; }
@@ -30,11 +30,11 @@ function laco(ms) {
   if (!ligado) return; requestAnimationFrame(laco); if (document.hidden || regiaoPronta < 0 || ocupado) { ant = ms; return; }
   const passou = ms - ant, minimo = luta || estado.rota.length || estado.v ? 15 : 31; if (passou < minimo) return; ant = ms; if (festa) { festa = false; festejar(); }
   if (luta) passoLuta(Math.min(.1, passou / 1000)); else passo(Math.min(.05, passou / 1000)); desenhar();
-  if (minimo === 15 && passou < 400) { soma += passou; if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
+  if (minimo === 15 && passou < 400) { soma += Math.min(passou, 60); /* uma engasgada ao carregar não conta como lentidão */ if (++qt >= 45) { const m = soma / qt; soma = qt = 0; if (m > 26) aliviar(); } }
 }
 /* aparelho com dificuldade: primeiro menos pixels, depois sem sombras e contornos de longe; no modo completo, pede ao jogo o modo leve */
 function aliviar() {
-  if (escala > .75) { escala = Math.max(.72, escala - .14); tamanho(); return; } if (!LEVE) { if (luta) pesou = true; else avisar('pesado'); return; } if (poupando) return;
+  if (escala > MINIMO + .03) { escala = Math.max(MINIMO, escala - .14); tamanho(); return; } if (!LEVE) { if (luta) pesou = true; else avisar('pesado'); return; } if (poupando) return;
   poupando = true; Rz.shadowMap.enabled = false; sol.castShadow = false; cena.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
 }
 const mundoApi = {
