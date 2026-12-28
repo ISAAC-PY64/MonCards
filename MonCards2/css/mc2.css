@@ -68,23 +68,19 @@ html:has(.mc2) { scroll-padding: calc(72px + env(safe-area-inset-top, 0px)) 0 ca
 .mc2[data-view="mapa"] { background: linear-gradient(90deg, #041a35, #0a3563 30% 70%, #041a35); }
 .map-roads { position: absolute; inset: 0; width: 100%; height: 100%; } .map-roads path { fill: none; stroke: #7a4a0e; stroke-width: 10; stroke-dasharray: 1 26; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
 .map-part { position: absolute; z-index: 1; left: 50%; margin: 0; padding: 8px 26px; background: #06284d; color: var(--gold-light) !important; font-size: 25px !important; text-align: center; transform: translate(-50%, -50%); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); white-space: nowrap; } .map-part small { display: block; color: var(--muted); font: 700 13px/1.2 var(--body); text-transform: none; }
-.node { position: absolute; z-index: 2; width: clamp(46px, 13.4cqw, 74px); height: clamp(46px, 13.4cqw, 74px); padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; color: #06284d; transform: translate(-50%, -50%); cursor: pointer; }
-.node-face { display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; border: 1px solid var(--node-edge, #5c3a05); border-radius: 50%; box-sizing: border-box; }
-.node-face .icon { width: 36px; height: 36px; } .node-face img { width: 88%; height: 88%; object-fit: contain; }
-.node--boss { width: clamp(70px, 20cqw, 112px); height: clamp(70px, 20cqw, 112px); } .node-crown { position: absolute; top: -22px; left: 50%; color: #7a4a00; transform: translateX(-50%); } .node-crown .icon { width: 44px; height: 44px; fill: #ffd66f; }
+/* Moldura das paradas: arte do dono (art/moldura-parada.webp, 320 x 311). */
+.node { position: absolute; z-index: 2; width: clamp(46px, 14.6cqw, 88px); height: auto; aspect-ratio: 320 / 311; padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; color: #06284d; transform: translate(-50%, -50%); cursor: pointer; }
+.node-face { display: grid; width: 100%; height: 100%; place-items: center; }
+.node::after { position: absolute; inset: -3px; content: ""; } /* área de toque */ .node-face > * { grid-area: 1 / 1; } .node-face .icon { width: 36px; height: 36px; } .node-face img { width: 62%; height: 60%; object-fit: contain; } .node .node-face .node-frame { width: 100%; height: 100%; }
+.node--boss { width: clamp(66px, 21.5cqw, 130px); } .node-crown { position: absolute; top: -22px; left: 50%; color: #7a4a00; transform: translateX(-50%); } .node-crown .icon { width: 44px; height: 44px; fill: #ffd66f; }
 .unknown { display: grid; place-items: center; font-size: 52px; line-height: 1; } .unknown img { width: auto !important; height: 1em !important; }
 .is-locked .node-face img { filter: grayscale(1) brightness(.8); }
-/* Contorno fino, na cor do próprio círculo, bem escura. */
-.node--story { --node-edge: #17375c; } .node--boss { --node-edge: #3d0811; } .node.is-done { --node-edge: #0b3a24; } .node.is-locked { --node-edge: #161d29; }
-/* Fundo meio transparente, com o mapa aparecendo por baixo. A cor diz se está aberta, vencida ou fechada. */
-.node .node-face { background: #ffd66f8c; } .node.node--story .node-face { background: #a9cdf38c; } .node.node--boss .node-face { background: #b0353e8c; } .node.is-done .node-face { background: #2e8f5c8c; } .node.is-locked .node-face { background: #2c384c8c; }
-.node:is(.node--fight, .node--tournament) .node-face img { width: 62%; height: 62%; } .node--story .node-face img { width: 70%; height: 70%; } .node--training .node-face img { width: 72%; height: 72%; }
 .node-badge { position: absolute; right: -5px; bottom: -5px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #14573a; color: #fff; } .node-badge .icon { width: 18px; height: 18px; stroke-width: 3; } .node-badge.is-lock { background: #38445a; } .node-badge.is-platinum { background: #06284d; font-size: 19px; }
 .pips { position: absolute; bottom: -20px; left: 50%; display: flex; gap: 4px; transform: translateX(-50%); } .pips i { width: 13px; height: 13px; border: 2px solid #06284d; border-radius: 50%; background: #fdf6e6; box-sizing: border-box; } .pips .on { background: #2e8f5c; }
 .node-route { position: absolute; top: 50%; width: min-content; padding: 4px 8px; background: #06284d; color: var(--cream); font: 700 13px/1.1 var(--body); transform: translateY(-50%); } .node-route.is-right { left: calc(100% + 6px); text-align: left; } .node-route.is-left { right: calc(100% + 6px); text-align: right; }
 .node[data-stop="30"] .node-route { top: 118%; }
-.node.is-current::before { position: absolute; inset: -13px; border: 4px solid #fff6cf; border-radius: 50%; content: ""; animation: node-pulse 1.7s ease-in-out infinite; } @keyframes node-pulse { 50% { opacity: .25; transform: scale(1.12); } }
-.node:focus-visible { outline: 4px solid #fff; outline-offset: 8px; border-radius: 50%; }
+.node.is-current::before { position: absolute; inset: -9px; z-index: -1; background: #fff6cf; mask: url("../art/moldura-parada.webp") 50% / 100% 100% no-repeat; -webkit-mask: url("../art/moldura-parada.webp") 50% / 100% 100% no-repeat; content: ""; animation: node-pulse 1.7s ease-in-out infinite; } @keyframes node-pulse { 50% { opacity: .25; transform: scale(1.12); } }
+.node:focus-visible { outline: 4px solid #fff; outline-offset: 8px; border-radius: 12px; }
 @media (max-width: 600px) { .node-face .icon { width: 26px; height: 26px; } .node-crown { top: -17px; } .node-crown .icon { width: 34px; height: 34px; } .unknown { font-size: 40px; } .node-badge { width: 22px; height: 22px; } .node-badge .icon { width: 14px; height: 14px; } .node .pips { bottom: -15px; } .node .pips i { width: 11px; height: 11px; } .map-part { font-size: 20px !important; padding: 6px 18px; } }
 
 /* portal para o próximo mundo */

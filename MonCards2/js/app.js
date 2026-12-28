@@ -530,6 +530,7 @@ function mapHtml() {
 
 // Desenhos do mapa, artes do dono com fundo transparente.
 const mapArt = name => `<img src="../MonCards2/art/${name}.webp" alt="">`;
+const FRAME = '<img class="node-frame" src="../MonCards2/art/moldura-parada.webp" alt="">';
 const UNKNOWN = `<span class="unknown">${mapArt('interrogacao')}</span>`;
 
 function nodeHtml(stop, current) {
@@ -547,7 +548,7 @@ function nodeHtml(stop, current) {
   const badge = progress.platinum ? `<span class="node-badge is-platinum">${GEM}</span>` : progress.done ? `<span class="node-badge">${icon('check')}</span>` : open ? '' : `<span class="node-badge is-lock">${icon('lock')}</span>`;
   const label = `${stop.id ? `Parada ${stop.id}: ` : ''}${KIND_NAMES[stop.kind]}${progress.done ? ', concluída' : open ? ', aberta' : ', fechada'}`;
   return `<button type="button" class="node node--${stop.kind}${stop.kind === 'tournament' ? ' node--boss' : ''} ${status}${current?.id === stop.id ? ' is-current' : ''}" style="left:${place.x}%;top:${topOf(place.y)}" data-stop="${stop.id}" aria-label="${label}">
-    <span class="node-face">${picture}</span>${badge}${pips}${boss ? `<span class="node-crown">${icon('crown')}</span>` : ''}${ROUTE_NAMES[stop.route] && ![19, 31].includes(stop.id) ? `<small class="node-route${place.x > 50 ? ' is-right' : ' is-left'}">${ROUTE_NAMES[stop.route]}</small>` : ''}</button>`;
+    <span class="node-face">${FRAME}${picture}</span>${badge}${pips}${boss ? `<span class="node-crown">${icon('crown')}</span>` : ''}${ROUTE_NAMES[stop.route] && ![19, 31].includes(stop.id) ? `<small class="node-route${place.x > 50 ? ' is-right' : ' is-left'}">${ROUTE_NAMES[stop.route]}</small>` : ''}</button>`;
 }
 
 function scrollToCurrent(smooth = true) {
