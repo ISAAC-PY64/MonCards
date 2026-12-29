@@ -163,7 +163,7 @@
     "Bronti",
     "../MonCards2/mundo/{}?v={}{}",
     "../MonCards2/art/santuario/{}{}.webp",
-    "../MonCards2/art/santuario/terra-{}.webp",
+    "../MonCards2/art/santuario/terra-{}.webp?v=2",
     "circle(26px at {}px {}px)",
     "circle(150vmax at {}px {}px)",
     "cubic-bezier(.5,0,.8,.5)",

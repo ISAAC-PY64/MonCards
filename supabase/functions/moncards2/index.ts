@@ -9,6 +9,7 @@ import '../_shared/moncards2/numbers.js';
 import '../_shared/moncards2/engine.js';
 import '../_shared/moncards2/live.js';
 import '../_shared/moncards2/goals.js';
+import '../_shared/moncards2/rooms.js';
 import '../_shared/moncards2/sanctuary.js';
 import '../_shared/moncards2/game.js';
 import '../_shared/moncards2/notices.js';

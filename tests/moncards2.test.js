@@ -579,7 +579,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/presenca', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/presenca', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'rules/rooms', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));
@@ -1200,7 +1200,7 @@ test('Santuário: preços ao alcance, e Brilhos só para aparência', () => {
 test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
   const p = player().start();
   const { sanctuary } = p.state;
-  assert.deepEqual([sanctuary.lands, sanctuary.items.map(item => item.kind)], [[], ['carvalho']], 'começa só com o mato, o lago e uma árvore');
+  assert.deepEqual([sanctuary.lands, sanctuary.items.map(item => item.kind)], [[], ['carvalho', 'casa']], 'começa com o mato, o lago, uma árvore e a Casa');
   p.state.gold = 49;
   assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /Faltam 1 de ouro/);
   p.state.gold = 130;
@@ -1210,13 +1210,13 @@ test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
   assert.equal(item().placed, false, 'fica guardado até a pessoa escolher o lugar');
   assert.throws(() => p.act('sanctuary.buy', { kind: 'poco' }), /já tem/);
   assert.throws(() => p.act('sanctuary.buy', { kind: 'constructor' }), /não está à venda/);
-  for (const [x, z, why] of [[40, 0, 'mato'], [7.4, -5.6, 'agua'], [-4.6, -9.4, 'portal'], [-9, 2.5, 'objeto']]) {
+  for (const [x, z, why] of [[40, 0, 'mato'], [7.4, -5.6, 'agua'], [-4.6, -9.4, 'portal'], [-9, 2.5, 'arvore']]) {
     assert.equal(Haven.blockedBy(p.state.sanctuary, 'poco', x, z, id), why);
     assert.throws(() => p.act('sanctuary.place', { id, x, z, turn: 0 }), /não cabe/);
   }
   for (const bad of [{ x: NaN, z: 0, turn: 0 }, { x: '3', z: 0, turn: 0 }, { x: 0, z: 0, turn: 8 }]) assert.throws(() => p.act('sanctuary.place', { id, ...bad }), /outro lugar/);
-  p.act('sanctuary.place', { id, x: 3, z: 5, turn: 2 });
-  assert.deepEqual([item().x, item().z, item().turn, item().placed], [3, 5, 2, true]);
+  p.act('sanctuary.place', { id, x: -1, z: 5, turn: 2 });
+  assert.deepEqual([item().x, item().z, item().turn, item().placed], [-1, 5, 2, true]);
   assert.throws(() => p.act('sanctuary.look', { id, level: 2, style: '1' }), /ainda não tem/);
   p.act('sanctuary.upgrade', { id });
   assert.deepEqual([p.state.gold, item().level, item().look], [0, 2, { level: 2, style: '1' }]);
@@ -1235,7 +1235,152 @@ test('Santuário: comprar, colocar, aprimorar e trocar de aparência', () => {
   assert.throws(() => p.act('sanctuary.land', { id: 'campo' }), /já é seu/);
 });
 
-test('Santuário: humor, passeio e contas antigas', () => {
+test('Santuário: a grade encaixa as cercas e as árvores ficam longe das construções', () => {
+  const grove = { lands: [], items: [] };
+  const put = (kind, x, z, turn = 0) => {
+    const spot = Haven.snap(grove, kind, x, z, turn);
+    assert.equal(Haven.blockedBy(grove, kind, spot.x, spot.z, null, turn), null, `${kind} em ${spot.x}, ${spot.z}`);
+    grove.items.push({ id: grove.items.length + 1, kind, ...spot, turn, placed: true });
+    return grove.items.at(-1);
+  };
+  const touch = (a, b) => Haven.fenceEnds(a).some(([x, z]) => Haven.fenceEnds(b).some(([X, Z]) => Math.hypot(x - X, z - Z) < .01));
+  const first = put('cerca', 0.3, 5.2);
+  assert.deepEqual([first.x, first.z], [0, 5]);
+  const second = put('cerca', 2.4, 4.7);
+  const corner = put('cerca', 3.3, 6.4, 2);
+  const slope = put('cerca', -1.7, 5.8, 1);
+  assert.ok(touch(first, second) && touch(second, corner) && touch(first, slope), 'reta, canto e diagonal se encontram nas pontas');
+  assert.equal(Haven.blockedBy(grove, 'cerca', 1, 5), 'objeto', 'uma cerca não fica em cima da outra');
+  // Cercas antigas, fora da grade, também puxam a nova.
+  grove.items = [{ id: 1, kind: 'cerca', x: -.4, z: 5.3, turn: 0, placed: true }];
+  assert.ok(touch(grove.items[0], put('cerca', 1.9, 5)));
+  grove.items = [{ id: 1, kind: 'casa', x: 0, z: 3, turn: 0, placed: true }];
+  assert.equal(Haven.blockedBy(grove, 'carvalho', -5, 3), 'arvore');
+  assert.equal(Haven.blockedBy(grove, 'carvalho', -6, 3), null);
+  grove.items[0].z = 0;
+  assert.equal(Haven.blockedBy(grove, 'carvalho', 0, 8), 'arvore', 'na frente, a copa cobriria a construção');
+  assert.equal(Haven.blockedBy(grove, 'carvalho', 0, 9), null);
+  // Mesmo só com a Clareira, as 7 construções cabem juntas.
+  grove.items = [];
+  for (const { id } of [...Haven.BUILDINGS].reverse()) { const spot = Haven.freeSpot(grove, id, 0, 1); assert.ok(spot, id); put(id, spot.x, spot.z); }
+});
+
+// O chão do Santuário em 3D, sem o desenho: só as regras de por onde se anda.
+function groundOf(sanctuary) {
+  const vm = require('node:vm');
+  const box = vm.createContext({ MC2Sanctuary: Haven, console });
+  vm.runInContext(`const S = MC2Sanctuary, san = ${JSON.stringify(sanctuary)}, troncos = [[-6.8, -9.6, 1.15], [-2.4, -9.6, 1.15], [-4.6, -10, 1.15]];
+    const dentro = (x, z) => S.depth(san.lands, x, z), aguaE = (w, x, z) => Math.hypot((x - w.x) / w.a, (z - w.z) / w.b) + Math.sin(x * 1.1 + z * .9) * .05;
+    ${fs.readFileSync(path.join(root, 'mundo/src/s3caminho.js'), 'utf8')}
+    obst = [...troncos]; for (const i of san.items) if (i.placed) obst.push(...pisoDe(i)); refazerMalha();
+    globalThis.api = { ilhasDe, soltar, espacoEm, caminhoAte, caminhar, rumoDaRota, empurrar, celulaPerto, malha };`, box);
+  return box.api;
+}
+
+test('Santuário: ninguém fica preso, e todo caminho chega ao fim', () => {
+  let seed = 77;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const kinds = [...Haven.BUILDINGS.map(item => item.id), ...Haven.DECOR.map(item => item.id), 'cerca', 'cerca', 'carvalho'];
+  let walks = 0;
+  for (let round = 0; round < 7; round++) {
+    const lands = ['campo', 'bosque', 'cachoeira', 'jardim'].slice(0, round % 5);
+    const sanctuary = { lands, items: [] };
+    const area = [{ x: 0, z: 0, r: 15 }, ...Haven.LANDS.filter(land => lands.includes(land.id))];
+    for (let i = 0; i < 30 + lands.length * 25; i++) {
+      const kind = i < 7 ? kinds[6 - i] : kinds[7 + Math.floor(random() * (kinds.length - 7))];
+      const land = area[Math.floor(random() * area.length)];
+      const turn = Math.floor(random() * 8);
+      const spot = Haven.freeSpot(sanctuary, kind, land.x + (random() * 2 - 1) * land.r, land.z + (random() * 2 - 1) * land.r, null, turn);
+      if (spot) sanctuary.items.push({ id: i + 1, kind, ...spot, turn, placed: true, ...(i < 7 ? { look: { level: 1 + (round + i) % 3, style: '1' } } : {}) });
+    }
+    const ground = groundOf(sanctuary);
+    for (const [size, swims] of [[.5, false], [.4, false], [.75, false], [1.1, false], [.8, true], [1.1, true]]) for (let i = 0; i < 5; i++) {
+      // Começa em qualquer lugar, até dentro de uma construção.
+      const land = area[Math.floor(random() * area.length)];
+      const body = { x: land.x + (random() * 2 - 1) * land.r * .8, z: land.z + (random() * 2 - 1) * land.r * .8 };
+      ground.soltar(body, size, swims);
+      assert.ok(ground.espacoEm(body.x, body.z, swims) >= size - .06, 'depois de solto, cabe onde está');
+      const goal = { x: land.x + (random() * 2 - 1) * land.r, z: land.z + (random() * 2 - 1) * land.r };
+      const route = ground.caminhoAte(body, goal.x, goal.z, .1, size, swims);
+      assert.ok(route, `corpo ${size} preso em ${body.x.toFixed(1)}, ${body.z.toFixed(1)}`);
+      const end = route.pontos.at(-1);
+      if (!end) continue;
+      body.rota = route.pontos;
+      let steps = 0;
+      for (let way; (way = ground.rumoDaRota(body, size, swims)) && steps < 4000; steps++) {
+        ground.caminhar(body, way.dx, way.dz, Math.min(way.perna, .11), size, swims);
+        assert.ok(ground.espacoEm(body.x, body.z, swims) >= size - .34, 'nunca entra onde não cabe');
+      }
+      assert.ok(Math.hypot(end[0] - body.x, end[1] - body.z) < .15, `corpo ${size} parou no meio do caminho, Santuário ${round}: ${[body.x, body.z, ...end].map(v => v.toFixed(2))}`);
+      walks++;
+    }
+  }
+  assert.ok(walks > 150);
+  // Com os 5 terrenos vazios, o herói chega a todos, ao portal e às margens; e quem é de Água entra no lago.
+  const open = groundOf({ lands: ['campo', 'bosque', 'cachoeira', 'jardim'], items: [] });
+  for (const { x, z } of [...Haven.LANDS, { x: Haven.PORTAL.x + .4, z: Haven.PORTAL.z + 3.3 }]) assert.ok(open.caminhoAte({ x: 0, z: 4 }, x, z, .1, .5, false).resto < .7);
+  const [lake] = Haven.WATERS;
+  assert.equal(open.caminhoAte({ x: 0, z: 4 }, lake.x, lake.z, .1, 1.1, true).resto, 0);
+  assert.ok(open.caminhoAte({ x: 0, z: 4 }, lake.x, lake.z, .1, 1.1, false).resto > 3, 'os outros param na margem');
+});
+
+test('Santuário: todos têm uma Casa vazia, e a compra já sai no lugar escolhido', () => {
+  const Rooms = require('../MonCards2/rules/rooms.js');
+  const p = player().start();
+  const home = p.state.sanctuary.items.find(item => item.kind === 'casa');
+  assert.deepEqual([home.placed, home.level, home.styles, Haven.blockedBy(p.state.sanctuary, 'casa', home.x, home.z, home.id)], [true, 1, ['1'], null]);
+  assert.deepEqual(Rooms.inRoom(p.state.sanctuary, 'casa'), [], 'começa sem nada dentro');
+  // Conta antiga sem Casa recebe uma, só uma vez; quem já tinha fica com a sua.
+  const old = JSON.parse(JSON.stringify(p.state));
+  old.sanctuary = { lands: [], next: 9, items: [{ id: 3, kind: 'poco', x: 6, z: 3, turn: 0, placed: true, level: 1, styles: ['1'], look: { level: 1, style: '1' } }], walk: null, mood: {} };
+  const once = G.upgradeState(old, data);
+  assert.equal(once.sanctuary.items.filter(item => item.kind === 'casa' && item.placed).length, 1);
+  assert.deepEqual(G.upgradeState(once, data).sanctuary, once.sanctuary);
+  // Comprar no lugar: só cobra se couber.
+  p.state.gold = 20;
+  assert.throws(() => p.act('sanctuary.buy', { kind: 'cerca', x: home.x, z: home.z, turn: 0 }), /não cabe/);
+  assert.throws(() => p.act('sanctuary.buy', { kind: 'cerca', x: 0, z: 0, turn: 9 }), /outro lugar/);
+  assert.equal(p.state.gold, 20);
+  for (const x of [-4, -2]) p.act('sanctuary.buy', { kind: 'cerca', x, z: 0, turn: 0 });
+  assert.deepEqual([p.state.gold, p.state.sanctuary.items.filter(item => item.kind === 'cerca' && item.placed).length], [10, 2]);
+});
+
+test('Interiores: móveis, porta e estradas', () => {
+  const Rooms = require('../MonCards2/rules/rooms.js');
+  const p = player().start();
+  p.state.gold = 200;
+  const put = { room: 'casa', kind: 'm-cadeira', x: 2, z: 0, turn: 0 };
+  assert.throws(() => p.act('room.buy', { ...put, room: 'moinho' }), /não está aberto/);
+  assert.throws(() => p.act('room.buy', { ...put, x: 0, z: 4.5 }), /não cabe/, 'a entrada fica livre');
+  assert.throws(() => p.act('room.buy', { ...put, turn: 1 }), /outro lugar/);
+  assert.throws(() => p.act('room.buy', { kind: 'constructor' }), /não está à venda/);
+  assert.equal(p.state.gold, 200);
+  const { id } = p.act('room.buy', put);
+  assert.equal(p.state.gold, 190);
+  assert.throws(() => p.act('room.buy', put), /não cabe/);
+  p.act('room.place', { ...put, id, x: -2, turn: 2 });
+  p.act('room.store', { id });
+  assert.equal(p.state.sanctuary.furniture.find(item => item.id === id).room, null);
+  // Todo móvel cabe em todo cômodo vazio, tem retrato e um preço só.
+  for (const { id: room } of Rooms.ROOMS) for (const { id: kind } of Rooms.FURNITURE) assert.ok(Rooms.freeSpot({ furniture: [] }, room, kind), `${kind} em ${room}`);
+  for (const item of Rooms.FURNITURE) { assert.ok(fs.existsSync(path.join(root, 'art/santuario', `${item.id}.webp`)), item.id); assert.notEqual(Boolean(item.gold), Boolean(item.brilhos)); }
+  // A porta: fecha, abre e aceita só o que existe.
+  p.act('room.door', { room: 'casa', shut: true });
+  p.act('room.door', { room: 'casa', shut: true });
+  assert.deepEqual(p.state.sanctuary.shut, ['casa']);
+  p.act('room.door', { room: 'casa', shut: false });
+  assert.deepEqual(p.state.sanctuary.shut, []);
+  for (const bad of [{ room: 'moinho', shut: true }, { room: 'casa', shut: 1 }, { room: null, shut: true }]) assert.throws(() => p.act('room.door', bad), /não está aberto/);
+  // Estradas: de graça; o que não cabe é ignorado, e o que é inválido é recusado.
+  p.act('sanctuary.roads', { cells: [[0, 5, 'terra'], [1, 5, 'pedra'], [7, -6, 'terra'], [50, 50, 'terra']] });
+  assert.deepEqual(p.state.sanctuary.roads, { '0,5': 'terra', '1,5': 'pedra' });
+  p.act('sanctuary.roads', { cells: [[0, 5, null], [1, 5, 'tabua']] });
+  assert.deepEqual(p.state.sanctuary.roads, { '1,5': 'tabua' });
+  for (const cells of [[], 'x', [[.5, 1, 'terra']], [[0, 1, 'constructor']], [['__proto__', 1, 'terra']]]) assert.throws(() => p.act('sanctuary.roads', { cells }), /outro lugar/);
+  assert.equal(p.state.gold, 190);
+});
+
+test('Santuário: humor, quem mora lá e contas antigas', () => {
   const p = player().start();
   const [monster] = p.state.monsters;
   const mood = () => Haven.moodOf(p.state.sanctuary, monster.instanceId, p.ctx().today);
@@ -1244,13 +1389,14 @@ test('Santuário: humor, passeio e contas antigas', () => {
   assert.equal(mood(), 84, 'só os 3 primeiros carinhos do dia contam');
   assert.equal(Haven.moodOf(p.state.sanctuary, monster.instanceId, '2099-01-01'), Haven.MOOD.floor);
   assert.throws(() => p.act('sanctuary.pet', { id: 'de-outra-pessoa' }), /não encontrado/);
-  assert.throws(() => p.act('sanctuary.walk', { ids: Array(5).fill(monster.instanceId) }), /Até 4/);
-  // O tamanho do Santuário decide quantos passeiam: 4 no começo, mais 1 por terreno. Quem não cabe volta depois.
+  // O tamanho do Santuário decide quantos cabem: 4 no começo, mais 1 por terreno. A equipe entra primeiro; a escolha antiga (`walk`) não vale mais.
   const many = JSON.parse(JSON.stringify(p.state));
   many.monsters = Array.from({ length: 10 }, (_, index) => ({ ...many.monsters[0], instanceId: `m${index}` }));
-  for (const walk of [null, many.monsters.map(item => item.instanceId)]) for (const lands of [[], ['campo'], ['campo', 'bosque', 'cachoeira', 'jardim']]) assert.equal(Haven.walkers({ ...many, sanctuary: { ...many.sanctuary, walk, lands } }).length, 4 + lands.length);
-  p.act('sanctuary.walk', { ids: [] });
-  assert.deepEqual(Haven.walkers(p.state), []);
+  for (const lands of [[], ['campo'], ['campo', 'bosque', 'cachoeira', 'jardim']]) assert.equal(Haven.walkers({ ...many, sanctuary: { ...many.sanctuary, lands } }).length, 4 + lands.length);
+  many.team = ['m9'];
+  assert.equal(Haven.walkers(many)[0].instanceId, 'm9');
+  many.sanctuary.walk = [];
+  assert.equal('walk' in G.upgradeState(many, data).sanctuary, false);
   const old = JSON.parse(JSON.stringify(p.state));
   delete old.sanctuary;
   assert.deepEqual(G.upgradeState(old, data).sanctuary, Haven.create());

@@ -35,6 +35,7 @@ const ICONS = {
   back: '<path d="M14.500 5 8 12l6.500 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   grove: '<path d="M12 21v-7M12 14c-4 0-7-2-7-5.500C5 5.500 8 3 12 3s7 2.500 7 5.500c0 3.500-3 5.500-7 5.500ZM12 17.500l3-2.500M7 21h10"/>',
   move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M20 3v4.500h-4.500"/>',
+  door: '<path d="M6 21V4h12v17M3 21h18M14.500 12v1.500"/>', road: '<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.500v3M12 17v3"/>', erase: '<path d="m4 15 9-10 7 6-8 9H8ZM9 10l7 6M12 20h8"/>',
   box: '<path d="M4 8h16v12H4ZM3 4h18v4H3ZM10 12h4"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   play: '<path d="M8 5.500v13l10.500-6.500Z"/>',
@@ -611,7 +612,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, comprado: boughtSheet, passeio: walkSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { confirmar: confirmSheet, parada: stopSheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, moradores: homeSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, conversa: chatSheet, denunciar: reportSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -1296,7 +1297,7 @@ function jumpTo(id) {
   const starter = App.state.starter || N.starters[0];
   const { sanctuary, hero } = App.state;
   App.state = G.createState(context());
-  Object.assign(App.state, { hero, sanctuary: { ...sanctuary, walk: null, mood: {} } });
+  Object.assign(App.state, { hero, sanctuary: { ...sanctuary, mood: {} } });
   rules('starter.choose', { id: starter });
   App.state.demoDone = true;
   const target = G.stopById(C.region, id);

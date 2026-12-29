@@ -105,7 +105,8 @@ const PECAS = {
   /* enfeites (as árvores e o arbusto são plantados por S1) */
   flores(p) { p(M.liso, cil(.92, 1, .12, 18), 0, .05, 0, '#8d5a38'); anel(9, (a, i) => p(M.facetado, rocha(.19, i * 5, '#cfc8bb'), Math.cos(a) * .95, .08, Math.sin(a) * .95)); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * .8, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .3 + (i % 4) * .07, c = ['#ff5d6c', '#ffd34d', '#ff8fc0', '#fff4ef', '#8f9dff'][i % 5]; p(M.liso, cil(.018, .022, h, 5), x, h / 2 + .08, z, '#5ea52f'); p(M.liso, bola(.1, 7), x, h + .12, z, c, null, [1, .6, 1]); p(M.liso, bola(.045, 6), x, h + .18, z, '#f2bd45'); if (i % 2) p(M.liso, bola(.11, 6), x + .08, .16, z + .05, '#6fb63a', null, [1, .6, 1]); } },
   pedras(p) { for (const [x, z, r, k] of [[0, 0, .7, 1], [.62, .3, .4, 5], [-.55, .35, .34, 9]]) p(M.facetado, rocha(1, k * 7.7), x, r * .3, z, '#fff', [0, k, 0], [r * 1.15, r, r]); moita(p, -.35, .62, .35); },
-  cerca(p) { cercado(p, [[-1.1, 0], [1.1, 0]], '#fff6e6'); },
+  /* de um ponto da grade a outro; na diagonal é mais comprida, para as pontas se encontrarem */
+  cerca(p, n, v, turn = 0) { const l = turn % 2 ? Math.SQRT2 : 1; cercado(p, [[-l, 0], [l, 0]], '#fff6e6'); },
   cogumelos(p) { cogumelo(p); },
   banco(p) { banco(p, 0, 0, 0); },
   poste(p) { p(M.pedra, cil(.26, .32, .22, 10), 0, .1, 0, cinza); p(M.tabua, cil(.08, .11, 2.9, 8), 0, 1.5, 0, madEsc); p(M.tabua, caixa(.8, .1, .1), .22, 2.85, 0, madEsc); lampada(p, .5, 2.48, 0, 1.6); moita(p, -.25, .25, .4, ['#ffd34d', '#ff8fc0']); BRILHO.push([V3(.5, 2.48, 0), 2.2, 1]); },
@@ -113,14 +114,14 @@ const PECAS = {
   cristal(p) { p(M.facetado, rocha(.6, 3, '#9ab75c'), 0, .1, 0, '#fff', null, [1.2, .6, 1.1]); for (const [x, z, s, c, a, b] of [[0, 0, 1.3, '#6fe0ff', .04, .05], [.4, .12, .85, '#8fa8ff', .1, -.32], [-.38, .16, .75, '#a5f2ff', .05, .36], [.08, .42, .55, '#6fe0ff', .4, -.05]]) joia(p, x, .2, z, s, c, [a, x * .5, b]); BRILHO.push([V3(0, 1.1, 0), 2.8]); }
 };
 /* onde os monstros param em cada construção: [x, z, para onde olha, o que faz] */
-const PONTOS = { treino: [[-1.2, .6, Math.PI, 'atacar'], [1.2, .7, Math.PI, 'atacar']], acampamento: [[2.6, 2.2, -2.3, 'descansar'], [-1.1, 2.6, 2.5, 'descansar']], fonte: [[0, 3.3, Math.PI, 'olhar']], poco: [[.4, 2.4, Math.PI, 'olhar']], horta: [[0, 3.6, Math.PI, 'olhar']], casa: [[-.8, 4, 0, 'descansar']], moinho: [[1, 4, Math.PI, 'olhar']] };
+const PONTOS = { treino: [[-1, 1.1, Math.PI, 'atacar'], [1, 1.2, Math.PI, 'atacar']], acampamento: [[2.6, 2.2, -2.3, 'descansar'], [-1.1, 2.6, 2.5, 'descansar']], fonte: [[0, 3.3, Math.PI, 'olhar']], poco: [[.4, 2.4, Math.PI, 'olhar']], horta: [[0, 3.6, Math.PI, 'olhar']], casa: [[-.8, 4, 0, 'descansar']], moinho: [[1, 4, Math.PI, 'olhar']] };
 const ALTURA = { poco: 3, horta: 2.2, acampamento: 2.4, fonte: 3, treino: 2.6, casa: 7, moinho: 8, poste: 3, bandeira: 3.4, cristal: 1.8, carvalho: 6, cerejeira: 5, pinheiro: 7, banco: 1.2, cerca: .9, flores: .8, pedras: .9, cogumelos: 1.1, arbusto: 1 };
 
 /* --- moldes: { partes: [{ mat, geo }], vivo: o que se mexe, animar, aguas, fumaca, brilho } --- */
-const MOLDES = {}, chaveDe = i => i.look ? `${i.kind}-${i.look.level}-${i.look.style}` : i.kind, ARVORES = ['carvalho', 'cerejeira', 'pinheiro', 'arbusto'];
+const MOLDES = {}, chaveDe = i => i.look ? `${i.kind}-${i.look.level}-${i.look.style}` : i.kind === 'cerca' && i.turn % 2 ? 'cerca-diagonal' : i.kind, ARVORES = ['carvalho', 'cerejeira', 'pinheiro', 'arbusto'];
 function molde(i) {
   const k = chaveDe(i); if (MOLDES[k]) return MOLDES[k]; const antes = [mundo, animar, aguas, fumaca, BRILHO], sorteio = _s, g = new THREE.Group(), pele = new THREE.Group(); _s = 991; mundo = g; animar = []; aguas = []; fumaca = []; BRILHO = []; PLANO = true; L.semRegiao = 1;
-  PECAS[i.kind](L.em(null), i.look?.level || 1, i.look?.style || '1'); L.fechar(pele, null); const m = MOLDES[k] = { partes: pele.children.map(o => ({ mat: o.material, geo: o.geometry })), vivo: g, animar, aguas, fumaca, brilho: BRILHO }; g.traverse(o => { if (o.geometry) o.geometry.userData.fixa = true; });
+  PECAS[i.kind](L.em(null), i.look?.level || 1, i.look?.style || '1', i.turn); L.fechar(pele, null); const m = MOLDES[k] = { partes: pele.children.map(o => ({ mat: o.material, geo: o.geometry })), vivo: g, animar, aguas, fumaca, brilho: BRILHO }; g.traverse(o => { if (o.geometry) o.geometry.userData.fixa = true; });
   PLANO = false; [mundo, animar, aguas, fumaca, BRILHO] = antes; _s = sorteio; return m;
 }
 /* junta vários moldes, já no lugar, em uma malha por material */
