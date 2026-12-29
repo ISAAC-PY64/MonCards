@@ -106,6 +106,22 @@ const store = {
   async addDuel(winnerId: string, loserId: string) {
     check(await admin.rpc('mc2_add_duel', { p_winner: winnerId, p_loser: loserId }));
   },
+  async duos(ids: string[]) {
+    const list = ids.join(',');
+    return check(await admin.from('mc2_duos').select('low_id, high_id, asked_by, since').or(`low_id.in.(${list}),high_id.in.(${list})`)) || [];
+  },
+  async askDuo({ from, to }: { from: string; to: string }) {
+    const [low, high] = [from, to].sort();
+    check(await admin.from('mc2_duos').insert({ low_id: low, high_id: high, asked_by: from }));
+  },
+  async startDuo({ a, b, since, max }: { a: string; b: string; since: string; max: number }) {
+    return check(await admin.rpc('mc2_start_duo', { p_a: a, p_b: b, p_since: since, p_max: max })) === true;
+  },
+  async endDuo({ a, b, since }: { a: string; b: string; since: string | null }) {
+    const [low, high] = [a, b].sort();
+    const row = admin.from('mc2_duos').delete().eq('low_id', low).eq('high_id', high);
+    check(await (since ? row.eq('since', since) : row.is('since', null)));
+  },
   async messages(userId: string, otherId: string, limit: number) {
     const rows = check(await admin.from('mc2_messages').select('id, from_id, body, created_at')
       .or(`and(from_id.eq.${userId},to_id.eq.${otherId}),and(from_id.eq.${otherId},to_id.eq.${userId})`)

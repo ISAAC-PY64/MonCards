@@ -20,4 +20,8 @@ const jogo = { atual: 0, feitas: new Set(), abertas: new Set(), tipos: {}, nomes
 const E = id => ETAPAS[id], feita = id => jogo.feitas.has(id), aberta = id => jogo.abertas.has(id), tipoDe = id => jogo.tipos[id], temLuta = id => ['training', 'fight', 'boss', 'tournament'].includes(tipoDe(id));
 /* Montar uma região é pesado: o trabalho é partido em pedaços, para a tela do jogo não travar */
 let folgaEm = 0;
-const folga = () => { const agora = performance.now(); if (agora - folgaEm < 14) return null; return new Promise(r => setTimeout(() => { folgaEm = performance.now(); r(); }, 0)); };
+/* por mensagem, e não por setTimeout, que o navegador atrasa em 4 ms a cada vez */
+const folgaFila = [], folgaCanal = new MessageChannel(); folgaCanal.port1.onmessage = () => { folgaEm = performance.now(); folgaFila.shift()?.(); };
+const folga = () => (performance.now() - folgaEm < 14 ? null : new Promise(r => { folgaFila.push(r); folgaCanal.port2.postMessage(0); }));
+/* ao passar de um mundo para o outro (?s=1), quem cobre a tela é o jogo (crossTo em js/santuario.js): a cortina daqui some de uma vez */
+if (new URLSearchParams(location.search).has('s')) { const v = document.getElementById('veu'); v.style.transition = 'none'; new MutationObserver((_, o) => { if (v.classList.contains('pronto')) { o.disconnect(); setTimeout(() => { v.style.transition = ''; }, 60); } }).observe(v, { attributes: true, attributeFilter: ['class'] }); }

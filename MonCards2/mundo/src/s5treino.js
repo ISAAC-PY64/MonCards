@@ -12,6 +12,7 @@ const PATIO = { x: 0, z: 3.4, a: 9.6, b: 6.2 }, cTerra = C('#d9b27a'), cTerra2 =
 const chaoAntes = corChao; corChao = (x, z, out = new THREE.Color()) => { chaoAntes(x, z, out); const k = 1 - smooth(.78, 1.02, noPatio(x, z)); return k ? out.lerp(_corP.copy(cTerra).lerp(cTerra2, smooth(.35, .75, noise(x * .9, z * .9))), k * .9) : out; }; const _corP = new THREE.Color();
 const alturaAntes = H; H = (x, z) => { const h = alturaAntes(x, z), k = 1 - smooth(.8, 1.25, Math.hypot((x - PATIO.x) / PATIO.a, (z - PATIO.z) / PATIO.b)); return PLANO || !k ? h : mix(h, 0, k); };
 const naturezaAntes = natureza; natureza = () => { naturezaAntes(); const fora = p => noPatio(p[0], p[1]) > 1.02; capins = capins.filter(fora); floradas = floradas.map(l => l.filter(fora)); };
+porPortal = () => {}; // sem portal no treino: o foco fica só com quem treina (pedido do dono, 29/12/2026)
 porPlacas = () => {
   placas = []; const p = L.em(null), n = 9, em = i => { const a = Math.PI * (1.17 + .66 * i / (n - 1)), x = PATIO.x + Math.cos(a) * (PATIO.a + .9), z = PATIO.z + Math.sin(a) * (PATIO.b + .9); return V3(x, H(x, z), z); };
   const seco = q => aguaE(S.WATERS[0], q.x, q.z) > 1.32;
@@ -46,7 +47,7 @@ function treinar(v, dt) {
   const d = _v.copy(v.casa).sub(v.base), s = d.length(); v.m.v = 0; if (s > .03) { v.base.addScaledVector(d, Math.min(1, dt * 4 / Math.max(.45, s))); v.m.v = Math.min(1, s); }
   const a = ponto(v, -1), b = ponto(v, 1); let pulo = 0, avanco = 0;
   if (!reduz) {
-    v.espera -= dt; if (!v.golpe && !v.solta && v.espera <= 0) { v.vez++; if (v.vez % 7 === 0) { v.m.acao('poder', 1); const f = PODERFX[EM_3D[v.o.especie]], c = refDe(v.m, a, DIR), al = refDe(v.boneco, b, V3(-DIR.x, 0, -DIR.z)); if (f) f(c, al); else { jato(c.meio, 26, cores(v), 5, { tam: .09 }); brilhar(c.meio, cores(v)[0], 50); } v.solta = 1.15; } else { v.m.acao('atacar', .66); v.golpe = { t: 0, forte: v.vez % 3 === 0, foi: false }; } }
+    v.espera -= dt; if (!v.o.descansa && !v.golpe && !v.solta && v.espera <= 0) { v.vez++; if (v.vez % 7 === 0) { v.m.acao('poder', 1); const f = PODERFX[EM_3D[v.o.especie]], c = refDe(v.m, a, DIR), al = refDe(v.boneco, b, V3(-DIR.x, 0, -DIR.z)); if (f) f(c, al); else { jato(c.meio, 26, cores(v), 5, { tam: .09 }); brilhar(c.meio, cores(v)[0], 50); } v.solta = 1.15; } else { v.m.acao('atacar', .66); v.golpe = { t: 0, forte: v.vez % 3 === 0, foi: false }; } }
     if (v.solta) { v.solta -= dt; if (v.solta <= 0) { v.solta = 0; acertar(v, true); v.espera = rr(1.6, 2.4); } }
     const q = v.golpe; if (q) { q.t += dt; const k = q.t / .66, D = VAO * 2, ate = clamp(1 - (v.boneco.altura * .24 + v.m.altura * .34) / D, .15, .6); avanco = (k < .24 ? -.1 * smooth(0, .22, k) : k < .52 ? mix(-.1, 1, smooth(.24, .5, k)) : k < .6 ? 1 : 1 - smooth(.6, 1, k)) * ate * D; pulo = Math.sin(clamp((k - .24) / .28) * Math.PI) * .3; if (k >= .5 && !q.foi) { q.foi = true; acertar(v, q.forte); } if (k >= 1) { v.golpe = null; v.espera = q.forte ? rr(1.5, 2.6) : rr(.35, .9); } }
     v.vGiro += (-v.giro * 95 - v.vGiro * 5) * dt; v.giro += v.vGiro * dt;
@@ -72,7 +73,7 @@ let fila = Promise.resolve(); const espera = ms => new Promise(r => setTimeout(r
 const mundoApi = {
   /* [{ id, especie, arte, olha, tamanho, elemento }]: quem está treinando agora */
   definir(lista) { return fila = fila.then(async () => {
-    const novos = []; for (const o of lista) { const v = treinos.find(q => q.o.id === o.id); if (v) { novos.push(v); continue; } const m = await criarBicho({ ...o, id: o.especie }), boneco = await criarBicho({ id: 'Boneco' }); novos.push({ o, m, boneco, giro: 0, vGiro: 0, vez: Math.floor(rr(0, 5)), espera: rr(.4, 1.8), novo: true }); await folga(); }
+    const novos = []; for (const o of lista) { const v = treinos.find(q => q.o.id === o.id); if (v) { v.o = o; novos.push(v); continue; } const m = await criarBicho({ ...o, id: o.especie }), boneco = await criarBicho({ id: 'Boneco' }); novos.push({ o, m, boneco, giro: 0, vGiro: 0, vez: Math.floor(rr(0, 5)), espera: rr(.4, 1.8), novo: true }); await folga(); }
     for (const v of treinos) if (!novos.includes(v)) cena.remove(v.m.g, v.boneco.g); for (const v of novos) if (v.novo) { v.novo = false; cena.add(v.m.g, v.boneco.g); } treinos = novos;
     if (!pronto) { san.lands = ['inicio']; montar(); } arrumarCena(); if (poupando) semSombra(); passo(.016); if (!pronto) { await Promise.race([Rz.compileAsync(cena, camera), espera(4000)]); pronto = true; } desenhar(); avisar('visto');
   }).catch(erro => { console.error(erro); avisar('falhou'); }); },

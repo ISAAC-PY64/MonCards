@@ -1,0 +1,185 @@
+/* Visual "Suave" (referências do dono, 29/12/2026): fundo claro e desfocado, painéis creme bem redondos, botões pequenos em pílula com
+   contorno verde e a letra Nunito em tudo. Vem depois de suave-base.css, gerado por scripts/visual-suave.mjs.
+   Para voltar à "Manhã", troque os dois links do index.html por manha-base.css e manha.css. */
+@font-face { font-family: "Nunito"; font-weight: 200 1000; font-display: swap; src: url("../../MonCards/Assets/Fonts/nunito-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Nunito"; font-weight: 200 1000; font-display: swap; src: url("../../MonCards/Assets/Fonts/nunito-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* As cartas ficam com as letras delas (decisão do dono): Barlow continua só para isso. */
+@font-face { font-family: "Barlow Condensed"; font-style: italic; font-weight: 800; font-display: swap; src: url("../../MonCards/Assets/Fonts/barlow-condensed-800-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../../MonCards/Assets/Fonts/barlow-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("../../MonCards/Assets/Fonts/barlow-700-latin.woff2") format("woff2"); }
+
+html:root { --action: "Nunito", sans-serif; --body: "Nunito", sans-serif; --heading: "Nunito", sans-serif;
+  --cut: inset(0 round 22px); --cut-s: inset(0 round 16px); --slant: inset(0 round 999px);
+  --deep: #e0ead2; --navy: #fff9ee; --panel-bg: #fff9ee; --panel: #fff9ee; --field: #f1f4e4; --edge: #cfdcc0; --line: #cfdcc0; --bg: #e0ead2;
+  --gold: #7fb04f; --accent: #7fb04f; --goldfill: #b9dc94; --gold-light: #22697f; --gold-text: #22697f; --on-gold: #1f5a37; --cream: #214e5f; --ink: #214e5f; --muted: #56705f;
+  --wood: #3d7f50; --wood-dark: #2a5c3d; --plate: #3d7f50; --green: #3d7f50; --green-line: #5f8f5f; }
+#battle-stage-root { --action: "Nunito", sans-serif; --body: "Nunito", sans-serif; --heading: "Nunito", sans-serif; }
+.effect-card { --body: "Barlow", sans-serif; }
+.mc2, .mc2 :is(button, input, select, textarea) { font-family: "Nunito", sans-serif; }
+
+/* fundo: a floresta clara do dono (29/12/2026), parada atrás de tudo */
+body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) { background: #cfdfc2; }
+body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) main::before { position: fixed; inset: calc(var(--hud-h) + env(safe-area-inset-top, 0px)) 0 var(--tabs-h); height: auto; border: 0; background: url("../art/lugares/salvia-celular.webp?v=1") 0 100% / cover; -webkit-mask-image: none; mask-image: none; }
+@media (min-width: 700px) { body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) main::before { background-image: url("../art/lugares/salvia-ipad.webp?v=1"); } }
+@media (min-width: 1000px) { body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) main::before { background-image: url("../art/lugares/salvia-desktop.webp?v=1"); } }
+body.mc2 main > .collection { padding-top: 18px; }
+body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) main :is(.collection > .muted, .collection > p, .tile-note, .friends-note, .friends-remove, .friends > .muted, .person-new, .person-new p, .tiles .repeated-tile > .tile-note, .tiles .life small, .tiles small) { color: #214e5f; text-shadow: none; }
+body.mc2 main .collection > .need { color: #7a3f0c; text-shadow: none; }
+
+/* botões: pequenos, em pílula. Um cheio por tela (a ação principal); os outros, creme com contorno */
+body.mc2 .btn:not(#x), body.mc2 .btn:not(#x).alt, body.mc2 .btn:not(#x).buy, #battle-stage-root .bf-end .btn:not(#x) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; box-sizing: border-box; border: 2px solid var(--green-line); border-radius: 999px; background: #fff9ee; box-shadow: none; clip-path: none; color: #2a5c3d; font: 800 16px/1.15 var(--body); letter-spacing: 0; text-align: center; text-transform: none; }
+body.mc2 .btn:not(#x).gold, #battle-stage-root .bf-end .btn.gold:not(#x) { border-color: #3d7f50; background: #3d7f50; color: #fff; }
+body.mc2 .btn:not(#x).danger { border-color: #c98f84; background: #fff9ee; color: #a32a22; }
+body.mc2 .btn:not(#x).big { width: auto; min-width: 180px; max-width: 100%; min-height: 48px; margin: 14px auto 0; padding: 0 26px; font-size: 17px; }
+body.mc2 .btn:not(#x):disabled, body.mc2 .btn:not(#x).gold:disabled, body.mc2 .btn:not(#x).buy:disabled { border-color: #cfdcc0; background: #eef1e4; color: #5d6f62; }
+body.mc2 .btn:not(#x):focus-visible, .mc2 :is(.more-row, .friend-open, .world-tool, .today-button, .my-face):focus-visible { outline: 3px solid #22697f; outline-offset: 2px; }
+body.mc2 .btn:not(#x) .icon { width: 19px; height: 19px; color: inherit; } body.mc2 .btn:not(#x) :is(.coin, .brilho, img) { width: 19px; height: 19px; }
+.mc2 .sheet-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; border-top-width: 1px !important; } .mc2 .sheet-foot > p { flex: 1 0 100%; margin: 0; } .mc2 .sheet-foot .btn, .mc2 .sheet-foot .btn.big { margin: 0; }
+.mc2 .sheet .row { justify-content: center; } .mc2 .sheet .row > .btn { flex: 0 1 auto; min-width: 130px; margin: 0; }
+.mc2 .friend-decline, .mc2 .friends-remove { color: #56705f; font: 600 15px/1 var(--body); }
+
+/* alto e menu */
+.mc2 #hud { border: 0; background: #fff9ee; box-shadow: 0 1px 10px #2a5c3d1f; } .mc2 #hud :is(b, small, .icon, button, .hud-item) { color: #214e5f; } .mc2 #hud .hud-bar { height: 5px; overflow: hidden; border-radius: 3px; background: #dbe6cd; } .mc2 #hud .hud-bar i { background: #7fb04f; }
+.mc2 .hud-energy { padding: 0; background: none; clip-path: none; } .mc2 #hud :is(.hud-item, .hud-level) b { font: 800 19px/1 var(--body); } .mc2 .hud-wallet span b { font: 800 16px/1 var(--body); } .mc2 .hud-item > :is(img, svg) { width: 24px; height: 24px; object-fit: contain; }
+.mc2 #tabs { border: 0; background: #fff9ee; box-shadow: 0 -1px 10px #2a5c3d1f; } .mc2 #tabs button { color: #56705f; font: 700 14px/1.1 var(--body); } .mc2 #tabs button.active { background: none; clip-path: none; color: #2a5c3d; font-weight: 800; } .mc2 #tabs { border-radius: 0; } .mc2 #tabs button { isolation: isolate; } .mc2 #tabs button.active::before { position: absolute; z-index: -1; top: 5px; left: 50%; width: 60px; height: 34px; margin-left: -30px; border-radius: 17px; background: #dcebc8; content: ""; } .tab-pic { width: 32px; height: 28px; }
+.count-badge { background: #d13a32; color: #fff; }
+
+/* títulos: só a letra, sem placa */
+body.mc2:not(#x) main :is(.collection, .friends, .friends-main, .collection > *) > h2:not(.sr-only), .mc2:not(#x) .friends-title > h2 { width: auto; margin: 32px 0 14px; padding: 0 4px; background: none; clip-path: none; color: #214e5f; font: 800 24px/1.15 var(--heading); text-align: left; text-shadow: none; } .mc2:not(#x) .friends-title > h2 { margin: 0; } .mc2 :is(.collection, .friends, .friends-main, .friends-title) > h2 small { color: #3f6b45; font: 700 18px/1 var(--body); }
+.mc2 .sheet-head h2 { color: #214e5f; font: 800 25px/1.15 var(--heading); } .mc2 .sheet > h3 { font: 800 18px/1.2 var(--heading); }
+
+/* painéis e janelas */
+.mc2 .sheet { border-radius: 28px; } @media (max-width: 699px) { .mc2 .sheet { border-radius: 28px 28px 0 0; } } .mc2 .sheet, .mc2 .sheet::before { clip-path: none; } .sheet::backdrop { background: #1d3a3399; }
+.mc2 .segmented { border: 0; border-radius: 999px; background: #fff9eed9; clip-path: none; overflow: hidden; } .mc2 .segmented button { min-height: 44px; border-radius: 999px !important; clip-path: none; color: #3f5f4c; font: 700 16px/1.1 var(--body); } .mc2 .segmented button[aria-pressed="true"] { background: #3d7f50; box-shadow: none; color: #fff; }
+.mc2 .hud-bar, .mc2 .hud-bar i { border-radius: 99px; }
+
+/* Focar: "Iniciar" só em letras; durante o foco, o disco claro da referência */
+.mc2 .start-focus .dial-center b { font: 300 min(23vw, 13.5svh, 112px)/1 var(--body); letter-spacing: -.02em; } .mc2 .start-focus .is-long b { font-size: min(18vw, 10.5svh, 88px); }
+body.mc2 main .start-focus > .btn.start-text:not(#x), body.mc2 .start-focus > .btn.start-text:not(#x):active { width: auto; min-width: 180px; min-height: 60px; margin: 0; border: 0; background: none; color: #fff; font: 600 30px/1 var(--body); }
+.mc2 .today-button { width: 44px; height: 44px; border-radius: 50%; background: #fff9eee0; clip-path: none; color: #2a5c3d; } .mc2 .today-button .icon { width: 23px; height: 23px; }
+.mc2.camp-3d[data-view="foco"] { background: #9ccb6a; } .camp-3d .focus.is-3d { background: none; }
+.mc2 .focus .focus-ring { border-radius: 50%; background: #fffbefd9; box-shadow: 0 0 0 5px #fffbef80; } .mc2 .focus .focus-ring-text b { color: #1f5a37 !important; font: 800 min(10.4vw, 5.9svh, 48px)/1 var(--body); font-variant-numeric: tabular-nums; }
+.mc2 .focus .focus-ring-track, .camp-3d .focus .focus-ring-track { stroke: #ffffff; stroke-width: 2.4; } .mc2 .focus .focus-ring-fill, .camp-3d .focus .focus-ring-fill { stroke: #57a031; stroke-width: 2.4; }
+.mc2 .focus .btn.focus-stop { width: auto; min-width: 0; margin: 0 auto; padding: 0 28px; background: #fff9ee !important; color: #1f5a37 !important; }
+.mc2 .focus .rest-list { color: #1f4a35 !important; text-shadow: 0 0 6px #fff, 0 0 2px #fff; } .mc2 .rest-list b { font: 800 17px/1.2 var(--body); }
+.camp-3d .focus .dev-inline { padding: 6px 10px; border-radius: 16px; background: #fff9eecc; } .camp-3d .focus .dev-inline :is(small, button) { border-color: #5f8f5f; color: #2a5c3d; }
+
+/* Amigos: a referência do dono */
+.friends { max-width: 640px !important; margin-inline: auto; padding: 14px 14px 40px; } .mc2 .friends-home { display: block; }
+.mc2 .my-face { display: block; width: max-content; min-width: 56px; margin: 0 0 14px auto; padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; cursor: pointer; }
+.face { display: grid; flex: none; justify-items: center; gap: 3px; } .face .avatar { width: 56px; height: 56px; } .mc2 .face > small, .mc2 .friend-open .face > small { display: inline-flex; align-items: center; gap: 2px; color: #214e5f; font: 800 15px/1 var(--body); } .face > small .flame { width: 15px; height: 17px; }
+.mc2 .friends-title { margin: 0 0 16px; } body.mc2:not(#x) main :is(.friends-main, .collection, .collection > *) > h2:first-child { margin-top: 0; } #protetor { display: none; } .mc2 .is-invite + .friends-title { margin-top: 34px; }
+.mc2 .friend-list { grid-auto-rows: auto; gap: 14px; } .mc2 .friend-row { border-radius: 22px; background: #fff9ee; clip-path: none; overflow: visible; } .mc2 .friend-row.is-invite { flex-wrap: wrap; margin-bottom: 14px; }
+.mc2 .friend-list .friend-open, .mc2 .friend-open { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 92px; padding: 12px 18px 12px 14px; border: 0; border-radius: 22px; background: none; clip-path: none; color: #214e5f; text-align: left; } .mc2 .is-invite .friend-open { width: auto; min-height: 76px; }
+.mc2 .friend-open > span:not(.face, .friend-streak, .avatar) { display: grid; flex: 1; gap: 3px; min-width: 0; } .mc2 .friend-open .name { color: #214e5f; font: 800 18px/1.2 var(--body); overflow-wrap: anywhere; } .mc2 .friend-open small { font: 600 15px/1.25 var(--body); }
+.mc2 .friend-open .friend-cheer { color: #22708f; font-weight: 700; } .mc2 .friend-list .friend-open .friend-streak { gap: 5px; padding: 0; } .mc2 .friend-streak b { color: #214e5f; font: 800 25px/1 var(--body); } .friend-full { flex: 1 0 100%; margin: 0; padding: 0 16px 14px; color: #7a3f0c; font-size: 15px; }
+.mc2 .more-row { min-height: 54px; border-radius: 18px; background: #fff9ee; clip-path: none; font: 700 17px/1.2 var(--body); } .more-row .icon { color: #3d7f50; }
+.mc2 .friends-back { width: auto; min-height: 44px; margin: 0 0 12px; padding: 0 16px 0 8px; border-radius: 999px; background: #fff9eee0; clip-path: none; color: #2a5c3d; font: 700 16px/1 var(--body); text-shadow: none; }
+.mc2 .hero { border-radius: 24px; clip-path: none; } .mc2 .hero .hero-id > div { border-radius: 0 20px 0 0; clip-path: none; } .mc2 .hero .hero-monster { border-radius: 999px; clip-path: none; } .mc2 .hero .hero-id h1 { font: 800 24px/1.1 var(--heading); }
+.mc2 .person-actions { gap: 10px; margin-top: 18px; } .mc2 .person-actions .btn, .mc2 .person-actions .btn.gold { flex: 0 1 auto; min-width: 128px; min-height: 44px; font-size: 16px; } .mc2 .friend-answer .btn { flex: none; min-height: 44px; font-size: 16px; }
+.mc2 .duo { border-radius: 22px; clip-path: none; background: #fff9ee; } .podium-step { border-radius: 14px 14px 0 0; }
+
+/* Loja: cartões creme no lugar das prateleiras */
+.mc2 .shop .shop-item { padding: 14px 14px 14px 12px; border: 0; border-radius: 22px; background: #fff9ee; box-shadow: none; } .mc2 .shop-item b { font: 800 18px/1.2 var(--body); } .mc2 .shop-item small { font: 600 15px/1.3 var(--body); } .mc2 .shop-item .btn { min-width: 84px; padding: 0 14px; font-size: 17px; } .shop-item :is(.item-icon, .shop-egg) { width: 52px; height: 56px; }
+.mc2 .jumps, body[data-view="loja"] .jumps { position: static; gap: 8px; margin: 0; padding: 0; background: none; -webkit-mask-image: none; mask-image: none; } .mc2 main .jumps button { flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 999px; background: #fff9eed9; clip-path: none; color: #3f5f4c; font: 700 15px/1.1 var(--body); } .mc2 main .jumps button img { display: none; } .mc2 main .jumps button[aria-current] { background: #dcebc8; box-shadow: inset 0 0 0 2px #5f8f5f; color: #1f5a37; }
+.mc2 :is(.haven-card, .cover) { overflow: hidden; border-radius: 22px; background: #fff9ee; clip-path: none; } .mc2 .haven-card b, .mc2 .cover > b { font: 800 17px/1.15 var(--body); } .mc2 .haven-card > .price { font: 800 17px/1 var(--body); } .mc2 :is(.haven-card, .cover) .btn { width: auto; min-height: 44px; font-size: 16px; } .haven-pic { border-radius: 16px; clip-path: none !important; } .mc2 .is-decor .haven-card b { font-size: 15px; }
+.mc2 .haven-card .haven-pic { background: #dcebc8 !important; } .haven-card.is-land { padding-top: 0; }
+
+/* Santuário e Jornada: botões pequenos nos cantos */
+.mc2 .world-tool { min-width: 68px; min-height: 58px; border-radius: 18px; background: #fff9eee6; clip-path: none; color: #2a5c3d; font: 700 14px/1 var(--body); } .world-tool .icon { width: 24px; height: 24px; color: #3d7f50; } .team-face { width: 28px; height: 28px; }
+
+/* acertos: o que ainda vinha reto, marrom ou azul-escuro */
+.mc2 :is(.missions, .badge, .level-plate, .sheet) .hud-bar { background: #dfe8d2; } .mc2 .hud-bar i, .mc2 .xp-line i { background: #7fb04f; }
+.mc2 .friends-back .icon { width: 20px; height: 20px; color: #2a5c3d; stroke: #2a5c3d; }
+.mc2 .sheet :is(.order li, .switch-card, .notify, .account-card, .item-row button, .pick-row button, .invite-link, .add-friend, .gains li, .prize-list li, .streak-next) { border-radius: 16px; } .mc2 .sheet .pick-row button { border-width: 2px; } .mc2 .order-buttons button { border-radius: 12px; }
+.mc2 .track > *, .mc2 .track li, .mc2 .track button { border-radius: 14px; } .mc2 .foe { border-radius: 16px; overflow: hidden; } .foe.is-unknown { background: #eceddc; } .mc2 .account-form input, .mc2 select, .mc2 .sheet input { border-radius: 14px; } .mc2 .sheet .notices { border-radius: 18px; }
+.podium-crown { color: #d99a1c; } .place-1 .podium-step { background: #f6d77c !important; }
+.face-off figcaption { background: #fff9ee; color: #214e5f; font: 800 17px/1.1 var(--body); }
+.mc2 .hero .hero-id > div, .mc2 .hero .hero-monster { background: #fff9eee8 !important; } .mc2 .hero :is(.hero-id, .hero-monster) :is(h1, h2, p, small, b, span), .mc2 .hero .hero-monster { color: #214e5f !important; text-shadow: none !important; }
+.mc2 .is-invite .friend-open { gap: 11px; padding: 10px 0 10px 12px; } .mc2 .is-invite .friend-open .name { font-size: 16px; } .is-invite .avatar { width: 46px; height: 46px; } .mc2 .is-invite .friend-answer { gap: 2px; padding-right: 12px; } .mc2 .is-invite .friend-answer .btn:not(#x) { padding: 0 15px; font-size: 15px; } .mc2 .is-invite .friend-decline { padding: 0 9px; }
+
+.mc2 #toast { border: 0; border-radius: 999px; background: #1f4a3df2; clip-path: none; color: #fff; }
+@media (max-width: 380px) { .mc2 .friend-list .friend-open { gap: 11px; } .face .avatar { width: 50px; height: 50px; } .mc2 .btn { padding-inline: 14px; } .mc2 .friends-title > h2 { font-size: 22px; } }
+
+/* luta: os comandos do alto em pílulas creme pequenas; os escondidos continuam escondidos */
+body.mc2 .btn[hidden]:not(#x), #battle-stage-root .btn[hidden]:not(#x) { display: none !important; }
+#battle-stage-root .bf-controls .btn:not(#x) { min-height: 44px; height: 44px; padding: 0 16px; border: 0; background: none; color: #2a5c3d; font: 800 15px/1 var(--body); } #battle-stage-root .bf-controls .btn:not(#x)::before { inset: 5px 2px; border-radius: 999px; background: #fff9ee; clip-path: none; }
+#battle-stage-root .bf-controls .btn[aria-pressed="true"]:not(#x) { color: #fff; } #battle-stage-root .bf-controls .btn[aria-pressed="true"]:not(#x)::before { background: #3d7f50; }
+#battle-stage-root :is(.bf-end, .bf-result) h3 { font-family: "Nunito", sans-serif; font-weight: 900; }
+.mc2 .track li.is-now, .mc2 .track li.is-now * { color: #173f27; }
+.mc2 .collection > h1 { padding: 0; background: none; color: #214e5f; font: 800 24px/1.15 var(--body); clip-path: none; box-shadow: none; }
+body.mc2 main .collection > h1:not(#x) { display: block; width: auto; margin: 14px 0 12px; padding: 0; background: none; color: #173f4e; font: 800 24px/1.15 var(--body); clip-path: none; box-shadow: none; }
+body.mc2[data-view="amigos"] main h2:not(#x), body.mc2 main :is(.friends-title > h2, .collection > h2, .shop h2, .person h2, .friends h2):not(#x), body.mc2:is([data-view="amigos"], [data-view="loja"], [data-view="monstros"]) main :is(.collection > p, .collection > .muted, .shop > p, .friends-title .count, .friends-title small, .tiles .life small):not(#x) { color: #173f4e; }
+@media (max-width: 374px) { .mc2 .is-invite .friend-open { gap: 8px; padding-left: 10px; } .mc2 .is-invite .friend-open .name { font-size: 15px; } .mc2 .is-invite .avatar { width: 38px; height: 38px; } .mc2 .is-invite .friend-answer { padding-right: 8px; } .mc2 .is-invite .friend-answer .btn:not(#x) { padding: 0 12px; } }
+
+/* Focar (pedidos do dono, 29/12/2026): a floresta dele no fundo, o número do mesmo tamanho em 10:00 e em 120:00, e um círculo na ponta do
+   trecho verde para arrastar. O número é escuro porque o fundo é claro. */
+.mc2[data-view="focar"] main > .start-focus { background: #cfdfc2 url("../art/lugares/salvia-celular.webp?v=1") 0 100% / cover; }
+@media (min-width: 700px) { .mc2[data-view="focar"] main > .start-focus { background-image: url("../art/lugares/salvia-ipad.webp?v=1"); } }
+@media (min-width: 1000px) { .mc2[data-view="focar"] main > .start-focus { background-image: url("../art/lugares/salvia-desktop.webp?v=1"); } }
+.mc2 .start-focus .study-dial:not(#x) { container-type: inline-size; }
+.mc2 .start-focus .dial-center:not(#x) b, .mc2 .start-focus .dial-center.is-long:not(#x) b { color: #1b4f38; font: 400 25cqw/1 var(--body); text-shadow: none; }
+.start-focus .study-dial .dial-track:not(#x) { stroke: #fffffff2; stroke-width: 2; } .start-focus .study-dial .dial-fill:not(#x) { stroke: #3d7f50; stroke-width: 3.2; }
+.start-focus .dial-knob:not(#x)::before { position: absolute; inset: 14px; border: 4px solid #3d7f50; border-radius: 50%; background: #fff9ee; box-shadow: 0 2px 6px #1b4f3840; content: ""; box-sizing: border-box; } .start-focus .dial-hit:active .dial-knob:not(#x)::before { inset: 11px; }
+.start-focus .study-dial input:focus-visible ~ .dial-hit .dial-knob:not(#x) { outline-color: #1b4f38; }
+body.mc2 main .start-focus > .btn.start-text:not(#x):not(#y) { color: #1b4f38; font-weight: 700; text-shadow: none; }
+
+/* sequência em dupla: duas chamas juntas, para não confundir com a sequência de uma pessoa */
+.duo-flame { display: inline-flex; flex: none; align-items: flex-end; } .duo-flame > * + * { margin-left: -.55em; } .duo-flame > :first-child { transform: scale(.82); transform-origin: 50% 100%; } .friend-streak .duo-flame > * + * { margin-left: -13px; } .duo-gains .duo-flame > * + * { margin-left: -10px; }
+/* o próprio perfil na linha do primeiro título */
+.mc2 .friends-home .friends-title { display: flex; align-items: center; gap: 8px; } .mc2 .friends-home .friends-title > h2 { flex: 1; min-width: 0; } .mc2 .friends-home .friends-title .my-face { flex: none; margin: 0; }
+@media (max-width: 400px) { .mc2 .friends-home .friends-title:has(.my-face) > .btn:not(#x) { padding: 0 11px; font-size: 15px; } .mc2 .friends-home .friends-title:has(.my-face) > h2:not(#x):not(#y) { padding-right: 0; font-size: 21px; } }
+/* Loja do Santuário: a peça inteira é o botão */
+.mc2 button.haven-card.is-open { width: 100%; margin: 0; border: 0; box-shadow: 0 2px 0 #5f8f5f59; color: #214e5f; font: inherit; text-align: center; cursor: pointer; } .mc2 button.haven-card.is-open:active { transform: translateY(1px); box-shadow: none; } .mc2 button.haven-card.is-open:focus-visible { outline: 3px solid #22697f; outline-offset: 2px; } .mc2 button.haven-card.is-open > .price { margin-top: 4px; }
+.duo-count .duo-flame > * + * { margin-left: -16px; } @media (max-width: 380px) { .mc2 .friends-home .friends-title:has(.my-face) { gap: 6px; } .mc2 .friends-home .friends-title:has(.my-face):has(.btn) > h2:not(#x):not(#y) { padding: 0; font-size: 19px; white-space: nowrap; } .mc2 .friends-home .friends-title:has(.my-face) > .btn:not(#x) { padding: 0 9px; } .mc2 .friends-home .friends-title .my-face { min-width: 50px; } }
+
+/* ---------- cartas de monstro (pedido do dono, 29/12/2026) ----------
+   Moldura creme redonda, com um fio na cor da raridade. Em cima, a arte da variação com o cenário dela; embaixo, os textos sobre a
+   própria arte da carta, clara e desfocada. Cada variação tem, assim, o seu fundo. */
+body.mc2 :is(.monster-card-design, .monster-open) { --action: "Nunito", sans-serif; --body: "Nunito", sans-serif; --heading: "Nunito", sans-serif; --cream: #214e5f; --ink: #214e5f; --muted: #56705f; --gold: #7fb04f; --gold-text: #22697f; --ring: #b98a5e; color: #214e5f; }
+body.mc2 .monster-rarity--raro { --ring: #7f9ccb; } body.mc2 .monster-rarity--lendario { --ring: #d9a02c; }
+body.mc2 .monster-card-design { grid-template-rows: minmax(0, 1fr) auto auto auto auto; gap: 0; padding: 0 0 3.6cqw; padding: 0 0 clamp(5px, 3.4%, 12px); border: 0; border-radius: clamp(14px, 7%, 24px) / clamp(14px, 4.7%, 24px); background: #fff9ee; box-shadow: inset 0 0 0 2px var(--ring), 0 2px 6px #1b4f3826; clip-path: none; font-family: var(--body); }
+body.mc2 .monster-card-design::after { position: absolute; z-index: 6; inset: 0; border: 2px solid var(--ring); border-radius: inherit; pointer-events: none; content: ""; }
+body.mc2 .monster-card-design[role="button"]:is(:hover, :focus-visible) { box-shadow: 0 2px 6px #1b4f3826; filter: none; } body.mc2 .monster-card-design[role="button"]:focus-visible { outline: 3px solid #22697f; outline-offset: 2px; }
+body.mc2 .monster-card-art-backdrop { inset: 0; border-radius: inherit; background: #fff9ee; clip-path: none; } body.mc2 .monster-card-art-backdrop img { object-position: 50% 100%; filter: blur(5px) saturate(1.1); transform: scale(1.12); } body.mc2 .monster-card-art-backdrop::after { background: #fff9eebd; }
+body.mc2 .monster-card-design .monster-card-illustration { grid-area: 1 / 1; margin: 5px 5px 0; border: 0; border-radius: clamp(10px, 5cqw, 19px) clamp(10px, 5cqw, 19px) clamp(8px, 3.5cqw, 14px) clamp(8px, 3.5cqw, 14px); clip-path: none; background: none; overflow: hidden; } body.mc2 .monster-card-design .monster-card-illustration::after { content: none; }
+body.mc2 .monster-card-design .monster-card-header { position: relative; z-index: 3; grid-area: 2 / 1; align-self: auto; padding: .7em 5% .2em; }
+body.mc2 .monster-card-design .monster-card-title { justify-content: center; gap: .45em; } body.mc2 .monster-card-design .monster-card-title h2 { color: #214e5f; font-family: var(--body); font-style: normal; font-weight: 800; line-height: 1.15; text-shadow: none; text-transform: none; }
+body.mc2 .monster-card-design .monster-card-element-icon { width: 1.7em; height: 1.7em; background: none; clip-path: none; }
+body.mc2 .monster-card-design .monster-card-badges { position: static; } body.mc2 .monster-card-design :is(.monster-card-level, .monster-card-rarity) { position: absolute; z-index: 4; top: auto; border-radius: 999px; background: #fff9eef0; clip-path: none; color: #214e5f; font: 800 1.35em/1 var(--body); letter-spacing: 0; padding: .42em .75em; }
+body.mc2 .monster-card-stats { grid-row: 3; gap: .4em; margin: .35em 5% .5em; } body.mc2 .monster-card-stat { padding: .4em .1em; border: 0; border-radius: .9em; background: #fff9eee6; clip-path: none; } body.mc2 .monster-card-stat span { color: #56705f; font-weight: 700; } body.mc2 .monster-card-stat strong { color: #214e5f; font: 800 1.35em/1 var(--body); }
+body.mc2 .monster-card-ability { grid-row: 4; } body.mc2 .monster-card-description { grid-row: 5; border-color: #214e5f2e; } body.mc2 .monster-card-description:not(:has(p:not(:empty))) { display: none; }
+body.mc2 .monster-card-design .monster-card-ability h3 { color: #1f5a37; font: 800 1.35em/1.15 var(--body); text-transform: none; } body.mc2 .monster-card-ability > p { color: #214e5f; font-weight: 600; } body.mc2 .monster-card-description > p { color: #3f5f55; }
+body.mc2 .monster-card-shine { border-radius: inherit; clip-path: none; }
+/* o nível fica dentro da arte, no canto */
+body.mc2 .monster-card-design .monster-card-header { position: static; } body.mc2 .monster-card-design .monster-card-level { top: calc(5px + 2.2cqw); left: calc(5px + 2.2cqw); } body.mc2 .monster-card-design .monster-card-rarity { top: calc(5px + 2.2cqw); right: calc(5px + 2.2cqw); background: var(--ring); color: #14283a; }
+body.mc2 .monster-card-design:is(.monster-card-design--small, .monster-card-design--mini) { grid-template-rows: minmax(0, 1fr) auto auto; } body.mc2 .monster-card-design:is(.monster-card-design--small, .monster-card-design--mini) .monster-card-illustration { grid-row: 1; margin-bottom: 0; } body.mc2 .monster-card-design:is(.monster-card-design--small, .monster-card-design--mini) .monster-card-stats { grid-area: 3 / 1; }
+body.mc2 .monster-card-design--small .monster-card-level { padding: .4em .7em; font-size: clamp(13px, 8cqw, 17px); } body.mc2 .monster-card-design--small .monster-card-title-copy { font-size: 1.75em; } body.mc2 .monster-card-design--small .monster-card-title-copy h2 { text-align: center; }
+
+body.mc2 .monster-open { padding: 6px; border-radius: 28px; background: #fff9ee; box-shadow: inset 0 0 0 2px var(--ring); clip-path: none; }
+body.mc2 .mo-art { height: clamp(200px, 40svh, 330px); border-radius: 22px 22px 16px 16px; background: #dcebc8; clip-path: none; } body.mc2 .mo-art img { object-position: 50% 32%; } body.mc2 .mo-art::after { content: none; }
+body.mc2 .mo-info { margin-top: 6px; padding: 14px 14px 18px; border-radius: 16px 16px 22px 22px; background: #fff9ee; clip-path: none; } body.mc2 .mo-blur img { filter: blur(9px) saturate(1.1); } body.mc2 .mo-blur::after { background: #fff9eec7; }
+body.mc2 .monster-open .mo-head h2 { color: #214e5f; font: 800 clamp(26px, 8vw, 32px)/1.1 var(--body); text-transform: none; } body.mc2 .mo-level { padding: 8px 14px; border-radius: 999px; background: #fff9ee; clip-path: none; color: #214e5f; font: 800 16px/1 var(--body); } body.mc2 .mo-rarity { padding: 6px 13px; border-radius: 999px; background: var(--ring); clip-path: none; color: #14283a; font: 800 15px/1 var(--body); }
+body.mc2 .monster-open :is(.mo-row, .mo-row small, .life small) { color: #214e5f; } body.mc2 .monster-open .life small b { color: #a32a22; } body.mc2 .monster-open :is(.life .hud-bar, .mo-xp) { border-radius: 99px; background: #214e5f24; } body.mc2 .mo-xp i { border-radius: 99px; background: #4a90a8; }
+body.mc2 .mo-stats li { border-radius: 14px; background: #fff9eee6; clip-path: none; } body.mc2 .mo-stats span { color: #56705f; } body.mc2 .mo-stats strong { color: #214e5f; font: 800 20px/1 var(--body); }
+body.mc2 .monster-open .mo-power { color: #1f5a37; font: 800 20px/1.2 var(--body); text-transform: none; } body.mc2 .monster-open p { color: #214e5f; } body.mc2 .monster-open .mo-lore { border-color: #214e5f2e; color: #3f5f55; }
+body.mc2 .sheet[data-kind="monstro"] { background: #fff9ee; } body.mc2 .sheet[data-kind="monstro"] .sheet-close { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; background: #fff9eee8; color: #214e5f; text-shadow: none; }
+/* na carta pequena, a arte ocupa quase tudo; o nome fica numa faixa justa embaixo */
+body.mc2 .monster-card-design .monster-card-header { min-height: 0; align-items: center; } body.mc2 .monster-card-design--small .monster-card-header { padding: 6px 5% 1px; } body.mc2 .monster-card-design--small .monster-card-title { min-height: 0; }
+body.mc2 .monster-card-design--small .monster-card-element-icon { flex: none; font-size: 1.25em; } body.mc2 .monster-card-design--small .monster-card-title-copy { flex: 0 1 auto; min-width: 0; } body.mc2 .monster-card-design .monster-card-ability { margin-top: .2em; padding: .1em .2em .5em; }
+body.mc2 .card-chip { border-radius: 16px; clip-path: none; overflow: hidden; }
+body.mc2 .monster-card-design .monster-card-title h2:not(#x):not(#y) { margin: 0; padding: 0; } body.mc2 .monster-card-design--small .monster-card-header { padding: 4px 5% 0; }
+body.mc2 .monster-layout > :last-child, body.mc2 .monster-layout > :last-child > :is(h3, .muted):not(#x) { color: #214e5f; } body.mc2 .monster-layout > :last-child h3 small:not(#x) { color: #56705f; } body.mc2 .card-chip > img { border-radius: 11px; } body.mc2 .card-chip button { border-radius: 999px; clip-path: none; }
+
+/* Amigos (pedido do dono, 29/12/2026): caixas um pouco transparentes, com a floresta aparecendo por trás, e linhas mais baixas.
+   Sem desfoque ao vivo: o fundo já é desfocado, e isso pesaria no celular. */
+body.mc2 .friends-home :is(.friend-row, .more-row):not(#x) { border: 1px solid #fffdf7a6; border-radius: 24px; background: #fffaf094; box-shadow: none; }
+body.mc2 .friends-home .friend-list { gap: 10px; } body.mc2 .friends-home .friend-list .friend-open:not(#x) { min-height: 88px; padding: 9px 18px 9px 13px; }
+body.mc2 .friends-home .friend-list .face .avatar { width: 50px; height: 50px; } body.mc2 .friends-home .my-face .avatar { width: 48px; height: 48px; }
+body.mc2 .friends-home :is(.friend-open .name, .friend-open small, .face small, .friend-streak b, .more-row b) { color: #143a48; } body.mc2 .friends-home .friend-open .friend-cheer { color: #14566f; } body.mc2 .friends-home .friend-decline { color: #2c5140; }
+body.mc2 .friends-home .friend-streak b { font-size: 22px; } body.mc2 .friends-home .friends-title .btn:not(#x) { border-color: #fffdf7a6; background: #fffaf0b8; color: #1b4f38; }
+@media (hover: hover) { body.mc2 .friends-home .friend-list .friend-row:hover { background: #fffaf0c2 !important; } } body.mc2 .friends-home .friend-list .friend-row:active { background: #fffaf0d6 !important; }
+
+/* de um mundo para o outro: a imagem do lugar cobre só o mundo, por baixo do alto, dos botões e do menu */
+.world-cover { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; } .world-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world-cover b { position: absolute; top: 45%; left: 50%; padding: 8px 20px; border-radius: 999px; background: #fff9eee6; color: #2a5c3d; font: 800 18px/1.2 var(--body); translate: -50% -50%; animation: world-name .25s .25s ease-out both; } @keyframes world-name { from { opacity: 0; } }

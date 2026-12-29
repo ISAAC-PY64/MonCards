@@ -1,0 +1,263 @@
+/* Visual "Manhã": o que é próprio dele. As medidas vêm de manha-base.css, gerado de visual.css e mc2.css
+   por scripts/visual-manha.mjs. Para voltar ao "Azul e Ouro", troque os dois links do index.html por visual.css e mc2.css.
+   Cada aba é um lugar do jogo (art/lugares, fotografados no mundo em 3D); painéis com o corte das cartas; botões em placa inclinada.
+   Redondo, só o cronômetro e as fotos de perfil. Títulos em Sansita; nomes de monstro, níveis, números e botões na letra das cartas. */
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 700; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-700-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 700; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-700-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 800; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-800-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 800; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-800-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 900; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-900-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Sansita"; font-style: normal; font-weight: 900; font-display: swap; src: url("../../MonCards/Assets/Fonts/sansita-900-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+html:root { --deep: #e9d7ae; --navy: #fff9ec; --panel-bg: #fff9ec; --panel: #fff9ec; --field: #f5e8cb; --edge: #dcc28c; --line: #dcc28c; --bg: #ecdcb8;
+  --gold: #ffc53a; --accent: #ffc53a; --goldfill: #ffc53a; --gold-light: #0d5599; --gold-text: #0d5599; --on-gold: #402600; --cream: #123049; --ink: #123049; --muted: #3b566a;
+  --action: "Barlow Condensed", sans-serif; --heading: "Sansita", sans-serif;
+  --wood: #7a4a2b; --wood-dark: #5b3319; --plate: #1a62ad; color-scheme: light; }
+/* Cartas e luta continuam com as cores e as letras de sempre. */
+:is(.monster-card-design, .effect-card, .monster-open), #battle-stage-root { --deep: #041a35; --navy: #0a3563; --panel-bg: #0a2a50; --field: #061f3e; --edge: #1f4f85; --gold: #f2bd45; --gold-light: #ffe2a0; --gold-dark: #b9801a; --cream: #fdf6e6;
+  --bg: #041a35; --panel: #0a2a50; --ink: #fdf6e6; --muted: #b9c9de; --line: #1d4778; --accent: #f2bd45; --action: "Barlow Condensed", sans-serif; --heading: Georgia, serif; --goldfill: linear-gradient(#ffe2a0, #e0a22c); --gold-text: #ffe2a0; --on-gold: #041a35; color: #fdf6e6; }
+#battle-stage-root .bf-end { --deep: #e9d7ae; --navy: #fff9ec; --panel-bg: #fff9ec; --panel: #fff9ec; --field: #f5e8cb; --edge: #dcc28c; --line: #dcc28c; --bg: #ecdcb8;
+  --gold: #ffc53a; --accent: #ffc53a; --goldfill: #ffc53a; --gold-light: #0d5599; --gold-text: #0d5599; --on-gold: #402600; --cream: #123049; --ink: #123049; --muted: #3b566a;
+  --action: "Barlow Condensed", sans-serif; --heading: "Sansita", sans-serif; }
+
+/* alto e menu */
+.mc2 :is(button, .btn) { letter-spacing: 0; }
+.mc2 #hud { border: 0; border-bottom: 3px solid #0d4a8c; background: #1560b4; color: #fff; } .mc2 #hud :is(b, small, .icon, button, .hud-item) { color: #fff; } .mc2 :is(.hud-item, .hud-wallet, .shop-item .btn) { white-space: nowrap; }
+.mc2 .hud-energy { background: #0d4a8c; } .mc2 .hud-bar { background: #dcc79b; } .mc2 #hud .hud-bar { background: #0b417e; }
+@media (max-width: 375px) { .mc2 #hud { gap: 4px; padding-inline: 8px; } .mc2 .hud-energy { padding-inline: 10px; } }
+.mc2 #tabs { border-top: 3px solid var(--wood); background: #fff9ec; } .mc2 #tabs button { gap: 0; color: #3b566a; font-size: 17px; } .mc2 #tabs button.active { background: #ffdf94; clip-path: var(--slant); color: #402600; }
+.tab-pic { display: block; width: 38px; height: 34px; object-fit: contain; } .tab-pic.is-face { width: 34px; border-radius: 50%; object-fit: cover; }
+.two-faces { display: flex; align-items: center; justify-content: center; } .two-faces img { width: 28px; height: 28px; border-radius: 50%; background: #cfe2f3; object-fit: cover; box-shadow: 0 0 0 2px #fff9ec; } .two-faces img + img { margin-left: -9px; }
+
+/* cada aba, um lugar: a vista no alto e o chão dela embaixo */
+.mc2 { --scene: 210px; background: #ecdcb8; } .mc2::before { background: none !important; }
+.mc2 main { position: relative; }
+body[data-view="monstros"], body[data-view="focar"] { background: #a4cf5c url("../art/lugares/chao-grama.webp?v=1") 0 0 / 256px; }
+body[data-view="loja"] { background: #e2ad72 url("../art/lugares/chao-madeira.webp?v=1") 0 0 / 256px; }
+body[data-view="amigos"] { background: #d9c7a2 url("../art/lugares/chao-pedra.webp?v=1") 0 0 / 256px; }
+body:is([data-view="monstros"], [data-view="amigos"], [data-view="loja"]) main::before { position: absolute; z-index: 0; top: 0; right: 0; left: 0; height: var(--scene); background: 50% 60% / cover no-repeat; content: ""; pointer-events: none; }
+body[data-view="monstros"] main::before { background-image: url("../art/lugares/santuario.webp?v=1"); -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+body[data-view="loja"] main::before { border-bottom: 8px solid var(--wood); background-image: url("../art/lugares/feira.webp?v=1"); }
+body[data-view="amigos"] main::before { background-image: url("../art/lugares/praca.webp?v=1"); -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
+body:is([data-view="monstros"], [data-view="amigos"], [data-view="loja"]) main > * { position: relative; z-index: 1; }
+body[data-view="monstros"] main > .collection { padding-top: 96px; } body[data-view="loja"] main > .collection { padding-top: 92px; } body[data-view="amigos"] main > .collection { padding-top: 76px; }
+@media (min-width: 700px) { .mc2 { --scene: 300px; } body[data-view="monstros"] main > .collection { padding-top: 170px; } body[data-view="loja"] main > .collection { padding-top: 170px; } body[data-view="amigos"] main > .collection { padding-top: 130px; } }
+/* sobre o cenário, título é placa de madeira */
+.mc2 main > .collection > :is(h1:not(.sr-only), h2), .mc2 .collection .shop-title, .mc2 :is(.friends-main, .friends) > h2, .mc2 .badge-strip > h2 { width: fit-content; max-width: 100%; padding: 7px 22px 8px; background: var(--wood); clip-path: var(--slant); color: #fff3d6; font-size: 22px; } .mc2 main > .collection > :is(h1, h2) :is(small, b) { color: #ffdf94; }
+.mc2 .friends-back, .mc2 .friends-back .icon { color: #fff3d6; } .mc2 .friends-back { background: var(--wood); clip-path: var(--slant); }
+
+
+/* botões e caixas */
+.mc2 .btn { padding-inline: 16px; line-height: 1.05; }
+.mc2 .btn:not(.alt, .buy, .gold, .danger, .warn) { background: #ffc53a; color: #402600; } .mc2 .btn.gold:not(:disabled) { background: #ffc53a; color: #402600; } .mc2 .btn:is(.alt, .buy):not(:disabled) { background: var(--plate); color: #fff; } .mc2 .btn:is(.alt, .buy):not(:disabled) :is(b, small, span, .icon) { color: #fff; }
+.mc2 .btn:disabled { opacity: 1; background: #e3d3ab; color: #6b5c3e; } .mc2 .btn:disabled :is(img, .coin) { opacity: .55; }
+/* Conta: lista simples */
+.mc2 .account-links { gap: 0; } .mc2 .account-links .btn:not(.gold) { display: flex; justify-content: flex-start; min-height: 54px; margin: 0; padding: 0 6px; border-bottom: 2px solid #ead6a8; background: none; clip-path: none; color: #123049; font: 700 18px/1.2 var(--body); text-align: left; } .mc2 .account-links .btn.alt::after { margin-left: auto; color: #0d5599; content: "›"; font-size: 26px; } .mc2 .account-links .btn.danger { color: #a32a22; } .mc2 .account-danger { gap: 0; margin: 0; padding: 0; border: 0; }
+.mc2 .segmented { padding: 0; background: var(--wood); } .mc2 .segmented button { border: 0 !important; color: #fff3d6; } .mc2 .segmented button[aria-pressed="true"] { background: #ffc53a; color: #402600; }
+.mc2 .jumps { gap: 6px; } .mc2 .jumps button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; padding: 5px 9px 6px; background: #fff9ec; clip-path: var(--cut-s); font-size: 15px; } .mc2 .jumps :is(img, svg) { display: block; width: 34px; height: 30px; object-fit: contain; } .mc2 .jumps .is-cover { width: 42px; object-fit: cover; }
+.mc2 .count-badge { color: #fff !important; } .mc2 .add-friend label { font-size: 15px; }
+
+/* Loja: cada coisa na sua prateleira */
+.shop { gap: 0 18px; } .mc2 .shop .shop-item { margin: 0; padding: 14px 6px 12px; border-bottom: 9px solid var(--wood); background: #fff3d8; clip-path: none; box-shadow: inset 0 -3px 0 #d9b878; } .mc2 .shop .shop-item.is-freeze { background: #fff3d8; }
+
+/* Amigos: a arte do monstro de cada um atravessa a linha */
+.friend-list { display: grid; gap: 6px; } .mc2 .friend-row { position: relative; overflow: hidden; background: #fff9ec; } .mc2 .friend-open { position: relative; isolation: isolate; } .row-art { position: absolute; z-index: -1; top: 0; right: 0; width: 112px; height: 100%; object-fit: cover; object-position: 50% 28%; clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%); } .mc2 .has-chat .friend-open { padding-right: 0; } .has-chat .friend-streak { flex: none; align-self: flex-end; margin: 0 0 -9px; padding: 3px 10px 3px 18px; background: #fff9ec; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); } .has-chat .friend-streak b { display: inline; } .mc2 .friend-chat { border: 0; background: #f3dfb3; }
+.podium-step, .podium-step * { color: #2b1a08 !important; } .place-2 .podium-step { background: #d6e0ec !important; } .place-3 .podium-step { background: #e0b184 !important; }
+.mc2 .cheer-list li { background: var(--field); }
+.face-off { display: flex; align-items: flex-end; justify-content: space-between; margin: 0 0 14px; padding: 12px 6px 0; background: 50% 78% / cover url("../../MonCards/Assets/Backgrounds/arena-batalha.webp"); clip-path: var(--cut); } .face-off figure { width: 48%; margin: 0; text-align: center; } .face-off img { display: block; width: 100%; height: min(24svh, 190px); object-fit: contain; object-position: 50% 100%; } .face-off figcaption { margin: 4px -6px 0; padding: 6px 4px; background: #0a2a50; color: #fff; font: italic 800 20px/1.1 var(--action); overflow-wrap: anywhere; } .mc2 .is-mirrored { transform: scaleX(-1); }
+
+.mc2 .chat-line p { border-radius: 0 !important; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.sheet > .two-faces { justify-content: flex-start; } .sheet > .two-faces img { width: 72px; height: 72px; }
+
+/* medalhas soltas; missões e sequência em lista, com a figura do prêmio */
+.mc2 .badge { background: none; clip-path: none; } .badge:not(.is-locked) > b { color: var(--cream) !important; }
+.mc2 .missions li { position: relative; padding: 14px 4px 14px 74px; border-bottom: 2px solid #ead6a8; background: none; clip-path: none; text-align: left; } .mc2 .missions li > .prize-pics { position: absolute; top: 14px; left: 4px; }
+.prize-pics { display: flex; flex: none; align-items: center; justify-content: center; width: 58px; } .prize-pics > * { width: 34px !important; height: 38px !important; object-fit: contain; } .prize-pics > * + * { margin-left: -10px; } .prize-pics > :only-child { width: 46px !important; height: 46px !important; }
+.mc2 .streak-prizes li { grid-template-columns: 48px 58px 1fr; border-bottom: 2px solid #ead6a8; background: none; clip-path: none; } .mc2 .prize-list li { background: none; }
+
+/* resumo do foco: a carta de quem treinou */
+.trained { display: grid; grid-auto-columns: minmax(0, 132px); grid-auto-flow: column; justify-content: center; gap: 10px; margin: 14px 0; padding: 0; list-style: none; } .trained li { display: grid; align-content: start; gap: 5px; min-width: 0; text-align: left; } .trained-art { position: relative; display: block; aspect-ratio: 5 / 6; overflow: hidden; background: #07203f; clip-path: var(--cut-s); } .trained-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; } .trained-art > i { position: absolute; right: 0; bottom: 0; padding: 4px 9px 4px 14px; background: #ffc53a; clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); color: #402600; font: italic 800 20px/1 var(--action); }
+.trained b { color: var(--cream); font: italic 800 clamp(17px, 5vw, 21px)/1 var(--action); } .trained-xp { display: block; height: 9px; overflow: hidden; background: #ead6a8; } .trained-xp i { display: block; height: 100%; background: #1a62ad; animation: xp-up .9s .25s cubic-bezier(.2, .8, .3, 1) backwards; } .trained small { color: var(--muted); font-size: 15px; font-weight: 700; } .trained .is-up small { color: #1d6b39; }
+@keyframes xp-up { from { width: var(--from, 0%); } }
+.level-plate { position: relative; display: grid; width: 168px; height: 112px; margin: 14px auto !important; place-items: center; background: #ffc53a; clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%); } .level-plate > * { grid-area: 1 / 1; color: #402600; font: italic 800 92px/1 var(--action); text-decoration: none; } .level-plate s { opacity: 0; animation: plate-out .5s .35s ease-in backwards; } .level-plate b { animation: plate-in .45s .8s cubic-bezier(.2, .8, .3, 1) backwards; }
+@keyframes plate-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-90px); } } @keyframes plate-in { from { opacity: 0; transform: translateY(90px); } }
+.chest-scene { display: grid; justify-items: center; margin: 4px 0 10px; } .chest-scene > img { width: min(58vw, 230px, 30svh); height: auto; } .chest-scene figcaption { display: flex; align-items: center; gap: 8px; margin-top: -14px; padding: 7px 24px; background: #0a2a50; clip-path: var(--slant); color: #fff; font: 700 17px/1 var(--body); } .chest-scene figcaption b { color: #ffe08a; font: italic 800 36px/1 var(--action); }
+.win-scene { position: relative; height: min(40svh, 320px); margin: 0 0 14px; overflow: hidden; background: url("../art/torneio/fundo.webp") 50% 100% / cover; clip-path: var(--cut); } .win-foe { position: absolute; bottom: 20%; left: 50%; height: 66%; transform: translateX(-50%); filter: brightness(.7); } .win-team { position: absolute; right: 0; bottom: 4%; left: 0; display: flex; align-items: flex-end; justify-content: space-between; } .win-team img { width: 34%; height: min(17svh, 140px); object-fit: contain; object-position: 50% 100%; } .win-cup { position: absolute; bottom: 2%; left: 50%; width: 74px; margin-left: -37px; }
+.closed-stop { position: relative; display: grid; width: 112px; margin: 0 auto 10px; place-items: center; filter: grayscale(1) brightness(.92); } .closed-stop > * { grid-area: 1 / 1; width: 100%; height: auto; } .closed-stop > * + * { width: 52%; max-height: 60px; object-fit: contain; }
+.sheet .camp.drill { position: relative; height: 170px; margin: 4px 0 12px; background: url("../../MonCards/Assets/Backgrounds/fundo-celular.webp") 50% 74% / cover; clip-path: var(--cut); }
+.freeze-hero { display: flex !important; align-items: center; justify-content: center; gap: 4px; } .freeze-hero > b { display: flex; align-items: center; gap: 4px; color: #0d5599; font: italic 800 58px/1 var(--action); }
+.cover-show.is-me { position: relative; } .cover-show.is-me .avatar { position: absolute; bottom: 12px; left: 14px; width: 64px; height: 64px; object-position: 50% 50%; } .cover-show.is-me > b { position: absolute; right: 12px; bottom: 24px; left: 92px; color: #fff; font: italic 800 28px/1 var(--action); text-align: left; text-shadow: 0 1px 3px #000c, 0 0 10px #000a; overflow-wrap: anywhere; }
+
+/* letras sobre a arte: claras, com sombra */
+.mc2 .me-strip :is(h2, p, small, b), .mc2 .hero .hero-id :is(h1, h2, p, small, b, span) { color: #fff !important; text-shadow: 0 1px 3px #000c, 0 0 10px #000a !important; }
+.mc2 .hero .hero-monster { background: #0b1c33e0 !important; } .mc2 .hero .hero-monster, .mc2 .hero .hero-monster * { color: #fff !important; }
+
+/* janelas: papel, com o corte das cartas; texto à esquerda */
+#toast { z-index: 3000; } .mc2 .sheet { background: #fff9ec; } .sheet::backdrop { background: #0b2a4ab8; backdrop-filter: none; } .sheet-foot { border-top: 2px solid #ead6a8 !important; background: #fff9ec !important; } .mc2 .sheet-head h2 { text-wrap: balance; }
+.mc2 .sheet .sheet-head { padding: 0 44px 0 0; text-align: left; } .mc2 .sheet > :is(p, .muted):not(.big-gain, .level-plate) { text-align: left; } .sheet .big-gain { justify-content: flex-start; }
+.gains li { background: #f5e8cb !important; } .foe.is-unknown { background: #ead9b2; }
+.haven-pic { background: url("../art/lugares/chao-grama.webp?v=1") 0 0 / 160px !important; } .haven-tray .haven-pic, .jumps .haven-pic { background: none !important; } .haven-levels { display: flex; align-items: flex-end; gap: 2px; } .haven-levels img { width: 32%; min-width: 0; height: 38px; object-fit: contain; }
+
+/* a conversa: a arte de ponta a ponta e a fala numa placa sobre ela */
+.mc2 .talk { gap: 0; margin: -20px -18px 0; } .mc2 .talk .talk-art { width: 100%; max-width: none; height: min(52svh, 460px); aspect-ratio: auto; background: #cfe2f3; clip-path: none; } .talk .talk-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.talk > :is(.row, .dev-inline, .sheet-foot) { margin-inline: 14px; }
+.talk .talk-box { position: relative; z-index: 1; margin: -38px 14px 12px; background: #0a2a50; color: #fff; } .talk-box b, .talk-box .name { color: #ffd76e; } .sheet .talk-box p { color: #fff; }
+
+/* o foco em andamento */
+.camp-3d .focus.is-3d { background: linear-gradient(#1560b4, #1560b4d0 calc(var(--camp-top) - 60px), #1560b400 calc(var(--camp-top) + 50px), #1560b400 calc(var(--camp-end) - 26px), #1560b4e6 calc(var(--camp-end) + 22px)); color: #fff; } .mc2.camp-3d[data-view="foco"] { background: #1560b4; }
+
+/* Jornada, Santuário e fim da luta */
+.mc2 .journey { background: #fff9ec; } .mc2 .journey-icon { background: var(--plate); color: #fff; } .portal-button .portal-word { background: var(--wood); color: #fff3d6; }
+.mc2 .bf-result-card { background: #fff9ec; color: #123049; } .bf-result-card :is(b, span, small, p, button.bf-again) { color: #123049 !important; } .mc2 .bf-result-card[data-outcome="win"] h3 { color: #0d5599; }
+
+/* Carta aberta: moldura, letras e fundo da carta de sempre, com as informações em outra ordem. */
+.monster-open { --edge-cut: 24px; position: relative; isolation: isolate; padding: 4px; background: linear-gradient(135deg, var(--metal-light), var(--metal) 40%, var(--metal-light) 68%, var(--metal)); clip-path: polygon(var(--edge-cut) 0, 100% 0, 100% calc(100% - var(--edge-cut)), calc(100% - var(--edge-cut)) 100%, 0 100%, 0 var(--edge-cut)); text-align: left; }
+.mo-art { position: relative; overflow: hidden; height: clamp(210px, 42svh, 330px); background: #07203f; clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%, 0 22px); } .mo-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; } .mo-art::after { position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, #07203f 96%); content: ""; }
+.monster-open.is-shiny .mo-art::before { position: absolute; z-index: 1; inset: 0; background: linear-gradient(115deg, #fff0 38%, #fff6 48%, #ffe9a355 54%, #fff0 64%); content: ""; }
+.mo-info { position: relative; isolation: isolate; overflow: hidden; margin-top: -1px; padding: 0 16px 20px; background: #07203f; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); }
+.mo-blur { position: absolute; z-index: -1; inset: 0; } .mo-blur img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transform: scale(1.15); filter: blur(6px) brightness(.62) saturate(1.1); } .mo-blur::after { position: absolute; inset: 0; background: linear-gradient(#07203f, #07203f8f 24%, #07203fb0); content: ""; }
+.mo-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .mo-head .el-icon { flex: none; width: 34px; height: 34px; } .mc2 .monster-open .mo-head h2 { flex: 1; min-width: 0; margin: 0; color: #fff; font: italic 800 clamp(34px, 11vw, 44px)/1 var(--action); text-transform: uppercase; }
+.mo-level { flex: none; padding: 6px 15px; background: linear-gradient(#ffe2a0, #e0a22c); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); color: #06284d; font: italic 800 clamp(20px, 6vw, 24px)/1 var(--action); white-space: nowrap; }
+.mo-rarity { display: inline-block; margin: 0 0 10px; padding: 4px 14px; background: linear-gradient(var(--metal-light), var(--metal)); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); color: #06284d; font: italic 800 17px/1 var(--action); }
+.mo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 12px 0 5px; color: #fdf6e6; font: 700 16px/1.2 var(--body); } .mo-row small { color: #fdf6e6; font: inherit; }
+.monster-open .life { display: grid; margin: 0; } .monster-open .life .hud-bar, .mo-xp { position: relative; display: block; height: 10px; overflow: hidden; background: #ffffff2e; } .monster-open .life small { order: -1; margin: -24px 0 2px; justify-self: end; color: #fdf6e6; font: 700 16px/1.2 var(--body); } .monster-open .life small b { color: #ffb3a8; } .mo-xp i { position: absolute; inset: 0 auto 0 0; background: #f2bd45; }
+.monster-open .care-button { justify-content: center; width: 100%; margin-top: 10px; background: #174b82; color: #fdf6e6; }
+.mo-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 16px 0 14px; padding: 0; list-style: none; } .mo-stats li { display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 8px 2px; background: #0f3d70; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); } .mo-stats span { color: #8fd0ff; font-size: 14px; font-weight: 700; } .mo-stats strong { color: #fff; font: italic 800 25px/1 var(--action); }
+.mc2 .monster-open .mo-power { margin: 0 0 4px; color: #8fd0ff; font: italic 800 25px/1.1 var(--action); text-transform: uppercase; } .monster-open p { margin: 0; color: #fdf6e6; font-size: 16px; line-height: 1.4; } .monster-open .mo-lore { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff38; color: #d4deec; font-style: italic; }
+@media (max-width: 375px) { .mo-info { padding-inline: 12px; } .mo-stats { gap: 4px; } .mo-stats strong { font-size: 22px; } }
+.mc2 .sheet[data-kind="monstro"] { padding-top: 14px; background: #07203f; } .sheet[data-kind="monstro"] .sheet-close { z-index: 5; }
+.monster-layout > :last-child { color: #fdf6e6; } .mc2 .monster-layout > :last-child > :is(h3, h3 small, .muted) { color: #fdf6e6; }
+@media (min-width: 760px) { .mc2 .monster-layout { grid-template: auto / 360px 1fr; } .monster-layout > .monster-open { grid-column: 1; grid-row: 1; align-self: start; } .monster-layout > :last-child { grid-column: 2; grid-row: 1; } .mc2 .sheet[data-kind="monstro"] { } }
+.mc2 .sheet[data-kind="monstro"] .sheet-close { top: 18px; right: 18px; color: #fff; text-shadow: 0 1px 4px #000; }
+.mc2 .monster-layout > :last-child { padding-top: 14px; } .mc2 .monster-layout > :last-child > .btn { display: block; width: 100%; min-height: 52px; margin: 0; }
+.mc2 .arrange-top .btn { padding: 4px 16px; font-size: 17px; } .is-arranging .segmented button { padding: 4px 6px; }
+/* na luta, o título e os botões de cima seguem o desenho de sempre */
+.mc2 .bf-title, .mc2 .bf-title h2, .mc2 h2.bf-title { font-family: var(--action); font-size: 28px; font-weight: 800; font-style: italic; text-transform: uppercase; }
+#battle-stage-root .btn:not(.bf-end .btn, .bf-result .btn, .bf-controls .btn) { background: #174b82; }
+#battle-stage-root .bf-controls .btn { background: none; }
+#battle-stage-root .btn:not(.bf-end .btn, .bf-result .btn) { color: #fdf6e6; text-transform: uppercase; }
+#battle-stage-root .bf-result { background-color: #0b3560b8; box-shadow: 0 0 0 100vh #0b3560b8; }
+@media (max-width: 389px) { .is-arranging .segmented { gap: 0; } .is-arranging .segmented button { min-width: 0; padding: 4px 3px; font-size: 15px; } .mc2 .arrange-top .btn { padding: 4px 11px; font-size: 16px; } }
+.mc2 .monster-layout .card-chip { color: #123049; } .mc2 .monster-layout > :last-child h3 small { color: #d4deec; }
+
+
+/* acertos: letras direto no chão, placas do menu, figuras pequenas */
+.mc2 .collection > :is(.muted, p:not(.need)), .mc2 .collection .tiles :is(.life small, small, .muted), .mc2 .friends > .muted, .mc2 .friends-main > .muted { color: #2b1a08; }
+.mc2 #tabs button { font-size: 16px; } .mc2 #tabs button.active { clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); } @media (max-width: 375px) { .mc2 #tabs button { font-size: 15px; } }
+.mc2 :is(.friends-main, .friends, .badge-strip) > h2 small { color: #ffdf94; }
+:is(.jumps img, .tab-pic)[src*="art/santuario/"]:not(.is-cover) { transform: scale(1.55); }
+.mc2 .sheet > :is(h2, h3), .mc2 .sheet > section > h3 { text-align: left; }
+.focus .btn.alt { background: #fff9ec !important; color: #123049 !important; }
+.cover-show.is-me .avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.mc2 .focus-gold { justify-content: flex-start; text-align: left; } .sheet .streak-line { justify-content: flex-start; text-align: left; }
+@media (max-width: 400px) { .row-art { width: 96px; } }
+.mc2 .sheet > p:not(.level-plate, .big-gain), .mc2 .sheet > .big-gain { margin-inline: 0; } .sheet > .trained, .duo-gains { justify-content: start; } .sheet > .cover-show, .mc2 .sheet .track { margin-inline: 0; } .sheet > .cover-show { width: 100%; }
+.mc2 .has-chat .friend-open { padding-right: 116px; } .mc2 .has-chat .friend-streak { position: absolute; right: 0; bottom: 0; margin: 0; } @media (max-width: 400px) { .mc2 .has-chat .friend-open { padding-right: 98px; } }
+@media (prefers-reduced-motion: reduce) { .trained-xp i, .level-plate > * { animation: none; } }
+@media (min-width: 760px) { .mc2 .monster-layout > :last-child { padding-top: 48px; } }
+
+
+/* ===== Telas limpas (pedido do dono): o lugar e a ação, sem painel nem frase óbvia ===== */
+/* Focar: o campo, o cronômetro e o botão */
+.mc2[data-view="focar"] main { display: block; padding-inline: 0; }
+.mc2[data-view="focar"] main > .start-focus { position: relative; display: grid; align-content: center; justify-items: center; gap: clamp(20px, 5svh, 44px); box-sizing: border-box; max-width: none; min-height: calc(100svh - var(--hud-h) - var(--tabs-h) - env(safe-area-inset-top, 0px)); margin: 0; padding: 16px; background: url("../../MonCards/Assets/Backgrounds/fundo-celular.webp") 50% 62% / cover; }
+@media (min-width: 700px) { .mc2[data-view="focar"] main > .start-focus { background-image: url("../../MonCards/Assets/Backgrounds/fundo-ipad.webp"); } }
+@media (min-width: 1000px) { .mc2[data-view="focar"] main > .start-focus { background-image: url("../../MonCards/Assets/Backgrounds/fundo-desktop.webp"); } }
+.mc2 .start-focus .study-dial { width: min(78vw, 46svh, 380px) !important; margin: 0; border-radius: 50%; background: #fff9ec; }
+.start-focus .study-dial circle { stroke-width: 7; } .start-focus .dial-track { stroke: #eee0bf; } .start-focus .dial-fill { stroke: #ffc53a; } .start-focus .dial-knob { width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 0; background: #1a62ad !important; box-shadow: none; }
+.mc2 .start-focus .dial-center b { color: #123049; font-size: clamp(76px, 15svh, 128px); } .mc2 .start-focus .dial-center small { color: #3b566a; font-size: 17px; }
+.mc2 .start-focus > .btn.big { width: min(78vw, 340px); margin: 0; }
+.mc2 .today-button { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right)); display: grid; width: 50px; height: 50px; min-height: 0; margin: 0; padding: 0; place-items: center; border: 0; background: #fff9ec; clip-path: var(--cut-s); color: #0d5599; cursor: pointer; } .today-button .icon { width: 27px; height: 27px; }
+.offline-note { margin: 0; padding: 8px 14px; background: #fff9ec; color: #123049; }
+.sheet[data-kind="hoje"] .missions { margin: 18px 0; padding: 0; background: none; clip-path: none; box-shadow: none; } .sheet[data-kind="hoje"] .missions h2 { margin: 0; text-align: left; }
+.sheet .focus-gain { display: flex; flex-wrap: wrap; gap: 4px 16px; } .focus-gain > span { display: inline-flex; align-items: center; gap: 4px; } .focus-gain b { font-size: 22px; } .focus-gain img { width: 21px; height: 21px; } .focus-gain small { font-size: 15px; }
+
+/* O foco em andamento: relógio, cena e, de quem se recupera, nome e vida */
+.focus-ring-text b { color: #fff !important; } .focus-ring-track { stroke: #ffffff45; }
+.rest-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 20px; margin: 0; padding: 0; list-style: none; color: #fff; font: 700 17px/1.3 var(--body); text-shadow: 0 1px 3px #0b1c33; } .rest-list b { font: italic 800 23px/1.1 var(--action); } .rest-list span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trainer.is-resting > * { animation: none; }
+
+/* Santuário e Jornada: botões pequenos nos cantos; o mundo ocupa o resto */
+.world-tools { position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(var(--tabs-h) + 10px); left: max(10px, env(safe-area-inset-left)); display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
+.mc2 .world-tool { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 82px; min-height: 64px; margin: 0; padding: 6px 10px; border: 0; background: #fff9ec; clip-path: var(--cut-s); color: #123049; font: 700 16px/1 var(--body); cursor: pointer; pointer-events: auto; } .world-tool .icon { width: 28px; height: 28px; color: #0d5599; }
+.team-face { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; } .mc2 .journey-icon.is-team { background: none; clip-path: none; } .journey-icon .team-face { width: 44px; height: 44px; box-shadow: inset 0 0 0 2px #1a62ad; }
+.mc2 .journey { gap: 8px; padding: 10px 12px 12px 14px; } .mc2 .journey .journey-place h2 { margin: 0; }
+.mc2 .arrange-done { position: fixed; z-index: 3; top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 10px); right: max(10px, env(safe-area-inset-right)); min-height: 48px; margin: 0; } .journey-place small:empty { display: none; }
+.mood-row { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 12px; font-size: 17px; } .mood-row .heart-button { margin-left: auto; }
+.closed p > span { display: inline; }
+body:not(.camp-3d) .focus-ring-text b, body:not(.camp-3d) .rest-list { color: #123049 !important; text-shadow: none; } body:not(.camp-3d) .focus-ring-track { stroke: #dcc28c; }
+.camp-3d .focus .dev-inline :is(small, button) { color: #fff; border-color: #fff9; }
+.sheet[data-kind="torcer"] > p { text-align: center !important; }
+/* Amigos: primeiro eles; convidar fica atrás de um botão */
+.friends-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 10px; } .friends-title:first-child { margin-top: 0; } .mc2 .friends-title > h2 { width: fit-content; margin: 0; padding: 7px 22px 8px; background: var(--wood); clip-path: var(--slant); color: #fff3d6; font-size: 22px; } .friends-title > h2 small { color: #ffdf94; } .mc2 .friends-title .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; font-size: 18px; } .friends-title .icon { width: 20px; height: 20px; }
+.friend-row.is-invite { display: flex; align-items: center; } .mc2 .is-invite .friend-open { flex: 1; min-width: 0; padding-right: 4px; } .is-invite .friend-answer { flex: none; align-items: center; gap: 4px; padding: 0 12px 0 0; } .is-invite .friend-answer .btn { margin: 0; } .mc2 .friend-decline { min-height: 46px; margin: 0; padding: 0 8px; border: 0; background: none; box-shadow: none; color: #3b566a; font: 700 16px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.friend-state { display: flex; flex-wrap: wrap; } .online-label { color: #1d6b39; font-weight: 700; } .online-label:not([hidden])::after { margin: 0 5px; content: "·"; } .friend-open .duo-tag { width: fit-content; margin-top: 2px; } .friend-open .duo-tag.is-risk { padding: 2px 9px; background: #ffdf94; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); color: #402600; }
+.mc2 .friends-home .cheer-list { margin: 16px 0 8px; } .mc2 .friends-home .cheer-list li { padding: 0; background: #fff9ec; } .mc2 .cheer-list li > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 5px 10px; border: 0; background: none; box-shadow: none; clip-path: none; color: var(--cream); font: 500 15px/1.25 var(--body); text-align: left; cursor: pointer; }
+.friend-list { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; } .friend-state, .friend-open .duo-tag, .me-strip > div p { white-space: nowrap; } .friend-list .friend-open { height: 100%; }
+.mc2 .duo.is-start p { margin: 0 0 6px; } .duo-answer { display: flex; align-items: center; justify-content: center; gap: 12px; } .duo-answer .btn { min-width: 150px; margin: 6px 0 0; }
+.friends-me > .me-strip:first-child { margin-top: 20px; } .friends-podium { margin-top: 16px; }
+.duo { background: #fff9ec; } .badges-more { display: block; margin: 12px auto 0; }
+.sheet .invite-link, .sheet .add-friend { margin: 0; padding: 14px 0; background: none; clip-path: none; } .sheet .add-friend { border-top: 2px solid #ead6a8; }
+/* nome e sequência sobre a capa: placa do tamanho das letras (aprovado pelo dono em 29/12/2026) */
+.mc2 .me-strip > div, .mc2 .hero .hero-id > div { flex: none; box-sizing: border-box; max-width: calc(100% - 210px); padding: 8px 16px 9px 14px; background: #0b1c33d9; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); } .mc2 .me-strip { justify-content: flex-start; } .mc2 .me-strip .btn { margin-left: auto; } .mc2 .hero .hero-id { padding: 0; } .mc2 .hero .hero-id > div { max-width: 88%; }
+.mc2 .me-strip > div :is(h2, p, small, b), .mc2 .hero .hero-id > div * { text-shadow: none !important; }
+@media (min-width: 900px) { .friends-me > .me-strip:first-child, .friends-podium { margin-top: 0; } }
+@media (max-width: 480px) { .mc2 .me-strip > div { max-width: calc(100% - 188px); padding: 7px 14px 8px 10px; } .me-strip > div h2 { overflow-wrap: anywhere; } }
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .focus.is-3d, .focus.is-3d:has(.rest-list) { align-content: stretch; grid-template-rows: auto minmax(110px, 1fr) auto auto; } .focus .focus-ring { grid-row: 1 / span 4; } .focus .rest-list { grid-row: 1; } .focus .training { grid-row: 2; } .focus .focus-stop { grid-row: 3; } .focus .dev-inline { grid-row: 4; }
+  .mc2[data-view="focar"] main > .start-focus { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 40px; } .mc2 .start-focus .study-dial { width: min(60svh, 40vw) !important; } .mc2 .start-focus .dial-center b { font-size: 24svh; } .mc2 .start-focus > .btn.big { width: 240px; } .offline-note { grid-column: 1 / -1; }
+}
+
+/* aviso rápido: escuro, para ler sobre qualquer fundo */
+.mc2 #toast { border-color: var(--gold); background: #0b1c33; color: #fff; }
+@media (max-width: 380px) { .mc2 .is-invite .friend-open { gap: 8px; padding-left: 8px; } .is-invite .friend-open b { font-size: 16px; } .is-invite .avatar { width: 44px; height: 44px; } .mc2 .friend-decline { padding: 0 4px; font-size: 15px; } .mc2 .is-invite .friend-answer { padding-right: 6px; } .is-invite .friend-answer .btn { padding-inline: 14px; } }
+
+/* Loja */
+#ovo { scroll-margin-top: calc(var(--hud-h) + 80px + env(safe-area-inset-top, 0px)); } .mc2 .jumps button[aria-current] { box-shadow: inset 0 -5px 0 #ffc53a; }
+.mc2 .btn.buy:disabled { background: #e3d3ab; color: #6b5c3e; } .mc2 .collection > .need { color: #3d1a00; font-weight: 700; }
+.haven-card { grid-template-rows: auto; grid-auto-rows: auto; align-content: start; } .haven-card > .price { display: flex; align-items: center; gap: 5px; color: var(--cream); font: italic 800 21px/1 var(--action); } .mc2 .haven-card > .btn { align-self: auto; margin-top: auto; } .haven-card { display: flex; flex-direction: column; align-items: center; } .haven-card .haven-pic { flex: none; }
+.tile-note { display: grid; min-height: 44px; margin-top: 6px; place-items: center; color: #2b1a08; font: 700 15px/1.2 var(--body); } .cover .tile-note { margin: 0; color: #3b566a; }
+.sell-bar { position: sticky; z-index: 3; bottom: calc(var(--tabs-h) + 10px); margin-top: 14px; } .sell-bar .btn { width: 100%; margin: 0; }
+@media (max-width: 699px) { .haven-grid.is-lands { grid-template-columns: repeat(2, minmax(0, 1fr)); } .is-land b { padding: 0 6px; font-size: 19px; } }
+
+/* Amigos com respiro (29/12/2026): só o essencial à vista; o resto abre numa janela */
+.friend-list { gap: 12px; } .mc2 .friend-list .friend-open { min-height: 78px; padding-block: 10px; gap: 14px; } .mc2 .friend-list .has-chat .friend-open { padding-right: 0; } .mc2 .friend-list .friend-open .friend-streak { position: static; align-self: center; margin: 0 0 0 auto; padding: 0 8px; background: none; clip-path: none; } .mc2 .has-chat .friend-chat { background: none; }
+.friend-cheer { display: inline-flex; align-items: center; gap: 5px; } .mc2 .friend-open .friend-cheer { color: #0d5599; font-weight: 700; } .friend-cheer .icon { width: 17px; height: 17px; }
+.friends-title { margin: 36px 0 14px; } .mc2 .friends-main > h2 { margin-bottom: 14px; } .friends-main { padding-bottom: 8px; } .friends-me > .me-strip:first-child { margin-top: 32px; }
+.friends-more { display: grid; gap: 12px; margin-top: 32px; } .friends-me .friends-more { margin-top: 16px; }
+.mc2 .more-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; margin: 0; padding: 0 16px; border: 0; background: #fff9ec; box-shadow: none; clip-path: var(--cut-s); color: var(--cream); font: 700 18px/1.2 var(--body); text-align: left; cursor: pointer; } .more-row b { flex: 1; font: inherit; } .more-row small { color: var(--muted); font-size: 16px; } .more-row .icon { flex: none; width: 24px; height: 24px; color: #0d5599; } .more-row .icon:last-child { width: 20px; height: 20px; }
+.friends .person-actions { gap: 12px; margin-top: 18px; } .person-actions .btn.gold { flex-basis: 100%; } .friends:not(.friends-home) > h2 { margin: 36px 0 14px; }
+.sheet .podium-panel { margin: 18px 0 0; padding: 0; background: none; clip-path: none; } .sheet .person-stats { grid-template-columns: 1fr 1fr; gap: 12px; } .sheet .person-stats div { background: var(--field); } .sheet .friend-grid button { background: var(--field); }
+
+body.mc2 main h2.sr-only { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; background: none !important; clip-path: inset(50%) !important; }
+.person-actions .btn.alt { flex-basis: 130px; }
+/* Loja com respiro (29/12/2026): um assunto por vez, e espaço entre as prateleiras */
+.collection .segmented { margin-bottom: 24px; } body[data-view="loja"] main > .collection { padding-bottom: 40px; } .mc2[data-view="loja"] .collection > h2 { margin: 40px 0 14px; }
+.shop, .shop-top { gap: 14px 18px; } .mc2 .shop .shop-item { padding: 18px 10px 16px; } .shop-top { margin-top: 0; }
+.haven-grid, .haven-grid.is-lands, .covers { gap: 18px 14px; } .haven-grid { margin-top: 20px; } .haven-grid.is-decor { gap: 14px 10px; } .mc2 .haven-card { padding-bottom: 16px; }
+.more-pic { display: grid; flex: none; width: 34px; place-items: center; } .more-pic svg { width: 34px; height: 32px; } .mc2[data-view="loja"] .friends-more { margin-top: 40px; }
+
+/* Cronômetro (desenho mandado pelo dono, 29/12/2026): anel branco fino, trecho verde, números finos e "Iniciar" só em letras */
+.mc2 .start-focus .study-dial { background: none; }
+.start-focus .study-dial .dial-track { stroke: #ffffffb8; stroke-width: 1.3; } .start-focus .study-dial .dial-fill { stroke: #5f9e2f; stroke-width: 2.8; stroke-linecap: round; }
+.start-focus .dial-knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: none !important; } .start-focus .study-dial input:focus-visible ~ .dial-hit .dial-knob { outline-color: #fff; }
+.mc2 .focus .focus-ring-text b { font: 300 min(14vw, 8svh, 66px)/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums lining-nums; } .camp-3d .focus .focus-ring-track { stroke: #ffffffb8; stroke-width: 1.5; } .camp-3d .focus .focus-ring-fill { stroke: #5f9e2f; stroke-width: 3; stroke-linecap: round; }
+.mc2 .start-focus .dial-center b { font: 300 min(24vw, 14svh, 116px)/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.02em; } .mc2 .start-focus .dial-center { inset: 12%; } .mc2 .start-focus .dial-center b { color: #fff; text-shadow: 0 1px 10px #1f3a1c59; white-space: nowrap; } .mc2 .start-focus .is-long b { font-size: min(19vw, 11svh, 92px); }
+.mc2 .start-focus > .btn.start-text, .mc2 .start-focus > .btn.start-text:active { width: auto; min-width: 200px; min-height: 64px; padding: 0 28px; background: none; box-shadow: none; clip-path: none; color: #fff; font: 400 34px/1 system-ui, -apple-system, "Segoe UI", sans-serif; text-shadow: 0 1px 8px #1f3a1c80; text-transform: none; } .mc2 .start-focus > .btn.start-text:active { opacity: .7; }
+@media (max-width: 380px) { .mc2 .me-strip > div { max-width: calc(100% - 88px); } }
+@media (max-height: 480px) and (orientation: landscape) { .mc2 .focus .focus-ring-text b { font-size: min(9vw, 17svh); } }
+
+/* TESTE (pedido do dono, 29/12/2026): Loja e Amigos com o fundo do Focar, desfocado e escuro. Para voltar ao de antes, apague até "fim do teste". */
+body:is([data-view="amigos"], [data-view="loja"]) { background: #16324a; }
+body:is([data-view="amigos"], [data-view="loja"]) main::before { position: fixed; inset: 0; height: auto; border: 0; background: url("../art/lugares/foco-celular.webp?v=1") 50% 62% / cover; -webkit-mask-image: none; mask-image: none; }
+@media (min-width: 700px) { body:is([data-view="amigos"], [data-view="loja"]) main::before { background-image: url("../art/lugares/foco-ipad.webp?v=1"); } }
+@media (min-width: 1000px) { body:is([data-view="amigos"], [data-view="loja"]) main::before { background-image: url("../art/lugares/foco-desktop.webp?v=1"); } }
+body:is([data-view="amigos"], [data-view="loja"]) main > .collection { padding-top: 16px; }
+body[data-view="loja"] .jumps { background: #0f2a40e6; }
+body:is([data-view="amigos"], [data-view="loja"]) main :is(.collection > .muted, .collection > p, .collection > .need, .tile-note, .friends-note, .friends-remove, .friends > .muted, .person-new, .person-new p) { color: #fdf6e6; text-shadow: 0 1px 3px #0009; }
+body.mc2[data-view="loja"] main .tiles .repeated-tile > .tile-note { color: #fdf6e6; text-shadow: 0 1px 3px #0009; }
+body.mc2[data-view="loja"] main .covers .cover .tile-note { color: #3b566a; text-shadow: none; }
+body.mc2[data-view="amigos"] main > .friends .badge-grid :is(b, strong, h3, small) { color: #fdf6e6 !important; text-shadow: 0 1px 3px #0009; }
+body.mc2[data-view="amigos"] main > .friends .badge-grid [class*="tier"] { text-shadow: none; }
+/* fim do teste */

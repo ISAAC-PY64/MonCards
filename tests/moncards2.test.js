@@ -309,34 +309,15 @@ test('MonCards2, servidor: online só para amigos, e só com o jogo à vista', a
   assert.equal((await w.act('bia', 'social')).social.friends.length, 1, 'sem a presença, a lista continua');
 });
 
-test('MonCards2, servidor: conversa só entre amigos, com lidas, limites e denúncia', async () => {
-  const w = world(['ana', 'bia', 'caio']);
-  w.friends('ana', 'bia'); w.friends('bia', 'caio');
-  for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
-  const send = (who, username, text) => w.act(who, 'chat.send', { username, text });
-  for (const action of ['chat.open', 'chat.send', 'chat.report']) await assert.rejects(w.act('ana', action, { username: 'caio', text: 'oi' }), /precisam ser amigos/);
-  const before = JSON.stringify(w.store.db.states.ana);
-  let { chat } = await send('ana', 'bia', '  Oi!\u202e\u0000\n\n\n\nTudo <b>bem</b>? 😀 ');
-  assert.deepEqual(chat.messages.map(item => [item.mine, item.text]), [[true, 'Oi!\n\nTudo <b>bem</b>? 😀']]);
-  assert.equal(JSON.stringify(w.store.db.states.ana), before, 'conversar não muda o progresso');
-  await send('caio', 'bia', 'segredo');
-  assert.deepEqual((await w.act('bia', 'social')).social.unread, { ana: 1, caio: 1 });
-  ({ chat } = await w.act('bia', 'chat.open', { username: 'ana' }));
-  assert.equal(chat.messages[0].mine, false);
-  assert.doesNotMatch(JSON.stringify(chat), /segredo/, 'uma conversa nunca mistura outra');
-  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 });
-  for (const text of ['', '  \n ', '\u200b', null, 5, {}, 'a'.repeat(N.chat.maxLength + 1)]) await assert.rejects(send('ana', 'bia', text), Server.ServerError);
-  await send('ana', 'bia', '😀'.repeat(N.chat.maxLength));
-  await assert.rejects(w.act('ana', 'chat.report', { username: 'bia' }), /ainda não mandou/);
-  await w.act('bia', 'chat.report', { username: 'ana' });
-  assert.deepEqual([w.store.db.reports[0].reported_id, w.store.db.reports[0].messages.length], ['ana', 2]);
-  for (let i = 2; i < N.chat.perMinute; i++) await send('ana', 'bia', `${i}`);
-  await assert.rejects(send('ana', 'bia', 'mais uma'), /Espere um minuto/);
-  w.now += 61000;
-  await send('ana', 'bia', 'agora sim');
-  w.store.db.links = w.store.db.links.filter(link => link.requester_id !== 'ana');
-  await assert.rejects(w.act('bia', 'chat.open', { username: 'ana' }), /precisam ser amigos/);
-  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 }, 'amizade desfeita: a conversa fecha');
+test('MonCards2, servidor: a conversa saiu do jogo; só ficam as mensagens prontas de torcida', async () => {
+  const w = world(['ana', 'bia']);
+  w.friends('ana', 'bia');
+  for (const name of ['ana', 'bia']) await w.begin(name);
+  for (const action of ['chat.open', 'chat.send', 'chat.report']) await assert.rejects(w.act('ana', action, { username: 'bia', text: 'oi' }), /saiu do jogo/);
+  assert.equal(w.store.db.messages.length, 0);
+  await w.act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
+  const { social } = await w.act('bia', 'social');
+  assert.deepEqual([social.received[0].username, social.unread], ['ana', {}]);
 });
 
 test('MonCards2: cada pessoa do torneio com arte tem o recorte para o cenário', () => {
@@ -384,14 +365,72 @@ test('MonCards2, servidor: o fuso vem do aparelho e muda no máximo a cada 3 dia
   assert.equal((await w.act('ana', 'load', { timeZone: 'nada' })).state.timeZone, 'Asia/Tokyo');
 });
 
+test('MonCards2, servidor: a sequência em dupla precisa ser ativada, vai até 3 amigos e libera a vaga quando se perde', async () => {
+  const names = ['ana', 'bia', 'caio', 'duda', 'eva'];
+  const w = world(names);
+  for (const name of names) { await w.begin(name); if (name !== 'ana') w.friends('ana', name); }
+  const duos = async who => Object.fromEntries((await w.act(who, 'load', { timeZone: 'America/Sao_Paulo' })).social.friends.map(person => [person.username, person.duo?.status || null]));
+  const nextDay = () => { w.now = Math.floor(w.now / 86400000) * 86400000 + 86400000 + 12 * 3600000; };
+  for (const name of names) await w.focus(name, 20);
+  assert.deepEqual(await duos('ana'), { bia: null, caio: null, duda: null, eva: null }, 'focar no mesmo dia não cria dupla');
+  await assert.rejects(w.act('bia', 'duo.start', { username: 'caio' }), /precisam ser amigos/);
+
+  await w.act('ana', 'duo.start', { username: 'bia' });
+  await w.act('ana', 'duo.start', { username: 'bia' });
+  assert.equal((await duos('ana')).bia, 'asked', 'convidar de novo não aceita sozinho');
+  assert.equal((await duos('bia')).ana, 'invited');
+  await w.act('bia', 'duo.decline', { username: 'ana' });
+  assert.equal((await duos('ana')).bia, null);
+  for (const name of ['bia', 'caio', 'duda']) { await w.act('ana', 'duo.start', { username: name }); await w.act(name, 'duo.start', { username: 'ana' }); }
+  await w.act('bia', 'duo.decline', { username: 'ana' });
+  assert.deepEqual(await duos('ana'), { bia: 'active', caio: 'active', duda: 'active', eva: null }, 'recusar não desfaz uma dupla ativa');
+  await assert.rejects(w.act('ana', 'duo.start', { username: 'eva' }), /já tem 3 sequências/);
+  await w.act('eva', 'duo.start', { username: 'ana' });
+  await assert.rejects(w.act('ana', 'duo.start', { username: 'eva' }), /já tem 3 sequências/, 'nem aceitando um convite');
+  assert.equal(await w.store.startDuo({ a: 'ana', b: 'eva', since: '2027-01-10', max: N.duo.max }), false, 'dois aceites ao mesmo tempo também não passam');
+
+  nextDay();
+  for (const name of ['ana', 'bia', 'caio']) await w.focus(name, 20);
+  assert.equal((await duos('ana')).duda, 'active', 'hoje ainda dá tempo');
+  assert.equal(w.store.db.states.ana.state.stats.bestDuo, 2);
+  // Caio e duda ficam sem Protetor: um dia sem focar acaba com a dupla.
+  for (const name of ['caio', 'duda']) w.store.db.states[name].state.freezes = 0;
+  nextDay();
+  for (const name of ['ana', 'bia', 'caio']) await w.focus(name, 20);
+  assert.deepEqual(await duos('ana'), { bia: 'active', caio: 'active', duda: null, eva: 'invited' }, 'a dupla perdida libera a vaga');
+  await w.act('ana', 'duo.start', { username: 'eva' });
+  assert.equal((await duos('eva')).ana, 'active');
+
+  // Quem falhou e voltou a focar antes de alguém conferir também perdeu.
+  nextDay(); nextDay();
+  w.store.db.states.caio.state.streak = { count: 1, lastDate: '2027-01-14' };
+  assert.equal((await duos('ana')).caio, null);
+  // Protetor: o dia coberto não acaba com a dupla.
+  assert.equal(G.duoBroken({ count: 4, lastDate: '2027-01-14', frozen: ['2027-01-13'] }, '2027-01-10', { today: '2027-01-15', yesterday: '2027-01-14' }), false);
+  assert.equal(G.duoBroken({ count: 0, lastDate: null }, '2027-01-10', { today: '2027-01-11', yesterday: '2027-01-10' }), false, 'o dia da ativação é livre');
+  assert.equal(G.duoBroken({ count: 0, lastDate: null }, '2027-01-10', { today: '2027-01-12', yesterday: '2027-01-11' }), true);
+
+  // Desfazer a amizade também encerra a dupla.
+  w.store.db.links = w.store.db.links.filter(link => link.addressee_id !== 'eva');
+  await w.act('eva', 'social');
+  assert.ok(!w.store.db.duos.some(duo => [duo.low_id, duo.high_id].includes('eva')));
+});
+
 test('MonCards2: a sequência em dupla conta os dias seguidos em que os dois focaram', () => {
   const days = (count, lastDate) => ({ count, lastDate });
-  const duo = (a, b) => G.duoStreak(a, b, '2027-01-09');
+  const duo = (a, b, since = '2026-01-01') => G.duoStreak(a, b, '2027-01-09', since);
+  assert.equal(duo(days(50, '2027-01-10'), days(30, '2027-01-10'), '2027-01-09'), 2, 'conta só desde a ativação');
   assert.equal(duo(days(5, '2027-01-10'), days(3, '2027-01-10')), 3);
   assert.equal(duo(days(5, '2027-01-10'), days(3, '2027-01-09')), 3, 'hoje só um focou: vale até ontem');
   assert.equal(duo(days(1, '2027-01-10'), days(9, '2027-01-09')), 0, 'quem recomeçou hoje ainda não tem dia em comum');
   assert.equal(duo(days(5, '2027-01-10'), days(9, '2027-01-08')), 0, 'um dia sem um dos dois quebra');
   assert.equal(duo(days(0, null), days(9, '2027-01-10')), 0);
+  // Dupla de antes da ativação: fica com os mesmos dias e não conta como perdida.
+  const since = G.duoStart(days(12, '2027-01-09'), { count: 33, lastDate: '2027-01-10', frozen: ['2027-01-02'] }, '2027-01-09');
+  assert.equal(since, '2026-12-29');
+  assert.equal(duo(days(12, '2027-01-09'), days(34, '2027-01-10'), since), 12);
+  for (const streak of [days(12, '2027-01-09'), days(34, '2027-01-10')]) assert.equal(G.duoBroken(streak, since, { today: '2027-01-10', yesterday: '2027-01-09' }), false);
+  assert.equal(G.duoStart(days(12, '2027-01-05'), days(34, '2027-01-10'), '2027-01-09'), null);
 });
 
 test('MonCards2: quem derruba o último adversário vence, mesmo sangrando', () => {
@@ -469,22 +508,18 @@ test('MonCards2, notificações: hora certa, silêncio à noite e sem susto para
   assert.match(Notices.battleNotice(message, base, at(12)).body, /^Ana mandou uma mensagem/);
   assert.equal(Notices.battleNotice(message, { ...base, settings: { notifications: { friends: false } } }, at(12)), null);
   assert.equal(Notices.battleNotice({ kind: 'cheer', cheer: 'foco', friend: { id: 'x', name: 'Ana' } }, base, at(23)), null);
+  assert.match(Notices.battleNotice({ ...message, kind: 'duo' }, base, at(12)).body, /^Ana quer fazer uma sequência/);
+  assert.match(Notices.battleNotice({ ...message, kind: 'duo-on' }, base, at(12)).body, /^Ana aceitou/);
 });
 
-test('MonCards2, servidor: avisa a primeira mensagem sem ler e a torcida, sem o texto; preferências e idioma ficam salvos', async () => {
+test('MonCards2, servidor: avisa a torcida; preferências e idioma ficam salvos', async () => {
   const w = world(['ana', 'bia']);
   w.friends('ana', 'bia');
   for (const name of ['ana', 'bia']) await w.begin(name);
   const events = [];
   const act = (who, action, payload) => Server.handleAction(w.store, who, action, payload, { now: w.now, data, uuid: () => 'u', randomInt: () => 0, notify: event => events.push(event) });
-  await act('ana', 'chat.send', { username: 'bia', text: 'segredo' });
-  await act('ana', 'chat.send', { username: 'bia', text: 'segredo 2' });
   await act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
-  assert.deepEqual(events.map(event => [event.kind, event.userId, event.friend]), [['message', 'bia', { id: 'ana', name: 'ANA' }], ['cheer', 'bia', { id: 'ana', name: 'ANA' }]]);
-  assert.doesNotMatch(JSON.stringify(events), /segredo/);
-  await act('bia', 'chat.open', { username: 'ana' });
-  await act('ana', 'chat.send', { username: 'bia', text: 'oi' });
-  assert.equal(events.length, 3, 'depois de ler, a próxima avisa de novo');
+  assert.deepEqual(events.map(event => [event.kind, event.userId, event.friend]), [['cheer', 'bia', { id: 'ana', name: 'ANA' }]]);
   await act('bia', 'settings.notifications', { study: false, hour: 9 });
   for (const wrong of [{ hour: 23 }, { hour: '9' }, { study: 'sim' }]) await assert.rejects(act('bia', 'settings.notifications', wrong), Server.ServerError);
   const { state } = await act('bia', 'load', { timeZone: 'America/Sao_Paulo', language: 'en' });
@@ -1094,7 +1129,7 @@ test('MonCards2: o Protetor salva a sequência, só é gasto quando cobre a falt
   assert.equal(p.focus(20).streak, 1);
   assert.equal(p.state.freezes, 2, 'três dias parados: nenhum é gasto à toa');
   const mine = { count: 5, lastDate: '2027-01-10', frozen: ['2027-01-08'] };
-  assert.equal(G.duoStreak(mine, { count: 6, lastDate: '2027-01-10' }, '2027-01-09'), 5, 'o dia protegido não conta para a dupla nem a separa');
+  assert.equal(G.duoStreak(mine, { count: 6, lastDate: '2027-01-10' }, '2027-01-09', '2026-01-01'), 5, 'o dia protegido não conta para a dupla nem a separa');
 });
 
 test('MonCards2, servidor: abrir o jogo grava o uso do Protetor uma vez só', async () => {

@@ -33,7 +33,7 @@ const Presence = {
   // Acende e apaga as bolinhas sem refazer a tela.
   show(online) {
     if (!App.social || !Array.isArray(online)) return;
-    const rows = [...document.querySelectorAll('.friend-row.has-chat .friend-open')];
+    const rows = [...document.querySelectorAll('.friend-list .friend-open')];
     for (const person of App.social.friends) {
       person.online = online.includes(person.userId);
       const row = rows.find(item => item.dataset.person === person.username);

@@ -16,7 +16,7 @@ async function drill3d(stop) {
   const box = Drill.box = Object.assign(document.createElement('dialog'), { className: 'scene-box drill-box' });
   Drill.stop = stop;
   box.setAttribute('aria-label', 'Treino');
-  draw(box, `<p class="l3-wait" role="status">Preparando o treino…</p><div class="drill-foot"><b>${esc(def(monster.id).name)} está treinando</b><div class="drill-bar"><i></i></div>
+  draw(box, `<p class="l3-wait" role="status">Preparando o treino…</p><div class="drill-foot"><b>${esc(def(monster.id).name)}</b><div class="drill-bar"><i></i></div>
     <button class="btn alt" type="button" data-act="drill-stop">Parar</button>${devSkips(['train', 'Pular o treino', stop])}</div>`);
   box.addEventListener('cancel', event => { event.preventDefault(); endDrill(); render(); });
   document.body.append(box);

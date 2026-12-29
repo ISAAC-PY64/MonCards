@@ -2,7 +2,8 @@
   "texts": [
     "Ele",
     "Ela",
-    "../MonCards2/mundo/{}?v={}{}{}",
+    "../MonCards2/mundo/{}?v={}{}{}{}",
+    "(any-pointer: coarse)",
     "../MonCards2/art/pessoas/{}.webp",
     "espacoLuta",
     "scene-box hero-box",
@@ -100,7 +101,7 @@
     "Nébulo",
     "[data-{}=\"{}\"]",
     ";--from:{}",
-    "#healNow [data-id=\"{}\"]",
+    "#restList [data-id=\"{}\"] span",
     "sheetTitle",
     "{}/{} HP",
     "parada-{}",
@@ -126,6 +127,7 @@
     "maxDay",
     "longFocus",
     "mostFriends",
+    "{} quer fazer uma sequência com você.",
     "bestDuo",
     "cheerDays",
     "Ignis:1",
@@ -164,7 +166,7 @@
     "../MonCards2/mundo/{}?v={}{}",
     "../MonCards2/art/santuario/{}{}.webp?v=2",
     ".haven-strip, .jumps",
-    "../MonCards2/art/santuario/terra-{}.webp?v=2",
+    "../MonCards2/art/santuario/terra-{}.webp?v=4",
     "circle(26px at {}px {}px)",
     "circle(150vmax at {}px {}px)",
     "cubic-bezier(.5,0,.8,.5)",
@@ -180,6 +182,7 @@
     "../MonCards2/index.html",
     "../MonCards2/art/icones/bau-aberto.webp?v=1",
     "../MonCards2/art/icones/{}.webp?v=1",
+    "../MonCards2/art/icones/{}.webp?v=2",
     "rotate(0) scale(1)",
     "rotate(-150deg) scale(1.5)",
     "cubic-bezier(.4,0,.6,1)",
@@ -188,6 +191,11 @@
     "scale(1)",
     "cubic-bezier(.6,0,.9,.5)",
     "scale(3)",
-    "scale(5)"
+    "scale(5)",
+    "alt=\"\"",
+    "moldura-{}",
+    "aria-current=\"true\"",
+    "class=\"is-cover\"",
+    "data-act=\"my-page\""
   ]
 }

@@ -1,13 +1,14 @@
 {
  "_aviso": "Pessoas de exemplo, só para a versão de teste no computador do dono. No app publicado, os amigos vêm do servidor.",
  "start": {
-  "messages": [{ "username": "bia_estuda", "text": "Oi! Vamos focar juntos hoje? Quero aumentar a nossa sequência em dupla." }],
+  "messages": [{ "username": "bia_estuda", "text": "Oi! Vamos focar juntos hoje? Aceita a sequência em dupla?" }],
   "friends": [
    "bia_estuda",
    "leo_foca",
    "nina_livros",
    "duda_mapa"
   ],
+  "duoInvites": ["bia_estuda"],
   "incoming": [
    "rafa_quimica"
   ],

@@ -8,7 +8,7 @@ const Hero = { box: null, timer: 0, asked: false };
 const heroPic = name => `../MonCards2/art/pessoas/${name}.webp`;
 
 const heroSheet = () => `${App.state.hero ? closeButton : ''}<header class="sheet-head"><h2>Quem é você?</h2></header>
-  <div class="hero-pick">${Object.entries(HEROES).map(([name, label]) => `<button type="button" data-hero="${name}" aria-label="${label}" aria-pressed="${App.state.hero === name}"><img src="${heroPic(name)}" alt=""></button>`).join('')}</div><p class="muted">Dá para trocar depois, na Conta.</p>`;
+  <div class="hero-pick">${Object.entries(HEROES).map(([name, label]) => `<button type="button" data-hero="${name}" aria-label="${label}" aria-pressed="${App.state.hero === name}"><img src="${heroPic(name)}" alt=""></button>`).join('')}</div>${App.state.hero ? '' : '<p class="muted">Dá para trocar depois, na Conta.</p>'}`;
 
 function chooseHero() {
   Hero.asked = true;
@@ -18,6 +18,7 @@ function chooseHero() {
   // Um mundo 3D por vez: a memória do iPhone não aguenta dois.
   endWorld();
   endGrove();
+  Crossing.photos = {};
   App.scene = 'heroi';
   const box = Hero.box = Object.assign(document.createElement('dialog'), { className: 'scene-box hero-box' });
   box.setAttribute('aria-label', 'Quem é você?');

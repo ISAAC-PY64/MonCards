@@ -13,7 +13,7 @@ const WORLD_NAMES = { mapa: 'Jornada', santuario: 'Santuário' };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const havenPic = (kind, look = null) => `../MonCards2/art/santuario/${kind}${look ? `-${look.level}-${look.style}` : Haven.isBuilding(kind) ? '-1-1' : ''}.webp?v=2`;
-const landPic = id => `../MonCards2/art/santuario/terra-${id}.webp?v=2`;
+const landPic = id => `../MonCards2/art/santuario/terra-${id}.webp?v=4`;
 const havenItem = id => App.state.sanctuary.items.find(item => item.id === id);
 const buildingItem = kind => App.state.sanctuary.items.find(item => item.kind === kind);
 const storedItems = () => App.state.sanctuary.items.filter(item => !item.placed);
@@ -27,38 +27,51 @@ const moodFor = monster => { const value = Haven.moodOf(App.state.sanctuary, mon
 
 // ---------- passar de um mundo para o outro ----------
 
-// As duas imagens da passagem: o interior do portal (scripts/portal-passagem.mjs) e o portal do dono, grande.
-const PASSAGE = ['portal-dentro', 'portal-grande'].map(name => `../MonCards2/art/icones/${name}.webp?v=1`);
 const PORTAL_TURN = 9000; // uma volta do redemoinho, igual no CSS; a tela refeita continua do mesmo ponto
 const portalButton = to => `<button class="portal-button" type="button" data-cross="${to}" aria-label="${to === 'mapa' ? 'Ir para a Jornada' : 'Ir para o Santuário'}"><span class="portal-pic">${symbolPic('portal')}<i style="animation-delay:-${Date.now() % PORTAL_TURN}ms"></i></span><span class="portal-word" aria-hidden="true">${WORLD_NAMES[to]}</span></button>`;
 
-// A pessoa entra no portal: ele se abre a partir do botão, cresce até ela passar por dentro, o redemoinho de luz cobre a
-// tela, e o outro mundo aparece no fim. Só `transform` e `opacity`, para continuar liso enquanto o mundo novo carrega.
-async function crossTo(view) {
-  if (App.view === view || App.sheet || Battle.stage || App.busy || crossTo.busy) return;
-  if (touring()) hear('tutorial');
-  crossTo.busy = true;
-  Som.play('portal');
-  const box = $('.portal-button')?.getBoundingClientRect();
-  const x = box ? box.left + box.width / 2 : innerWidth / 2;
-  const y = box ? box.top + 34 : innerHeight / 2;
-  const wipe = calm() ? null : Object.assign(document.createElement('div'), { className: 'portal-wipe', innerHTML: `<img class="passage-swirl" src="${PASSAGE[0]}" alt=""><img class="passage-gate" src="${PASSAGE[1]}" alt=""><i></i>` });
+// Passar de um mundo para o outro, sem animação de portal (pedido do dono, 29/12/2026): só o mundo muda, de leve, e o resto da tela fica.
+// Ao sair, guarda o que se vê. Quem volta vê na hora a última imagem de lá, que ganha vida quando o 3D termina de montar.
+// Na primeira vez não há imagem: a do lugar de onde a pessoa sai fica até o outro abrir, com o nome dele.
+const Crossing = { busy: false, photos: {} };
+const worldReady = view => (view === 'mapa' ? !journeyOn() || Jornada.api?.aberto() : !groveOn() || Grove.api?.aberto());
+const screenSize = () => `${innerWidth}x${innerHeight}`;
+function takePhoto(view) {
   try {
-    if (wipe) {
-      document.body.append(wipe);
-      const [swirl, gate, light] = wipe.children;
-      const last = { fill: 'both' };
-      swirl.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-150deg) scale(1.5)' }], { duration: 1700, easing: 'cubic-bezier(.4,0,.6,1)', ...last });
-      gate.animate([{ transform: 'scale(.45)', opacity: 0 }, { transform: 'scale(.82)', opacity: 1, offset: .22 }, { transform: 'scale(1)', opacity: 1, offset: .5, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'scale(3)', opacity: 1, offset: .86 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1000, ...last });
-      light.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: 1500, ...last });
-      wipe.animate([{ clipPath: `circle(26px at ${x}px ${y}px)` }, { clipPath: `circle(150vmax at ${x}px ${y}px)` }], { duration: 480, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' });
-      await new Promise(done => { setTimeout(done, 1040); });
-    }
+    const seen = (view === 'mapa' ? Jornada : Grove).api?.foto();
+    if (view === 'santuario') Grove.place = Grove.api?.lugar() || null;
+    if (!seen) return;
+    const photo = Object.assign(document.createElement('canvas'), { width: seen.width, height: seen.height });
+    photo.getContext('2d').drawImage(seen, 0, 0);
+    Crossing.photos[view] = { photo, size: screenSize() };
+  } catch { /* sem a imagem, só não há a passagem suave */ }
+}
+const photoOf = view => (Crossing.photos[view]?.size === screenSize() ? Crossing.photos[view].photo : null);
+async function crossTo(view) {
+  if (App.view === view || App.sheet || Battle.stage || App.busy || Crossing.busy) return;
+  if (touring()) hear('tutorial');
+  Crossing.busy = true;
+  Som.play('tab');
+  const from = App.view;
+  takePhoto(from);
+  const cover = Object.assign(document.createElement('div'), { className: 'world-cover' });
+  cover.setAttribute('aria-hidden', 'true');
+  const [before, after] = [photoOf(from), photoOf(view)];
+  if (before) cover.append(before);
+  if (before || after) $('#app').before(cover);
+  try {
+    const awake = Boolean(worldReady(view));
     App.view = view;
     painted = '';
     render();
-    if (wipe) await wipe.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 140, fill: 'forwards' }).finished;
-  } finally { wipe?.remove(); crossTo.busy = false; }
+    if (!awake && after) {
+      cover.append(after);
+      if (!calm()) after.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    } else if (!awake) cover.append(Object.assign(document.createElement('b'), { textContent: MonCardsI18n.tr(WORLD_NAMES[view]) }));
+    const limit = performance.now() + 15000;
+    do await new Promise(done => { setTimeout(done, 40); }); while (App.view === view && !worldReady(view) && performance.now() < limit);
+    if (App.view === view && !calm()) await cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished;
+  } finally { cover.remove(); Crossing.busy = false; }
 }
 
 // ---------- tutorial ----------
@@ -83,30 +96,22 @@ async function endTour() { tourStep = 0; await hear('tutorial'); render(); }
 // ---------- painel ----------
 
 const REASONS = { mato: 'Aqui é mato. Leve para a parte aberta.', agua: 'Na água não dá.', portal: 'Muito perto do portal.', objeto: 'Muito perto de outra coisa.', parede: 'Não cabe aqui.', porta: 'Deixe a entrada livre.', janela: 'Aqui fica a janela.', arvore: 'A árvore cobriria a construção. Afaste um pouco.' };
-const reasonText = () => REASONS[Grove.reason] || (Grove.arrange.kind === 'cerca' ? 'Arraste ou toque no chão. As cercas se encaixam.' : 'Arraste ou toque no chão para escolher o lugar.');
+const reasonText = () => REASONS[Grove.reason] || '';
 
-function havenLine() {
-  const missing = Haven.walkers(App.state).find(monster => moodFor(monster).id === 'saudade');
-  if (missing) return `${esc(def(missing.id).name)} está com saudade de você.`;
-  return storedItems().length ? 'Você tem coisas guardadas para colocar.' : 'Toque no chão para andar e nos monstros para fazer carinho.';
-}
 function sanctuaryHtml() {
   const tour = touring() && !Grove.arrange;
   document.body.dataset.tour = tour ? TOUR[tourStep].show || '' : '';
   if (!groveOn()) return lostHtml();
   if (tour) return `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}${tourHtml()}`;
   if (roomNow() && !Grove.arrange) return `<h1 class="sr-only">Santuário</h1>${roomHtml(roomNow())}`;
-  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<section class="journey haven" aria-label="Santuário">
-    <div class="journey-place"><small>${havenLine()}</small><h2>Santuário</h2></div>${havenButtons()}</section>`}`;
+  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<div class="world-tools">${teamButton()}${arrangeButton()}</div>`}`;
 }
-const havenButtons = (arrange = true) => `<div class="haven-actions">${arrange ? `<button class="btn gold" type="button" data-act="haven-arrange">${icon('move')}<span>Arrumar</span></button>` : ''}<button class="btn alt" type="button" data-go="moradores">${icon('paw')}<span>Monstros</span></button><button class="btn alt" type="button" data-act="haven-shop">${icon('shop')}<span>Loja</span></button></div>`;
-
-const roomHtml = room => `<section class="journey haven" aria-label="${esc(room.name)}"><div class="journey-place"><small>${App.state.sanctuary.shut.includes(room.id) ? 'Porta fechada: nenhum monstro entra.' : trayThings().length ? 'Você tem móveis guardados para colocar.' : 'Compre móveis e deixe do seu jeito.'}</small><h2>${esc(room.name)}</h2></div>
-    <div class="haven-actions"><button class="btn gold" type="button" data-act="haven-arrange">${icon('move')}<span>Arrumar</span></button><button class="btn alt" type="button" data-act="room-leave">${icon('door')}<span>Sair</span></button><button class="sr-only" type="button" data-act="room-door">${App.state.sanctuary.shut.includes(room.id) ? 'Abrir a porta' : 'Fechar a porta'}</button></div></section>`;
+// O lugar fica à vista: só dois botões pequenos nos cantos de baixo (pedido do dono).
+const arrangeButton = () => `<button class="world-tool" type="button" data-act="haven-arrange">${icon('move')}<span>Arrumar</span></button>`;
+const roomHtml = room => `<div class="world-tools" role="group" aria-label="${esc(room.name)}"><button class="world-tool" type="button" data-act="room-leave">${icon('door')}<span>Sair</span></button>${arrangeButton()}<button class="sr-only" type="button" data-act="room-door">${App.state.sanctuary.shut.includes(room.id) ? 'Abrir a porta' : 'Fechar a porta'}</button></div>`;
 
 // Estradas: a pessoa escolhe o tipo e passa o dedo no chão. A mão só move a vista.
 const ROAD_TOOLS = [...Haven.ROADS, { id: 'apagar', name: 'Apagar' }, { id: 'mover', name: 'Mover' }];
-const roadHint = tool => (tool === 'apagar' ? 'Passe o dedo na estrada para apagar.' : tool === 'mover' ? 'Arraste para olhar em volta.' : 'Passe o dedo no chão. Estradas são de graça.');
 const roadTools = tool => `<div class="haven-tray road-tools" role="group" aria-label="Tipo de estrada">${ROAD_TOOLS.map(({ id, name }) => `<button type="button" data-act="road-tool" data-tool="${id}" aria-pressed="${tool === id}">${id === 'apagar' ? icon('erase') : id === 'mover' ? icon('move') : `<i class="road-pic is-${id}"></i>`}<span>${name}</span></button>`).join('')}</div>`;
 const useRoadTool = tool => { Grove.arrange.road = tool; Grove.ready.then(() => { if (Grove.arrange) Grove.api?.estrada(!tool || tool === 'mover' ? null : { tipo: tool === 'apagar' ? null : tool }); }); render(); };
 // O que foi desenhado aparece na hora e vai para o servidor em lotes. `Grove.edits`: o que ele ainda não confirmou.
@@ -150,9 +155,8 @@ function arrangeHtml() {
   const tab = arrangeTabs().some(([id]) => id === Grove.arrange.tab) ? Grove.arrange.tab : arrangeTabs()[0][0];
   const count = trayThings().length;
   const cards = tab === 'guardados' ? storedCards() : goodsOf(tab).map(goodsCard).join('');
-  const hint = road ? roadHint(road) : tab === 'guardados' ? (count ? 'Toque para colocar de novo.' : 'O que você tirar do lugar fica aqui.') : 'Toque no que quer colocar. Arraste o que já está no lugar.';
   queueMicrotask(() => { const strip = $('.haven-strip'); if (strip) { strip.scrollLeft = Grove.scroll[strip.dataset.tab] || 0; stripEdges(strip); } });
-  return `<section class="journey haven is-arranging" aria-label="Arrumar"><div class="arrange-top"><p aria-live="polite">${hint}</p><button class="btn gold" type="button" data-act="haven-done">${icon('check')} <span>Pronto</span></button></div>
+  return `<button class="btn gold arrange-done" type="button" data-act="haven-done">${icon('check')} <span>Pronto</span></button><section class="journey haven is-arranging" aria-label="Arrumar">
     <div class="segmented" role="group" aria-label="O que colocar">${arrangeTabs().map(([id, label]) => `<button type="button" data-act="arrange-tab" data-tab="${id}" aria-pressed="${tab === id}">${label}${id === 'guardados' && count ? ` <b>${count}</b>` : ''}</button>`).join('')}</div>
     ${road ? roadTools(road) : cards ? `<div class="haven-tray haven-strip" role="group" aria-label="${tab === 'guardados' ? 'Guardados' : 'À venda'}" data-tab="${tab}">${cards}</div>` : '<p class="strip-empty">Nada guardado.</p>'}</section>`;
 }
@@ -167,7 +171,7 @@ function heldHtml(held) {
 document.addEventListener('scroll', event => { if (event.target.dataset?.tab) Grove.scroll[event.target.dataset.tab] = event.target.scrollLeft; }, true);
 
 // O Santuário só existe em 3D (decisão do dono): se não abrir, a tela diz isso e deixa tentar de novo. Não há outra versão dele.
-const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}<section class="haven-lost"><h2>O Santuário não abriu</h2>
+const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}<div class="world-tools">${teamButton()}</div><section class="haven-lost"><h2>O Santuário não abriu</h2>
     <p>${has3d() ? 'Seus monstros continuam lá. Tente abrir de novo.' : 'Este aparelho ou navegador não mostra gráficos em 3D. Tente em outro.'}</p>${has3d() ? '<button class="btn gold big" type="button" data-act="haven-retry">Tentar de novo</button>' : ''}</section>`;
 
 // ---------- janelas ----------
@@ -193,7 +197,7 @@ function buildingSheet({ what: kind, see }) {
   else if (look.level > level) foot = payFoot('Aprimorar', Haven.upgradePrice(item), 'gold', 'haven-upgrade', `data-id="${item.id}"`);
   else if (!styles.includes(look.style)) foot = payFoot(`Comprar a versão ${Haven.STYLES.find(style => style.id === look.style).name}`, Haven.PRICES.style, 'brilhos', 'haven-style', `data-id="${item.id}" data-style="${look.style}"`);
   else foot = `<div class="sheet-foot">${using ? '<p class="done-note">Esta é a aparência em uso.</p>' : `<button class="btn gold big" type="button" data-act="haven-look" data-id="${item.id}" data-level="${look.level}" data-style="${look.style}">Usar esta aparência</button>`}</div>`;
-  return `${closeButton}<header class="sheet-head"><small>${item ? `Nível ${level} de ${Haven.LIMITS.levels}` : 'Construção'}</small><h2>${esc(building.name)}</h2></header>
+  return `${closeButton}<header class="sheet-head">${item ? `<small>Nível ${level} de ${Haven.LIMITS.levels}</small>` : ''}<h2>${esc(building.name)}</h2></header>
     <img class="haven-hero" src="${havenPic(kind, look)}" alt="">
     <div class="haven-looks" role="group" aria-label="Nível">${[1, 2, 3].map(number => option({ level: number, style: look.style }, `Nível ${number}`, number <= level, number === look.level)).join('')}</div>
     <div class="haven-looks" role="group" aria-label="Versão">${Haven.STYLES.map(style => option({ level: look.level, style: style.id }, style.name, Boolean(item) && styles.includes(style.id), style.id === look.style)).join('')}</div>
@@ -211,32 +215,22 @@ function pieceCard(entry, count, full) {
 
 function landSheet({ id }) {
   const land = Haven.LANDS.find(item => item.id === id);
-  return `${closeButton}<header class="sheet-head"><small>Terreno novo</small><h2>${esc(land.name)}</h2></header><img class="land-hero" src="${landPic(id)}" alt="">
-    <p>Mais espaço para construir, e lugar para mais ${Haven.LIMITS.walkingPerLand} monstro: de ${Haven.walkingLimit(App.state.sanctuary)} para ${Haven.walkingLimit(App.state.sanctuary) + Haven.LIMITS.walkingPerLand}.</p>${payFoot('Liberar', Haven.landPrice(App.state.sanctuary), 'gold', 'haven-land', `data-id="${id}"`)}`;
+  return `${closeButton}<header class="sheet-head"><h2>${esc(land.name)}</h2></header><img class="land-hero" src="${landPic(id)}" alt="">
+    <p>Lugar para mais ${Haven.LIMITS.walkingPerLand} monstro: de ${Haven.walkingLimit(App.state.sanctuary)} para ${Haven.walkingLimit(App.state.sanctuary) + Haven.LIMITS.walkingPerLand}.</p>${payFoot('Liberar', Haven.landPrice(App.state.sanctuary), 'gold', 'haven-land', `data-id="${id}"`)}`;
 }
 
-const LAND_GAIN = `Cada terreno novo abre lugar para mais ${Haven.LIMITS.walkingPerLand} monstro.`;
-// Quem está no Santuário. Não há o que escolher: eles moram lá.
-function homeSheet() {
-  const here = Haven.walkers(App.state);
-  const limit = Haven.walkingLimit(App.state.sanctuary);
-  const waiting = App.state.monsters.length > here.length;
-  const more = Haven.landPrice(App.state.sanctuary) !== null;
-  return `${closeButton}<header class="sheet-head"><h2>No Santuário</h2></header>${waiting ? `<p class="muted">Aqui cabem ${limit} monstros. A equipe vem primeiro, depois os de nível mais alto.</p>` : ''}
-    ${waiting && more ? `<p class="walk-more"><span>${LAND_GAIN}</span><button class="btn alt" type="button" data-act="haven-lands">Ver terrenos</button></p>` : ''}
-    <ul class="walk-list">${here.map(monster => {
-    const id = esc(monster.instanceId);
-    const name = esc(def(monster.id).name);
-    const mood = moodFor(monster);
-    return `<li data-mood="${mood.id}"><img src="${esc(art(monster.id, monster.variant))}" alt=""><div><b>${name}</b><small>${mood.name}</small></div>
-      ${groveOn() ? `<button class="heart-button" type="button" data-act="haven-pet" data-id="${id}" aria-label="Fazer carinho em ${name}">${icon('heart')}</button>` : ''}</li>`;
-  }).join('')}</ul><p class="muted">O humor sobe quando você foca e com os ${Haven.MOOD.petsPerDay} primeiros carinhos do dia em cada um. Ele não muda as lutas.</p>`;
+// Humor e carinho de quem mora no Santuário, na carta aberta do monstro.
+function moodRow(monster) {
+  if (!Haven.walkers(App.state).includes(monster)) return '';
+  const mood = moodFor(monster);
+  return `<div class="mood-row" data-mood="${mood.id}"><span>Humor</span><b>${mood.name}</b>${groveOn() ? `<button class="heart-button" type="button" data-act="haven-pet" data-id="${esc(monster.instanceId)}" aria-label="Fazer carinho em ${esc(def(monster.id).name)}">${icon('heart')}</button>` : ''}</div>`;
 }
 
 // ---------- Loja ----------
 
-const shopPart = () => App.shop || (G.unlocked(App.state, 'shop') ? 'itens' : 'santuario');
-const shopTabsHtml = () => `<div class="segmented" role="group" aria-label="Partes da Loja">${[['itens', 'Itens'], ['santuario', 'Santuário']].map(([part, label]) => `<button type="button" data-act="shop-part" data-part="${part}" aria-pressed="${shopPart() === part}">${label}</button>`).join('')}</div>`;
+const shopPart = () => (App.shop === 'repetidas' && !hasRepeated() ? 'itens' : App.shop) || (G.unlocked(App.state, 'shop') ? 'itens' : 'santuario');
+const shopTabsHtml = () => `<div class="segmented" role="group" aria-label="Partes da Loja">${[['itens', 'Itens'], ['capas', 'Capas'], ['santuario', 'Santuário']].map(([part, label]) => `<button type="button" data-act="shop-part" data-part="${part}" aria-pressed="${shopPart() === part || part === 'itens' && shopPart() === 'repetidas'}">${label}</button>`).join('')}</div>`;
+// Preço no botão: tocar compra. Construções e terrenos: a peça inteira é o botão e abre a janela, que mostra tudo antes de pagar.
 function havenShopHtml() {
   const { sanctuary } = App.state;
   const landPrice = Haven.landPrice(sanctuary);
@@ -245,18 +239,25 @@ function havenShopHtml() {
   const building = entry => {
     const item = buildingItem(entry.id);
     const upgrade = item && Haven.upgradePrice(item);
-    return `<article class="haven-card"><button class="haven-pic" type="button" data-act="haven-open" data-kind="${entry.id}" aria-label="Ver ${esc(entry.name)}"><img src="${havenPic(entry.id, item?.look)}" alt=""></button><b>${esc(entry.name)}</b>
-      <small>${item ? `Nível ${item.level} de ${Haven.LIMITS.levels}` : '3 níveis e 3 versões'}</small>${item ? (upgrade ? lacks(upgrade, 'gold') : '') : lacks(entry.price[0], 'gold')}
-      <button class="btn buy" type="button" data-act="haven-open" data-kind="${entry.id}" ${item && upgrade ? 'data-next="1"' : ''}>${!item ? `<span>Ver</span> <span class="price">${priceText(entry.price[0], 'gold')}</span>` : upgrade ? `<span>Aprimorar</span> <span class="price">${priceText(upgrade, 'gold')}</span>` : 'Ver versões'}</button></article>`;
+    const price = item ? upgrade : entry.price[0];
+    return `<button class="haven-card is-open" type="button" data-act="haven-open" data-kind="${entry.id}" ${item && upgrade ? 'data-next="1"' : ''}><span class="haven-pic"><img src="${havenPic(entry.id, item?.look)}" alt=""></span><b>${esc(entry.name)}</b>
+      ${item ? `<small>${upgrade ? `Nível ${item.level} → ${item.level + 1}` : `Nível ${item.level} de ${Haven.LIMITS.levels}`}</small>` : ''}${price ? `<span class="price">${priceText(price, 'gold')}</span>` : ''}</button>`;
   };
   const piece = entry => pieceCard(entry, decor.filter(item => item.kind === entry.id).length, full);
   const land = entry => {
     const owned = sanctuary.lands.includes(entry.id);
-    return `<article class="haven-card is-land"><img src="${landPic(entry.id)}" alt=""><b>${esc(entry.name)}</b>${owned ? '<small class="done-note">Já é seu</small>' : `${lacks(landPrice, 'gold')}<button class="btn buy" type="button" data-act="haven-land" data-id="${entry.id}" ${App.state.gold < landPrice ? 'disabled' : ''} aria-label="Liberar ${esc(entry.name)} por ${landPrice} de ouro">${priceText(landPrice, 'gold')}</button>`}</article>`;
+    const look = `<img src="${landPic(entry.id)}" alt=""><b>${esc(entry.name)}</b>`;
+    return owned ? `<article class="haven-card is-land">${look}<small class="done-note">Já é seu</small></article>`
+      : `<button class="haven-card is-land is-open" type="button" data-act="land-open" data-id="${entry.id}">${look}<span class="price">${priceText(landPrice, 'gold')}</span></button>`;
   };
-  return `${jumpsHtml([['construcoes', 'Construções'], ['terrenos', 'Terrenos'], ['enfeites', 'Enfeites']])}<h2 id="construcoes">Construções</h2><p class="muted">Aprimore para ficarem mais bonitas e troque de aparência quando quiser. Nada aqui muda as lutas.</p><div class="haven-grid">${Haven.BUILDINGS.map(building).join('')}</div>
-    <h2 id="terrenos">Terrenos</h2><p class="muted">${landPrice ? `Cada terreno novo abre lugar para mais ${Haven.LIMITS.walkingPerLand} monstro. Hoje cabem ${Haven.walkingLimit(sanctuary)}. O preço sobe a cada terreno.` : 'Você liberou todos os terrenos.'}</p><div class="haven-grid is-lands">${Haven.LANDS.filter(entry => entry.id !== 'inicio').map(land).join('')}</div>
-    <h2 id="enfeites">Enfeites</h2>${full ? `<p class="need">O Santuário aceita até ${Haven.LIMITS.decor} enfeites.</p>` : `<p class="muted">Compre quantos quiser, até ${Haven.LIMITS.decor} no total.</p>`}<div class="haven-grid is-decor">${Haven.DECOR.map(piece).join('')}</div>`;
+  const parts = { construcoes: ['Construções', havenPic('casa')], terrenos: ['Terrenos', landPic('jardim')], enfeites: ['Enfeites', havenPic('cerejeira')] };
+  const now = parts[App.havenPart] ? App.havenPart : 'construcoes';
+  const lists = {
+    construcoes: () => `<div class="haven-grid">${Haven.BUILDINGS.map(building).join('')}</div>`,
+    terrenos: () => `${landPrice ? `<p class="muted">Cada terreno abre lugar para mais ${Haven.LIMITS.walkingPerLand} monstro. Hoje cabem ${Haven.walkingLimit(sanctuary)}.</p>` : ''}<div class="haven-grid is-lands">${Haven.LANDS.filter(entry => entry.id !== 'inicio').map(land).join('')}</div>`,
+    enfeites: () => `${full ? `<p class="need">O Santuário aceita até ${Haven.LIMITS.decor} enfeites.</p>` : ''}<div class="haven-grid is-decor">${Haven.DECOR.map(piece).join('')}</div>`
+  };
+  return `<nav class="jumps" aria-label="Partes do Santuário">${Object.entries(parts).map(([id, [label, picture]]) => `<button type="button" data-act="haven-part" data-part="${id}" ${id === now ? 'aria-current="true"' : ''}><img ${id === 'terrenos' ? 'class="is-cover"' : ''} src="${picture}" alt=""><span>${label}</span></button>`).join('')}</nav><h2 class="sr-only">${parts[now][0]}</h2>${lists[now]()}`;
 }
 
 // ---------- o mundo ----------
@@ -275,7 +276,7 @@ function groveState() {
 }
 
 window.MC2Santuario = {
-  pronto(api) { clearTimeout(Grove.timer); Object.assign(Grove, { api, sent: '', size: '' }); syncGrove(); const { arrange } = Grove; if (arrange) Grove.ready.then(() => { api.arrumar(true); if (arrange.id) api.pegar(arrange.id); if (arrange.kind) api.experimentar(heldThing()); if (arrange.road) useRoadTool(arrange.road); }); },
+  pronto(api) { clearTimeout(Grove.timer); Object.assign(Grove, { api, sent: '', size: '' }); if (Grove.place) api.voltar(Grove.place); Grove.place = null; syncGrove(); const { arrange } = Grove; if (arrange) Grove.ready.then(() => { api.arrumar(true); if (arrange.id) api.pegar(arrange.id); if (arrange.kind) api.experimentar(heldThing()); if (arrange.road) useRoadTool(arrange.road); }); },
   tocou({ portal, terra }) {
     if (App.sheet || Battle.stage || App.busy || App.view !== 'santuario') return;
     if (portal) crossTo('mapa');
@@ -321,7 +322,7 @@ function restartGrove() { endGrove(); if (App.state) render(); }
 function syncGrove() {
   const on = groveOn();
   document.body.classList.toggle('has-grove', on);
-  if (App.view !== 'santuario') { if (Grove.arrange) leaveArrange(); if (App.view === 'mapa' && Grove.frame) endGrove(); }
+  if (App.view !== 'santuario') { if (Grove.arrange) leaveArrange(); if (App.view === 'mapa' && Grove.frame && !roomForTwo()) endGrove(); }
   if (!on || !App.state?.demoDone || App.state.focus) return pulseGrove();
   if (!Grove.frame) { if (App.view === 'santuario') { Grove.frame = worldFrame('recanto', 'Santuário', 'santuario.html'); Grove.timer = setTimeout(() => window.MC2Santuario.falhou(), 60000); } return; }
   if (!Grove.api) return;
@@ -379,7 +380,7 @@ async function petMonster(id, tries = 3) {
   if (!App.state.monsters.some(monster => monster.instanceId === id) || Haven.petsLeft(App.state.sanctuary, id, context().today) <= 0) return;
   if (App.busy) { if (tries) setTimeout(() => petMonster(id, tries - 1), 700); return; }
   if (!await act('sanctuary.pet', { id })) return;
-  if (App.sheet?.kind === 'moradores') drawSheet(); else if (App.view === 'santuario' && !App.sheet) render();
+  if (App.view === 'santuario' && !App.sheet) render();
 }
 
 const havenHandlers = {
@@ -441,16 +442,16 @@ const havenHandlers = {
   'room-leave': leaveRoom,
   'room-door': toggleDoor,
   'road-tool': data => useRoadTool(data.tool),
-  'haven-shop'() { App.shop = 'santuario'; App.view = 'loja'; painted = ''; render(); },
-  'shop-part'(data) { App.shop = data.part; render(); },
+  'shop-part'(data) { App.shop = data.part; render(); scrollTo(0, 0); },
+  'haven-part'(data) { App.havenPart = data.part; render(); scrollTo(0, 0); },
   'haven-open'(data) { const item = buildingItem(data.kind); openSheet('construcao', { what: data.kind, see: data.next && item ? { level: item.level + 1, style: item.look.style } : null }); },
+  'land-open'(data) { openSheet('terreno', { id: data.id }); },
   'haven-see'(data) { App.sheet.see = { level: Number(data.level), style: data.style }; drawSheet(); },
   // Sem o 3D, a compra vai para os guardados.
   async 'haven-buy'({ kind }) { if (groveOn()) return goPlace({ kind, tab: Haven.isBuilding(kind) ? 'construcoes' : 'enfeites' }); if (await act('sanctuary.buy', { kind })) { if (App.sheet) closeSheet(); render(); toast('Guardado. Está em Arrumar, para quando você quiser.'); } },
   async 'haven-upgrade'(data) { changed(Number(data.id), await act('sanctuary.upgrade', { id: Number(data.id) }), 'Ficou mais bonito!', 'coin'); },
   async 'haven-style'(data) { changed(Number(data.id), await act('sanctuary.style', { id: Number(data.id), style: data.style }), 'Versão nova!', 'coin'); },
   async 'haven-look'(data) { changed(Number(data.id), await act('sanctuary.look', { id: Number(data.id), level: Number(data.level), style: data.style }), 'Aparência trocada.'); },
-  'haven-lands'() { App.shop = 'santuario'; handlers['to-shop']({ part: 'terrenos' }); },
   async 'haven-land'(data) {
     if (!await act('sanctuary.land', { id: data.id })) return;
     App.view = 'santuario';

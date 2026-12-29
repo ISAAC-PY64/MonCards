@@ -13,7 +13,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 let fila = Promise.resolve();
 function cortina(id, f) {
   ocupado = true; calar(); veuEl.textContent = jogo.nomes[id] || ''; veuEl.classList.remove('pronto');
-  return fila = fila.then(async () => { await espera(300); await f(); passo(.016); await Promise.race([Rz.compileAsync(cena, camera), espera(4000)]); desenhar(); veuEl.classList.add('pronto'); }).catch(erro => { console.error(erro); avisar('falhou'); }).then(() => { ocupado = false; });
+  return fila = fila.then(async () => { if (regiaoPronta >= 0) await espera(300); await f(); await nascerPerto(); passo(.016); await Promise.race([Rz.compileAsync(cena, camera), espera(4000)]); desenhar(); veuEl.classList.add('pronto'); }).catch(erro => { console.error(erro); avisar('falhou'); }).then(() => { ocupado = false; });
 }
 function ir(id, direto = false) { /* direto: atalho da versão de teste */
   if (ocupado || !E(id)) return false; const chegou = () => { jogo.atual = id; avisar('chegou', id); };
@@ -49,6 +49,8 @@ const mundoApi = {
     else if (regiaoPronta >= 0 && jogo.feitas.size > antes.size && jogo.feitas.has(jogo.atual) && !antes.has(jogo.atual)) festa = true;
     for (const id in marcos) trazerGuarda(marcos[id]);
   },
+  /* o mundo já aparece? · o que se vê agora, para a passagem de um mundo ao outro */
+  aberto: () => veuEl.classList.contains('pronto'), foto() { if (luta || ocupado || regiaoPronta < 0) return null; desenhar(); return telaEl; },
   ir, andando: () => estado.rota.length > 0 || ocupado, atual: () => jogo.atual, correr() { if (estado.rota.length) pressa = 2.4; },
   espaco(cima, baixo, lado = 0) { Object.assign(espaco, { cima, baixo, lado }); veuEl.style.padding = `${cima}px 24px ${baixo}px ${24 + lado}px`; },
   ligar() { if (ligado) return; ligado = true; ant = 0; soma = qt = 0; if (innerWidth && (Rz.domElement.width < 2 || Math.abs(camera.aspect - innerWidth / innerHeight) > .001)) tamanho(); requestAnimationFrame(laco); }, desligar() { ligado = false; },

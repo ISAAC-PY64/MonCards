@@ -552,11 +552,15 @@ test('amigos: convite, aceite, recusa, remoção e quem vê o quê', async () =>
   await assert.rejects(w.act('b', 'friend.request', { username: 'ana' }), /já são amigos/);
   await w.act('a', 'friend.remove', { userId: 'b' });
   assert.deepEqual(await friends('b'), []);
-  // Recusado: não convida de novo, mas o outro pode mudar de ideia.
+  // Recusado: qualquer um dos dois pode convidar de novo, e o convite espera resposta como o primeiro.
   await w.act('a', 'friend.request', { username: 'caio' });
   await w.act('c', 'friend.decline', { userId: 'a' });
   assert.deepEqual(await friends('a'), []);
-  await assert.rejects(w.act('a', 'friend.request', { username: 'caio' }), /recusou/);
+  assert.equal((await w.act('a', 'friend.request', { username: 'caio' })).result.status, 'pending');
+  await w.act('c', 'friend.decline', { userId: 'a' });
+  // Recusa guardada por uma versão antiga também não impede.
+  w.store.db.friendships['c|a'] = { requester_id: 'c', addressee_id: 'a', status: 'declined', created_at: '2026-12-01T00:00:00Z', answered_at: null };
+  assert.equal((await w.act('a', 'friend.request', { username: 'caio' })).result.status, 'pending');
   assert.equal((await w.act('c', 'friend.request', { username: 'ana' })).result.status, 'accepted');
   // Pelo id (adversário de um desafio).
   await w.act('b', 'friend.request', { userId: 'c' });

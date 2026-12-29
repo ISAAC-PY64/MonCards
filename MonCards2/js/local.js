@@ -9,7 +9,7 @@
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict' });
 
   function createStore(saved) {
-    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], messages: [], reports: [], presence: {} }, saved);
+    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], duos: [], messages: [], reports: [], presence: {} }, saved);
     const pair = (a, b) => (a < b ? [a, b] : [b, a]);
     return {
       db,
@@ -31,6 +31,21 @@
         if (!row) db.duels.push(row = { low_id: low, high_id: high, low_wins: 0, high_wins: 0 });
         row[winner === low ? 'low_wins' : 'high_wins']++;
       },
+      async duos(ids) { return clone(db.duos.filter(duo => ids.includes(duo.low_id) || ids.includes(duo.high_id))); },
+      async askDuo({ from, to }) {
+        const [low, high] = pair(from, to);
+        if (db.duos.some(duo => duo.low_id === low && duo.high_id === high)) throw conflict();
+        db.duos.push({ low_id: low, high_id: high, asked_by: from, since: null });
+      },
+      async startDuo({ a, b, since, max }) {
+        const [low, high] = pair(a, b);
+        const row = db.duos.find(duo => duo.low_id === low && duo.high_id === high && !duo.since);
+        const full = id => db.duos.filter(duo => duo.since && [duo.low_id, duo.high_id].includes(id)).length >= max;
+        if (!row || full(a) || full(b)) return false;
+        row.since = since;
+        return true;
+      },
+      async endDuo({ a, b, since }) { const [low, high] = pair(a, b); db.duos = db.duos.filter(duo => !(duo.low_id === low && duo.high_id === high && duo.since === since)); },
       async messages(id, other, limit) { return clone(db.messages.filter(item => [item.from_id, item.to_id].includes(id) && [item.from_id, item.to_id].includes(other)).slice(-limit)); },
       async addMessage({ from, to, body, now, requestId = null }) { if (requestId && db.messages.some(item => item.from_id === from && item.request_id === requestId)) return false; db.messages.push({ request_id: requestId, id: (db.messages.at(-1)?.id || 0) + 1, from_id: from, to_id: to, body, created_at: new Date(now).toISOString(), read_at: null }); return true; },
       async readMessages(id, other, now) { for (const item of db.messages) if (item.to_id === id && item.from_id === other) item.read_at ||= new Date(now).toISOString(); },
@@ -80,12 +95,23 @@
     }
     // Duas pessoas de exemplo ficam sempre online.
     for (const person of sample.people.slice(0, 2)) db.presence[`teste-${person.username}`] = { tab: '', seen: ctx.now };
+    // As duplas que já existiam continuam (no site publicado, a migração faz isso).
+    if (!db.duosKept) {
+      db.duosKept = true;
+      const mine = db.states[ME]?.state;
+      if (mine?.starter) for (const link of db.links.filter(item => item.status === 'accepted' && [item.requester_id, item.addressee_id].includes(ME))) {
+        const other = link.requester_id === ME ? link.addressee_id : link.requester_id;
+        const since = G.duoStart(G.coveredStreak(mine, ctx.yesterday).streak, db.states[other].state.streak, ctx.yesterday);
+        if (since) db.duos = [...db.duos.filter(duo => duo.high_id !== other), { low_id: ME, high_id: other, asked_by: ME, since }];
+      }
+    }
     if (db.links.length) return;
     const add = (from, to, status = 'accepted') => { if (!db.links.some(link => [link.requester_id, link.addressee_id].sort().join() === [from, to].sort().join())) db.links.push({ requester_id: from, addressee_id: to, status }); };
     for (const name of sample.start.friends) add(ME, `teste-${name}`);
     for (const name of sample.start.incoming) add(`teste-${name}`, ME, 'pending');
     for (const person of sample.people) for (const name of person.friends) add(`teste-${person.username}`, `teste-${name}`);
     for (const item of sample.start.messages || []) db.messages.push({ id: db.messages.length + 1, from_id: `teste-${item.username}`, to_id: ME, body: item.text, created_at: new Date(ctx.now - 300000).toISOString(), read_at: null });
+    for (const name of sample.start.duoInvites || []) db.duos.push({ low_id: ME, high_id: `teste-${name}`, asked_by: `teste-${name}`, since: null });
     for (const item of sample.start.received) db.cheers.push({ from_id: `teste-${item.username}`, to_id: ME, day: ctx.today, cheer: item.cheer });
   }
 

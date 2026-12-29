@@ -421,13 +421,14 @@
     const links = await store.listFriendships(userId);
     const link = linkWith(links, userId, other.user_id);
     if (link?.status === 'accepted') fail('Vocês já são amigos.');
-    // A outra pessoa já tinha convidado (mesmo que o convite tenha sido recusado): vira amizade.
-    if (link && link.requester_id === other.user_id) return acceptFriend(store, player, userId, other, link, base);
+    // A outra pessoa já tinha convidado: vira amizade.
+    if (link?.status === 'pending' && link.requester_id === other.user_id) return acceptFriend(store, player, userId, other, link, base);
     if (link?.status === 'pending') fail('Você já enviou um convite para este jogador.');
-    if (link) fail('Este jogador recusou seu convite. Se mudar de ideia, ele pode convidar você.');
     const { max, maxPending } = economy().friends;
     if (links.filter(item => item.status === 'accepted').length >= max) fail(`Você já tem ${max} amigos, o máximo permitido.`);
     if (links.filter(item => item.status === 'pending' && item.requester_id === userId).length >= maxPending) fail(`Você já tem ${maxPending} convites aguardando resposta.`);
+    // Convite recusado antes de 29/12/2026, quando a recusa ficava guardada: não impede um convite novo.
+    if (link) await store.deleteFriendship(userId, other.user_id);
     await store.addFriendship(userId, other.user_id);
     base.notify?.({ userId: other.user_id, kind: 'friend-request', friend: { id: userId, name: player.profile.display_name } });
     return response(player.state, player.version, { status: 'pending', name: other.display_name });
@@ -446,8 +447,8 @@
       if (!other) fail('Jogador não encontrado.');
       return acceptFriend(store, player, userId, other.profile, link, base);
     }
-    if (answer === 'decline') await store.answerFriendship(otherId, userId, { from: 'pending', status: 'declined' });
-    else await store.deleteFriendship(userId, otherId);
+    // Recusar também só apaga o convite: a pessoa pode convidar de novo (decisão do dono).
+    await store.deleteFriendship(userId, otherId);
     return response(player.state, player.version, { status: answer });
   }
 

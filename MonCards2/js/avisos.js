@@ -87,15 +87,15 @@ const isAppleMobile = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (nav
 function noticesHtml() {
   const permission = PushNotices.permission();
   const on = permission === 'granted' && PushNotices.subscribed;
-  const text = on ? 'Ativadas neste aparelho, mesmo com o app fechado.' : {
+  const text = on ? '' : {
     denied: 'Bloqueadas neste aparelho. Para ativar, libere as notificações do MonCards nos ajustes do navegador ou do aparelho.',
     unsupported: isAppleMobile()
       ? 'No iPhone e no iPad, as notificações funcionam com o MonCards instalado: toque em Compartilhar → Adicionar à Tela de Início, abra por lá e volte aqui (iOS 16.4 ou mais novo).'
       : 'Este navegador não recebe notificações.'
-  }[permission] || 'Saiba quando o foco termina e quando um amigo manda mensagem, mesmo com o app fechado.';
+  }[permission] || 'Saiba quando o foco termina e quando um amigo torce por você, mesmo com o app fechado.';
   const settings = MC2Notices.settingsOf(App.state.settings);
   const check = (key, label) => `<label class="check"><input type="checkbox" data-notice="${key}" ${settings[key] ? 'checked' : ''}> ${label}</label>`;
-  return `<section class="notices"><h3>Notificações</h3><p class="muted">${text}</p>
+  return `<section class="notices"><h3>Notificações</h3>${text ? `<p class="muted">${text}</p>` : ''}
     ${on ? `${check('focus', 'Avisar quando o foco terminar')}${check('friends', 'Avisar sobre convites, mensagens e torcida dos amigos')}${check('streak', 'Avisar à noite se ainda falta focar para a sequência')}${check('study', 'Lembrar de focar, se eu ainda não foquei no dia')}
       <label class="notice-hour">Horário do lembrete <select data-notice="hour" ${settings.study ? '' : 'disabled'}>${MC2Notices.STUDY_HOURS.map(hour => `<option value="${hour}" ${hour === settings.hour ? 'selected' : ''}>${MonCardsI18n.lang === 'en' ? `${hour}:00` : `${hour} h`}</option>`).join('')}</select></label>
       <p class="muted">Nada é enviado das 22 h às 8 h.</p><button class="btn alt" type="button" data-act="notices-off">Desativar neste aparelho</button>`

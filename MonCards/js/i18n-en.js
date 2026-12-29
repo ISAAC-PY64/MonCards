@@ -90,6 +90,7 @@ const MonCardsEnglish = (() => {
     'Carta indisponível': 'Card unavailable', Monstro: 'Monster',
 
     // ----- estrutura -----
+    'Você foca, seus monstros treinam.': 'You focus, your monsters train.',
     'Foco • Coleção • Batalha': 'Focus • Collect • Battle', 'Seções': 'Sections',
     'O MonCards precisa de JavaScript ativado.': 'MonCards needs JavaScript enabled.',
     'Início': 'Home', Estudar: 'Study', Baralhos: 'Decks', Monstros: 'Monsters', Loja: 'Shop', Batalha: 'Battle', Amigos: 'Friends', Ranking: 'Ranking', 'Histórico': 'History', Conta: 'Account', Testes: 'Tests',

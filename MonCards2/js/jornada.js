@@ -58,7 +58,6 @@ function walkOn() { const [stop] = nextStops(); if (journeyOn() && stop) walkTo(
 // ---------- painel ----------
 
 const STOP_ACTIONS = { training: 'Treinar', fight: 'Preparar a luta', boss: 'Preparar a luta', tournament: 'Ver o torneio', chest: 'Ver o baú', egg: 'Ver o ovo', story: 'Conversar' };
-const kindLine = stop => `${stop.id ? `<span>Parada ${stop.id}</span> · ` : ''}<span>${KIND_NAMES[stop.kind]}</span>${ROUTE_NAMES[stop.route] ? ` · <span>${ROUTE_NAMES[stop.route]}</span>` : ''}`;
 const winPips = (stop, wins) => (stop.fights?.length > 1 ? `<span class="journey-pips" role="img" aria-label="${wins} de ${stop.fights.length} lutas vencidas">${stop.fights.map((_, index) => `<i class="${index < wins ? 'on' : ''}"></i>`).join('')}</span>` : '');
 
 function journeyHtml() {
@@ -72,16 +71,16 @@ function journeyHtml() {
   else {
     // Onde a estrada se divide, os dois lados aparecem.
     const fork = next.filter(item => item === next[0] || item.after.includes(stop.id)).slice(0, 2);
-    actions = fork.map((item, index) => `<button class="btn ${index ? 'alt' : 'gold'} journey-go" type="button" data-walk="${item.id}"><small>${ROUTE_NAMES[item.route] || (item.route === 'longo' ? 'Caminho longo' : KIND_NAMES[item.kind])}</small><span>${esc(placeName(item.id))}</span></button>`).join('')
+    actions = fork.map((item, index) => `<button class="btn ${index ? 'alt' : 'gold'} journey-go" type="button" data-walk="${item.id}">${fork.length > 1 && (ROUTE_NAMES[item.route] || item.route === 'longo') ? `<small>${ROUTE_NAMES[item.route] || 'Caminho longo'}</small>` : ''}<span>${esc(placeName(item.id))}</span></button>`).join('')
       || '<p class="journey-end">Você concluiu todas as paradas!</p>';
     if (stop === C.region.stops.at(-1)) actions += '<button class="btn alt" type="button" data-go="portal">Próximo mundo</button>';
   }
   const review = Jornada.going === null && progress.done && ['fight', 'boss', 'tournament'].includes(stop.kind);
   return `<h1 class="sr-only">Jornada</h1>${portalButton('santuario')}<section class="journey" aria-label="Jornada">
-    <div class="journey-top"><div class="journey-place" aria-live="polite"><small>${Jornada.going !== null ? 'A caminho' : kindLine(stop)}</small><h2>${esc(placeName(stop.id))}</h2></div>
-      ${Jornada.going === null && progress.done ? `<span class="journey-done${progress.platinum ? ' is-platinum' : ''}" role="img" aria-label="${progress.platinum ? 'Platina conquistada' : 'Parada concluída'}">${progress.platinum ? GEM : icon('check')}</span>` : winPips(stop, progress.wins)}
+    <div class="journey-top"><div class="journey-place" aria-live="polite"><h2>${esc(placeName(stop.id))}</h2></div>
+      ${Jornada.going === null && progress.done ? (progress.platinum ? `<span class="journey-done is-platinum" role="img" aria-label="Platina conquistada">${GEM}</span>` : '') : winPips(stop, progress.wins)}
       ${review ? `<button class="journey-icon" type="button" data-stop="${stop.id}" aria-label="Ver esta parada">${icon('swords')}</button>` : ''}
-      <button class="journey-icon" type="button" data-go="paradas" aria-label="Todas as paradas">${icon('map')}</button></div>
+      <button class="journey-icon is-team" type="button" data-view="monstros" aria-label="Monstros">${teamFace()}</button><button class="journey-icon" type="button" data-go="paradas" aria-label="Todas as paradas">${icon('map')}</button></div>
     <div class="journey-actions">${actions}</div></section>`;
 }
 
@@ -94,7 +93,7 @@ function placesSheet() {
     const status = progress.platinum ? 'Platina' : progress.done ? 'Concluída' : open ? 'Aberta' : 'Fechada';
     return `<li><button type="button" class="place-row${open || progress.done ? '' : ' is-locked'}${stop.id === here ? ' is-here' : ''}" ${stop.id === here ? 'aria-current="location"' : ''} data-walk="${stop.id}"><b>${stop.id}</b><span><strong>${esc(placeName(stop.id))}</strong><small><span>${KIND_NAMES[stop.kind]}</span>${ROUTE_NAMES[stop.route] ? ` · <span>${ROUTE_NAMES[stop.route]}</span>` : ''}</small></span><em>${stop.id === here ? 'Você está aqui' : status}</em></button></li>`;
   };
-  return `${closeButton}<header class="sheet-head"><h2>Todas as paradas</h2></header><p class="muted">Toque numa parada aberta para ir até ela.</p>
+  return `${closeButton}<header class="sheet-head"><h2>Todas as paradas</h2></header>
     ${C.journey.regions.map(region => `<h3>${esc(region.name)}</h3><ol class="places">${C.region.stops.filter(stop => stop.id >= region.from && stop.id <= region.to).map(row).join('')}</ol>`).join('')}
     <button class="btn alt" type="button" data-go="portal">Próximo mundo</button>`;
 }
@@ -153,7 +152,7 @@ function restartWorld() { endWorld(); if (App.state && !Battle.stage) render(); 
 function worldFrame(id, title, page) {
   const mode = graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice();
   const frame = document.createElement('iframe');
-  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}` });
+  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}${Crossing.busy ? '&s=1' : ''}` });
   frame.setAttribute('aria-hidden', 'true');
   // Os toques dentro do mundo também liberam o som.
   // O uso dentro do mundo também conta para a pessoa aparecer online.
@@ -166,13 +165,15 @@ function startWorld() {
   Jornada.frame = worldFrame('mundo', 'Jornada', 'index.html');
   Jornada.timer = setTimeout(() => window.MC2Mundo.falhou(), 60000);
 }
+// Celular e tablet: um mundo 3D por vez, porque a memória do iPhone não aguenta dois. No computador, o outro fica dormindo, e voltar a ele é na hora.
+const roomForTwo = () => (graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice()) !== 'leve' && !matchMedia('(any-pointer: coarse)').matches && (navigator.deviceMemory || 8) >= 8 && (navigator.hardwareConcurrency || 8) > 4;
 const JOURNEY_VERSION = document.currentScript.src.split('?v=')[1] || '0';
 
 // Manda ao mundo só o que mudou, e o espaço que o painel ocupa.
 function syncWorld(fight = false) {
   const on = journeyOn();
   document.body.classList.toggle('has-journey', on);
-  if (App.view === 'santuario' && Jornada.frame) endWorld();
+  if (App.view === 'santuario' && Jornada.frame && !roomForTwo()) endWorld();
   // Durante uma luta, o cenário é dela.
   if (!on || !App.state?.starter || App.state.focus || (Battle.stage && !fight)) return;
   if (!Jornada.frame) { if (App.view === 'mapa') startWorld(); return; }
@@ -186,7 +187,8 @@ function syncWorld(fight = false) {
 }
 // Quanto o topo, o painel e (com a tela deitada) o lado esquerdo cobrem do mundo.
 function panelSpace() {
-  const panel = $('.journey');
+  // No Santuário livre não há painel, só botões soltos nos cantos: o mundo ocupa a tela toda, até o menu.
+  const panel = $('.journey') || ($('.world-tools') && $('#tabs'));
   if (!panel) return null;
   // Com a tela deitada, o painel fica ao lado do herói, não embaixo.
   const box = panel.getBoundingClientRect();

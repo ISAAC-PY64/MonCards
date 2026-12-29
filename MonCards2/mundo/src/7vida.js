@@ -6,7 +6,8 @@ const heroi = criarPessoa(HEROI(new URLSearchParams(location.search).get('h')));
 const trocarHeroi = nome => { if (nome && HEROI(nome) !== heroi.userData.nome) heroi.userData.trocar(HEROI(nome)); };
 let gente = [];
 /* morador parado ao lado da estrada: nome em GENTE3D, chave da fala, giro (sem ele, olha para a estrada) */
-function morador(nome, u, d, diz, giro, r = 'p', op = { leve: true, trabalha: true }) { const P = lado(u, d, r), g = criarPessoa(nome, op); g.scale.setScalar(1.5); g.position.set(P.x, H(P.x, P.z), P.z); g.rotation.y = giro ?? olharEstrada(u, d, r); mundo.add(g); const q = { g, u, d, ry0: g.rotation.y, diz }; gente.push(q); return q; }
+/* lugares calmos: menos gente na vila e na cidade (veja EM_CASA em 8povo.js) */ const CALMO = true;
+function morador(nome, u, d, diz, giro, r = 'p', op = { leve: true, trabalha: true, depois: true }) { const P = lado(u, d, r), g = criarPessoa(nome, op); g.scale.setScalar(1.5); g.position.set(P.x, H(P.x, P.z), P.z); g.rotation.y = giro ?? olharEstrada(u, d, r); mundo.add(g); const q = { g, u, d, ry0: g.rotation.y, diz }; gente.push(q); return q; }
 /* poeira dos passos */
 const pos = Array.from({ length: 10 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: txFumo, color: '#ecd3a0', transparent: true, depthWrite: false, opacity: 0 })); s.renderOrder = 20; cena.add(s); return { s, v: 1 }; }); let iPo = 0, ultPasso = 0;
 function nuvemPontos(n, us, ds, hs, cor, tam, mov) { const a = [], g = new THREE.BufferGeometry(), arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const P = lado(rr(...us), rr(...ds)); a.push([P.x, H(P.x, P.z) + rr(...hs), P.z, rnd() * 6]); } g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: mov === 'petala' ? tela(64, 64, k => { k.fillStyle = '#fff'; k.beginPath(); k.ellipse(32, 32, 24, 13, .6, 0, 7); k.fill(); }, false) : txFumo, color: cor, size: tam, transparent: true, depthWrite: false })); m.frustumCulled = false; mundo.add(m); animar.push(t => { m.visible = estado.u > us[0] - 60 && estado.u < us[1] + 30; if (!m.visible) return; for (let i = 0; i < n; i++) { const [x, y, z, k] = a[i]; if (mov === 'petala') { const q = ((t * .09 + k) % 1); arr[i * 3] = x + q * 7 + Math.sin(t * 1.3 + k * 5); arr[i * 3 + 1] = y - q * hs[1]; arr[i * 3 + 2] = z + Math.cos(t + k * 3); } else { arr[i * 3] = x + Math.sin(t * .6 + k) * 1.2; arr[i * 3 + 1] = y + Math.sin(t * .9 + k * 2) * .5; arr[i * 3 + 2] = z + Math.cos(t * .5 + k) * 1.2; } } g.attributes.position.needsUpdate = true; }); }
@@ -35,12 +36,12 @@ if (rg === MONTANHA) nuvemPontos(300, [1310, 1480], [-22, 22], [1, 9], '#ffffff'
 if (rg === CAMPINA) {
 morador('Taverneiro', 80.5, 6, 'taverneiro');
 morador('Fazendeiro', 49, 6.7, 'fazendeiro');
-morador('FeiranteRuiva', 189.5, 8.3, 'feirante');
-morador('FeiranteMoreno', 184, 8.2, 'feirante');
+if (!CALMO) morador('FeiranteRuiva', 189.5, 8.3, 'feirante');
+if (!CALMO) morador('FeiranteMoreno', 184, 8.2, 'feirante');
 morador('Costureira', 198, -6, 'costureira', 1);
 morador('MoradoraColina', 441, -5.6, 'luar');
 }
-if (rg === CIDADE) { morador('Vizinho', 556, 5.4, 'vizinha'); morador('Vizinha', 626, -5.4, 'vizinha');
+if (rg === CIDADE) { morador('Vizinho', 556, 5.4, 'vizinha'); if (!CALMO) morador('Vizinha', 626, -5.4, 'vizinha');
 }
 if (rg === BOSQUE) morador('AvoLenhador', 899.5, 7.2, 'avoLenhador');
 if (rg === MONTANHA) { morador('MineiroVila', 1070, -5.6, 'mineiro'); morador('MoradorMontanha', 1086, 5.8, 'moradora'); }

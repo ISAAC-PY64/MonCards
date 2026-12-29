@@ -44,8 +44,8 @@ const Luta3d = {
     return true;
   },
   async load(alive, stage, replay) {
-    // Um mundo 3D por vez: a memória do iPhone não aguenta dois.
-    if (Grove.frame) endGrove();
+    // Um mundo 3D por vez no celular: a memória do iPhone não aguenta dois.
+    if (Grove.frame && !roomForTwo()) endGrove();
     if (!Jornada.frame) startWorld();
     while (alive() && !Jornada.api) { if (!journeyOn()) return false; await new Promise(done => { setTimeout(done, 60); }); }
     if (!alive()) return false;

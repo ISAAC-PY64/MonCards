@@ -2,12 +2,17 @@
    As 51 pessoas são esculturas do dono (gente3d.js, na pasta acima). Aqui fica só o encaixe no mundo. */
 /* cria uma pessoa. op: as opções de GENTE3D.pessoa. Quem é "leve" (moradores) não faz sombra de verdade no modo leve: usa a mancha no chão */
 function criarPessoa(nome, op = {}) {
-  const g = GENTE3D.pessoa(nome, op), u = g.userData;
-  if (LEVE && op.leve) { const s = new THREE.Mesh(geoMancha, matMancha); s.position.y = .05; s.scale.setScalar(1.15); g.add(s); u.pessoa.raiz.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+  const g = GENTE3D.pessoa(nome, op), u = g.userData, leve = LEVE && op.leve, semSombra1 = () => { if (leve) u.pessoa.raiz.traverse(o => { if (o.isMesh) o.castShadow = false; }); };
+  if (leve) { const s = new THREE.Mesh(geoMancha, matMancha); s.position.y = .05; s.scale.setScalar(1.15); g.add(s); }
+  if (op.depois) { const faz = u.nasce; u.nasce = () => { if (u.pessoa) return; faz(); semSombra1(); }; } else semSombra1();
   return g;
 }
+/* Quem mora longe (op.depois) ganha corpo aos poucos, o mais perto primeiro: a Jornada abre sem esperar por quem ainda não aparece.
+   nascer(alcance) faz um só, se houver alguém a essa distância, e diz se fez; nascerPerto faz todos os que já vão aparecer */
+function nascer(alcance) { let q = null, md = alcance; for (const l of [gente, povo]) for (const n of l) if (n.g.userData.nasce && !n.g.userData.pessoa) { const d = Math.abs(n.u - estado.u - 5); if (d < md) { md = d; q = n; } } if (q) q.g.userData.nasce(); return !!q; }
+async function nascerPerto() { while (nascer(48)) await folga(); }
 /* anda, corre ou para, com o passo no ritmo do chão. v: metros por segundo. Devolve a passada (cada PI, um pé no chão) */
-function passada(g, dt, t, v) { const p = g.userData.pessoa, s = g.scale.x * (p.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
+function passada(g, dt, t, v) { g.userData.nasce?.(); const p = g.userData.pessoa, s = g.scale.x * (p.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
 /* --- quem está longe pesa menos, sem mudar o que se vê ---
    A cada quadro, depois da câmera (aliviarGente): quem está fora da tela não é desenhado; quem está pequeno na tela perde o contorno, que ali já é
    mais fino que um ponto, e se mexe menos vezes por segundo; quem está menor ainda usa um corpo com menos triângulos e a mesma pintura.

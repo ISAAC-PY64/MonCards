@@ -13,8 +13,12 @@ const virar = (g, alvo, k) => { g.rotation.y += Math.atan2(Math.sin(alvo - g.rot
            acena           cumprimenta o herói quando ele passa            senta         sentado num banco do cenário
            acao            'parado', 'falar', 'comemorar'...: no lugar do ofício         faz(t, n)     algo a mais a cada quadro
            diz             chave das falas em data/jornada.json            caminho       rota da estrada (d conta a partir dela) */
+/* Lugares calmos (pedido do dono, 29/12/2026): metade das pessoas da vila, da cidade e da vila dos mineiros fica em casa. Ninguém foi apagado:
+   para alguém voltar, tire o nome daqui. Quem ficou é quem tem fala ou faz par com um objeto. */
+const EM_CASA = [['MeninoLoiro', 'MeninoAzul', 'MeninaAmarelo', 'Mae', 'MeninoPescador', 'RapazFlores', 'Senhora', 'Vizinha', 'Rapaz'], ['MoradoraColina', 'MeninoPescador', 'Avo', 'Rapaz', 'RapazFlores', 'Carregador', 'Mae', 'MeninoLoiro', 'Senhora', 'MeninaAmarelo'], ['MeninoLoiro'], ['CarregadorCristais', 'VarredoraMontanha', 'MeninoLoiro']];
 function pess(nome, u, d, giro, o = {}) {
-  const g = criarPessoa(nome, { leve: true, trabalha: true, banco: !o.senta }), crianca = nome.startsWith('Menin'); g.scale.setScalar(1.5); if (o.caminho) { d += px(u, o.caminho) - rx(u); } g.position.copy(chaoEm(u, d)); g.rotation.y = giro; mundo.add(g); const n = Object.assign({ g, u, d, crianca, ry: giro, v: 0, i: 0, para: rnd() * 2, perto: 0, f: rnd() * 5 }, o); povo.push(n); return n;
+  if (EM_CASA[REGIOES.indexOf(RG)]?.includes(nome)) { gastar(2); return {}; } if (nome === 'MocaMorena') o.faz = null; /* sem a vizinha do lado, ela não fala sozinha */
+  const g = criarPessoa(nome, { leve: true, trabalha: true, banco: !o.senta, depois: true }), crianca = nome.startsWith('Menin'); g.scale.setScalar(1.5); if (o.caminho) { d += px(u, o.caminho) - rx(u); } g.position.copy(chaoEm(u, d)); g.rotation.y = giro; mundo.add(g); const n = Object.assign({ g, u, d, crianca, ry: giro, v: 0, i: 0, para: rnd() * 2, perto: 0, f: rnd() * 5 }, o); povo.push(n); return n;
 }
 const bicho4 = (g, u, d, tick, raio) => { povo.push({ g, u, d, bicho: tick, f: rnd() * 6, raio }); return g; };
 povoPasso = function (dt, t) {

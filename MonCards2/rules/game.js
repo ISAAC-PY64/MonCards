@@ -198,16 +198,28 @@
     return { monster: first.id, variant: first.variant || '1' };
   }
   // Sequência em dupla: dias seguidos em que os dois focaram o mínimo. Cada sequência é um período sem
-  // falhas, então a dupla é o trecho em comum dos dois períodos (nada precisa ser guardado).
-  function duoStreak(mine, theirs, yesterday) {
+  // falhas, então a dupla é o trecho em comum dos dois períodos, a partir do dia em que foi ativada (`since`).
+  const dayNumber = date => Date.parse(`${date}T12:00:00Z`) / 86400000;
+  // Primeiro dia da sequência. Um dia protegido não conta, mas também não separa o período.
+  const firstDay = streak => dayNumber(streak.lastDate) - streak.count - (streak.frozen?.length || 0) + 1;
+  function duoStreak(mine, theirs, yesterday, since) {
     if (!mine?.count || !theirs?.count) return 0;
-    const day = date => Date.parse(`${date}T12:00:00Z`) / 86400000;
+    const day = dayNumber;
     const end = Math.min(day(mine.lastDate), day(theirs.lastDate));
-    // Um dia protegido não conta, mas também não separa o período.
-    const first = streak => day(streak.lastDate) - streak.count - (streak.frozen?.length || 0) + 1;
-    const start = Math.max(first(mine), first(theirs));
+    const start = Math.max(firstDay(mine), firstDay(theirs), day(since));
     const frozen = new Set([...(mine.frozen || []), ...(theirs.frozen || [])].map(day).filter(date => date >= start && date <= end));
     return end >= day(yesterday) ? Math.max(0, end - start + 1 - frozen.size) : 0;
+  }
+  // Dupla que já existia antes de precisar ser ativada: o primeiro dia em comum, ou null se não há sequência em comum.
+  function duoStart(mine, theirs, yesterday) {
+    if (!duoStreak(mine, theirs, yesterday, '2000-01-01')) return null;
+    return new Date(Math.max(firstDay(mine), firstDay(theirs)) * 86400000).toISOString().slice(0, 10);
+  }
+  // A pessoa deixou de focar um dia desde a ativação? O dia da ativação é livre: quem não focar nele começa no dia seguinte.
+  function duoBroken(streak, since, { today, yesterday }) {
+    const start = dayNumber(since) + 1;
+    if (dayNumber(today) <= start) return false;
+    return !streak?.count || !streak.lastDate || dayNumber(streak.lastDate) < dayNumber(yesterday) || firstDay(streak) > start;
   }
 
   // Lutas de uma parada: as três normais (ou o chefe) e, depois delas, a de platina.
@@ -894,7 +906,7 @@
 
   const api = {
     SCHEMA, HEROES, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
-    upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
+    upgradeState, daysIn, profileOf, duoStreak, duoStart, duoBroken, duel, minutesThisWeek, weekStart,
     isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
   };
   root.MC2Game = api;

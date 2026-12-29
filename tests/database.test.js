@@ -36,7 +36,23 @@ test('banco: RLS, privilégios e commit atômico', async t => {
       insert into public.challenges (id, challenger_id, opponent_id, challenger_name, opponent_name, status, bet, mode, created_at, expires_at)
         select gen_random_uuid(), '77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', 'Duda', 'Edu', item.status, item.bet, 'normal', now(), now()
           from (values ('pending', 20), ('pending', 30), ('declined', 50)) as item (status, bet);`);
+    // Duplas de antes da ativação: ana e bia seguem com 5 dias; caio parou há muito tempo. A recusa de amizade é esquecida.
+    const duos = file === '20270102000000_moncards2_duplas.sql', person = n => `4444444${n}-4444-4444-8444-444444444444`;
+    const ago = days => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    if (duos) {
+      for (const [n, streak] of [[1, { count: 5, lastDate: ago(1) }], [2, { count: 30, lastDate: ago(0), frozen: [ago(3)] }], [3, { count: 9, lastDate: ago(20) }], [4, { count: 0, lastDate: null }]]) {
+        await db.query('insert into auth.users values ($1)', [person(n)]);
+        await db.query(`select public.create_player($1, $2, 'P', '{}')`, [person(n), `pessoa${n}`]);
+        await db.query('insert into public.mc2_state (user_id, state) values ($1, $2)', [person(n), JSON.stringify({ starter: 'Ignis', streak, freezes: 1 })]);
+      }
+      for (const [a, b, status] of [[2, 1, 'accepted'], [1, 3, 'accepted'], [1, 4, 'accepted'], [2, 3, 'declined']]) await db.query('insert into public.friendships (requester_id, addressee_id, status) values ($1, $2, $3)', [person(a), person(b), status]);
+    }
     await db.exec(fs.readFileSync(path.join(migrations, file), 'utf8'));
+    if (duos) {
+      assert.deepEqual((await db.query('select low_id, high_id, asked_by, since::text from public.mc2_duos')).rows, [{ low_id: person(1), high_id: person(2), asked_by: person(2), since: ago(5) }], 'a dupla viva continua, desde o primeiro dia em comum');
+      assert.equal((await db.query(`select count(*)::int as n from public.friendships where status = 'declined'`)).rows[0].n, 0);
+      await db.exec('delete from auth.users');
+    }
     if (file !== last) continue;
     const states = (await db.query('select state, version from public.game_state order by user_id')).rows;
     assert.deepEqual(states.map(row => [row.state.profile.coins, Number(row.version)]), [[60, 2], [5, 1]], 'as apostas dos desafios abertos voltam para quem desafiou');
@@ -165,6 +181,11 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query(`select low_id, low_wins, high_wins from public.mc2_duels`);
   assert.deepEqual(r.rows, [{ low_id: A, low_wins: 1, high_wins: 2 }], 'o placar soma dos dois lados');
   await db.query(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, 'oi'), ($2, $1, 'olá')`, [A, B]);
+  const startDuo = async max => (await db.query(`select public.mc2_start_duo($1, $2, '2027-01-10', $3) as ok`, [B, A, max])).rows[0].ok;
+  ok(!await startDuo(3), 'sem convite, a dupla não começa');
+  await db.query(`insert into public.mc2_duos (low_id, high_id, asked_by) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1)`, [A, B]);
+  ok(!await startDuo(0), 'sem vaga, a dupla não começa');
+  ok(await startDuo(3) && !await startDuo(3), 'o convite vira dupla uma vez só');
   await db.query(`insert into public.mc2_presence (user_id, tab, seen_at) values ($1, $1, now())`, [A]);
   await db.query(`insert into public.mc2_reports (reporter_id, reported_id, messages) values ($1, $2, '[]')`, [B, A]);
   await expectError(`insert into public.mc2_messages (from_id, to_id, body) values ($1, $2, repeat('a', 301))`, [A, B], /check constraint/, 'mensagem longa demais');
@@ -178,12 +199,13 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query('select player from public.push_players($1)', [A]);
   ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);
-  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence']) {
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence', 'mc2_duos']) {
     await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
     await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
   }
   await expectError('select * from public.mc2_push_players()', [], /permission denied/, 'jogador não lê os avisos dos outros');
   await expectError(`select public.mc2_add_duel($1, $2)`, [A, B], /permission denied/, 'jogador não mexe no placar');
+  await expectError(`select public.mc2_start_duo($1, $2, '2027-01-10', 3)`, [A, B], /permission denied/, 'jogador não ativa duplas direto');
 
   // ---- como jogador B ----
   await as('authenticated', B);
@@ -207,7 +229,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
   r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
-  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int + (select count(*) from public.mc2_presence)::int as n`);
+  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int + (select count(*) from public.mc2_presence)::int + (select count(*) from public.mc2_duos)::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta apaga também o MonCards2');
   await db.close();
 });

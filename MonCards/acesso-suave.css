@@ -1,0 +1,15 @@
+/* Telas de acesso no visual "Suave" (o mesmo do jogo). Vem depois de acesso-manha.css, que cuida da estrutura. Para voltar, tire o link do index.html. */
+@font-face { font-family: "Nunito"; font-weight: 200 1000; font-display: swap; src: url("Assets/Fonts/nunito-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Nunito"; font-weight: 200 1000; font-display: swap; src: url("Assets/Fonts/nunito-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+body:has(.auth-card) { --action: "Nunito", sans-serif; --heading: "Nunito", sans-serif; --body: "Nunito", sans-serif; --cream: #214e5f; --ink: #214e5f; --muted: #56705f; --gold-light: #1f5a37; background: #fff9ee; color: #214e5f; font-family: "Nunito", sans-serif; }
+body:has(.auth-card)::before { background: url("../MonCards2/art/lugares/salvia-celular.webp?v=1") 50% 100% / cover; }
+@media (min-width: 700px) { body:has(.auth-card)::before { background-image: url("../MonCards2/art/lugares/salvia-ipad.webp?v=1"); } }
+@media (min-width: 1000px) { body:has(.auth-card)::before { background-image: url("../MonCards2/art/lugares/salvia-desktop.webp?v=1"); } }
+body:has(.auth-card) .brand { color: #214e5f; text-shadow: none; } body:has(.auth-card) .brand b { color: #214e5f; font: 900 36px/1 var(--action); text-transform: none; } body:has(.auth-card) .brand small { color: #214e5f; }
+.auth-card.panel { border-radius: 28px 28px 0 0; background: #fff9ee; color: #214e5f; }
+@media (min-width: 700px) and (min-height: 700px) { .auth-card.panel { border-radius: 28px; box-shadow: 0 10px 30px #2a5c3d2e; } }
+.auth-card h1, .auth-card p, .auth-card label { color: #214e5f; } .auth-card h1 { font: 800 26px/1.15 var(--body); } .auth-card :is(.muted, small) { color: #56705f; }
+.auth-card :is(input:not([type="checkbox"]), select) { min-height: 48px; border: 1.5px solid #a9c19a; border-radius: 16px; background: #fff; color: #214e5f; font-family: inherit; } .auth-card input:not([type="checkbox"]):focus { border-color: #3d7f50; } .auth-card input[type="checkbox"] { accent-color: #3d7f50; }
+.auth-form .btn { display: block; justify-self: center; align-self: center; width: auto; min-width: 180px; min-height: 48px; margin-inline: auto; padding: 0 28px; border-radius: 999px; background: #3d7f50; clip-path: none; color: #fff; font: 800 17px/1.1 var(--body); }
+.auth-card :is(.link, a) { color: #1f5a37; } .auth-card :is(input, select, button, a):focus-visible { outline-color: #22697f; } .auth-card .notice { border-radius: 16px; background: #eceddc; color: #214e5f; }
+@media (min-height: 740px) and (max-height: 900px) { .auth-card.panel:not(:has(.check))::before { content: none; } }

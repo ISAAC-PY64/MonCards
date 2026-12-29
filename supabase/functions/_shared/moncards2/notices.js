@@ -21,7 +21,9 @@
       streak: (count, missing) => [`Sua sequência de ${count} ${count === 1 ? 'dia' : 'dias'} acaba hoje`, `Foque ${missing} min no MonCards para não perder a sequência.`],
       evening: missing => ['Hora de focar', `Foque ${missing} min no MonCards para o dia de hoje contar na sua sequência.`],
       message: name => ['Mensagem nova', `${name} mandou uma mensagem no MonCards.`],
-      cheer: (name, cheer) => [`${name} torceu por você`, cheer.text]
+      cheer: (name, cheer) => [`${name} torceu por você`, cheer.text],
+      duo: name => ['Sequência em dupla', `${name} quer fazer uma sequência com você.`],
+      duoOn: name => ['Sequência em dupla', `${name} aceitou. Os dias de foco dos dois já contam.`]
     },
     en: {
       focus: ['Focus complete!', 'Come back to collect the energy and your monsters’ XP.'],
@@ -29,7 +31,9 @@
       streak: (count, missing) => [`Your ${count}-day streak ends today`, `Focus ${missing} min on MonCards to keep your streak.`],
       evening: missing => ['Time to focus', `Focus ${missing} min on MonCards so today counts toward your streak.`],
       message: name => ['New message', `${name} sent you a message on MonCards.`],
-      cheer: (name, cheer) => [`${name} cheered for you`, cheer.en]
+      cheer: (name, cheer) => [`${name} cheered for you`, cheer.en],
+      duo: name => ['Streak together', `${name} wants to start a streak with you.`],
+      duoOn: name => ['Streak together', `${name} accepted. Focus days now count for both of you.`]
     }
   };
   const textsOf = settings => (settings?.language === 'en' ? TEXTS.en : TEXTS.pt);
@@ -71,12 +75,13 @@
     return null;
   }
 
-  // event: { kind: 'message' | 'cheer', friend: { id, name }, cheer? }. O texto da mensagem nunca vai no aviso.
+  // event: { kind: 'message' | 'cheer' | 'duo' | 'duo-on', friend: { id, name }, cheer? }. O texto da mensagem nunca vai no aviso.
   function battleNotice(event, player, now) {
     if (!settingsOf(player.settings).friends || isQuiet(now, player.timeZone)) return null;
     const { today } = G.daysIn(now, player.timeZone);
     const texts = textsOf(player.settings);
     if (event.kind === 'message') return notice(today, 'mc2-message', 10, 'amigos', texts.message(event.friend.name), `mc2-message-${event.friend.id}`);
+    if (event.kind === 'duo' || event.kind === 'duo-on') return notice(today, 'mc2-duo', 3, 'amigos', texts[event.kind === 'duo' ? 'duo' : 'duoOn'](event.friend.name), `mc2-duo-${event.friend.id}`);
     return notice(today, 'mc2-cheer', 3, 'amigos', texts.cheer(event.friend.name, N.cheers.find(item => item.id === event.cheer)), `mc2-cheer-${event.friend.id}`);
   }
 

@@ -47,7 +47,13 @@ const MC2Net = (() => {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         MC2Local.seed(store, sample, { now, ...MC2Game.daysIn(now, timeZone) });
         const base = { now, data, uuid: () => crypto.randomUUID(), randomInt: max => Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * max) };
-        const answer = await MC2Server.handleAction(store, MC2Local.ME, action, payload, base);
+        let answer = await MC2Server.handleAction(store, MC2Local.ME, action, payload, base);
+        // As pessoas de exemplo aceitam na hora o convite de sequência em dupla.
+        const invited = action === 'duo.start' && (await store.personByUsername(payload.username))?.userId;
+        if (invited && (await store.duos([MC2Local.ME])).some(duo => !duo.since && duo.asked_by === MC2Local.ME && [duo.low_id, duo.high_id].includes(invited))) {
+          await MC2Server.handleAction(store, invited, 'duo.start', { username: store.db.people[MC2Local.ME].username }, base);
+          answer = { ...answer, social: (await MC2Server.handleAction(store, MC2Local.ME, 'social', {}, base)).social };
+        }
         net.persist();
         return answer;
       },

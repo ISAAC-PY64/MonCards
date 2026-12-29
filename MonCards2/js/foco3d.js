@@ -1,19 +1,12 @@
 'use strict';
 
-// O foco em 3D: a clareira do Santuário (mundo/treino.html), atrás da tela de foco, com quem está treinando batendo no boneco.
-// Só mostra: o tempo, a cura e o XP continuam vindo do relógio e do servidor. Quem descansa segue na carta de recuperação.
+// O foco em 3D: a clareira do Santuário (mundo/treino.html), atrás da tela de foco, com a equipe na frente dos bonecos: quem treina bate, quem descansa fica parado.
+// Só mostra: o tempo, a cura e o XP continuam vindo do relógio e do servidor.
 // Sem o 3D (aparelho sem WebGL, erro, demora), vale a cena desenhada de antes.
 
 const Camp = { api: null, frame: null, timer: 0, running: false, sent: '', size: '', off: false, lost: 0, seen: false };
 const campOn = () => !Camp.off && has3d();
 const focusNow = () => Boolean(App.state?.focus || App.state?.demoStartedAt);
-// Quem treina neste momento: a equipe, menos quem ainda está descansando.
-function trainingNow() {
-  const rest = App.state.focus?.rest || [];
-  const tired = App.state.focus ? G.restPlan(App.state.monsters.filter(monster => rest.includes(monster.instanceId)), focusClock().elapsed / 60).filter(entry => entry.life < 1).map(entry => entry.instanceId) : [];
-  return G.activeMonsters(App.state).filter(monster => !tired.includes(monster.instanceId));
-}
-
 window.MC2Treino = {
   pronto(api) { Object.assign(Camp, { api, sent: '', size: '' }); syncCamp(); },
   visto() { clearTimeout(Camp.timer); Camp.seen = true; syncCamp(); },
@@ -32,7 +25,8 @@ function syncCamp() {
   const state = App.state;
   const soon = Boolean(state?.starter && !state.demoDone);
   if (!state || !campOn() || App.scene || (!focusNow() && !soon)) { if (Camp.frame) endCamp(); return; }
-  const team = trainingNow();
+  const team = G.activeMonsters(App.state);
+  const tired = tiredNow();
   if (!Camp.frame) {
     if (!team.length) return;
     // Um mundo em 3D por vez: a memória do iPhone não aguenta dois.
@@ -45,7 +39,7 @@ function syncCamp() {
   if (!Camp.api) return;
   measureCamp();
   if (team.length) {
-    const list = team.map(monster => { const { id, ...look } = beastOf(monster.id, monster.variant); return { ...look, id: monster.instanceId, especie: id, elemento: def(id).element }; });
+    const list = team.map(monster => { const { id, ...look } = beastOf(monster.id, monster.variant); return { ...look, id: monster.instanceId, especie: id, elemento: def(id).element, descansa: tired.includes(monster.instanceId) }; });
     const text = JSON.stringify(list);
     if (text !== Camp.sent) { Camp.sent = text; Camp.api.definir(list); }
   }
