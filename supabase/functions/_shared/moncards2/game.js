@@ -33,7 +33,7 @@
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
-      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, coverGift: [], freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
+      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, coverGift: [], gifts: [], freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
     };
   }
 
@@ -47,10 +47,13 @@
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
       stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null, sanctuary: state.sanctuary ? Sanctuary.settle(clone(state.sanctuary)) : Sanctuary.create() });
+    next.gifts = state.gifts ? [...state.gifts] : [];
     if (!next.profile && next.monsters.length) next.profile = profileOf(next);
     next.coverGift = state.coverGift ? [...state.coverGift] : giveOldSurprises(next);
     return Goals.award(next, data);
   }
+  // A pessoa ainda tem o presente de agradecimento para receber?
+  const hasThanks = state => Boolean(state.demoDone && (state.createdAt || 0) < N.thanks.before && !(state.gifts || []).includes(N.thanks.id));
   // Até 28/12/2026, a capa surpresa só era liberada para compra, mas a tela dizia "Você ganhou". Quem não a comprou recebe de
   // graça, uma vez por conta: são as abertas que não vêm de nenhum monstro da pessoa. `coverGift` fica até ela ver a mensagem.
   function giveOldSurprises({ covers, monsters }) {
@@ -709,6 +712,20 @@
     // A mensagem das capas recebidas (`giveOldSurprises`) já foi vista.
     'covers.seen'(state) { state.coverGift = []; return {}; },
 
+    // O presente de agradecimento (`N.thanks`), uma vez por conta.
+    'gift.thanks'(state) {
+      if (!hasThanks(state)) fail('Este presente já foi recebido.');
+      state.gifts.push(N.thanks.id);
+      state.gold += N.thanks.gold;
+      return { gold: N.thanks.gold };
+    },
+    // O tema das telas. Vai com a conta para os outros aparelhos (js/tema.js).
+    'settings.theme'(state, { theme }) {
+      if (!N.themes.includes(theme)) fail('Tema não encontrado.');
+      state.settings = { ...state.settings, theme };
+      return {};
+    },
+
     // Quais avisos a pessoa quer (rules/notices.js).
     'settings.notifications'(state, payload) {
       const saved = { ...state.settings.notifications };
@@ -816,9 +833,9 @@
     // Recomeça só o MonCards2. Conta, amigos, conversas e placar dos duelos ficam em outras tabelas e não mudam; o MonCards também não.
     'account.reset'(state, { confirm }, ctx) {
       if (confirm !== 'RECOMECAR') fail('Confirme que quer recomeçar.');
-      const { timeZone, timeZoneChangedAt, settings } = state;
+      const { timeZone, timeZoneChangedAt, settings, gifts } = state;
       for (const key of Object.keys(state)) delete state[key];
-      Object.assign(state, createState(ctx), { timeZone, timeZoneChangedAt, settings });
+      Object.assign(state, createState(ctx), { timeZone, timeZoneChangedAt, settings, gifts });
       return {};
     },
 
@@ -888,7 +905,7 @@
   };
 
   // O que pode acontecer com uma luta aberta, sem encerrá-la.
-  const DURING_FIGHT = new Set(['fight.finish', 'talk.seen', 'inbox.clear', 'covers.seen', 'settings.notifications']);
+  const DURING_FIGHT = new Set(['fight.finish', 'talk.seen', 'inbox.clear', 'covers.seen', 'settings.notifications', 'settings.theme']);
 
   // Devolve um estado novo; o recebido nunca é alterado (se a ação falhar, nada muda).
   function applyAction(state, action, payload, ctx) {
@@ -907,7 +924,7 @@
   const api = {
     SCHEMA, HEROES, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duoStart, duoBroken, duel, minutesThisWeek, weekStart,
-    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
+    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, hasThanks, replayOf, fightTeams, DURING_FIGHT
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

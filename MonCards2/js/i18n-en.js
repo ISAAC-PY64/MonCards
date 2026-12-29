@@ -624,5 +624,19 @@ const MC2English = Object.freeze({
   'Ver as bloqueadas ({})': 'See the locked ones ({1})',
   'Vida de cada um': 'Everyone\'s HP',
   'Forte': 'Strong',
-  'Fraco': 'Weak'
+  'Fraco': 'Weak',
+  'Obrigado por estar aqui!': 'Thank you for being here!',
+  'Oi! Aqui é o Isaac. Muito obrigado por usar o MonCards. Você está me ajudando em um projeto muito importante para mim.': 'Hi! This is Isaac. Thank you so much for using MonCards. You are helping me with a project that is very important to me.',
+  'Desculpe pela mudança tão grande no visual. O jogo ainda é uma versão de testes, então mudanças assim podem acontecer com frequência.': 'Sorry for such a big change in the design. The game is still a test version, so changes like this may happen often.',
+  'Para agradecer a sua ajuda, separei um presente para você.': 'To thank you for your help, I have a gift for you.',
+  'Receber {} de ouro': 'Get {1} gold',
+  'Este presente já foi recebido.': 'This gift has already been claimed.',
+  'Tema': 'Theme',
+  'Claro': 'Light',
+  'Azul-escuro': 'Dark blue',
+  'Cinza': 'Gray',
+  'Escolha o tema': 'Choose a theme',
+  'Dá para trocar depois, na Conta.': 'You can change it later, in Account.',
+  'Usar este tema': 'Use this theme',
+  'Tema não encontrado.': 'Theme not found.'
 });

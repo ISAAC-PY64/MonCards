@@ -189,7 +189,7 @@ const SOUNDS = {
 };
 
 // O som de cada janela que se abre com uma notícia.
-const SHEET_SOUNDS = { foco: 'done', guardado: 'done', premio: 'prize', nivel: 'level', treinado: 'level', ganhos: 'prize', protetor: 'prize', campeao: 'win', capas: 'prize', comprado: 'prize' };
+const SHEET_SOUNDS = { foco: 'done', guardado: 'done', premio: 'prize', nivel: 'level', treinado: 'level', ganhos: 'prize', protetor: 'prize', campeao: 'win', capas: 'prize', obrigado: 'prize', comprado: 'prize' };
 
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => Som.wake(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (!Som.ctx) return; if (document.hidden) Som.ctx.suspend().catch(() => {}); else Som.wake(); });

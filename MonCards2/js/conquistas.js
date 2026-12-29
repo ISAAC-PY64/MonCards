@@ -83,6 +83,7 @@ function showNews() {
   const { state } = App;
   if (!state?.demoDone || state.focus || App.sheet || App.scene || touring() || App.busy || Battle.stage || App.pending.length || document.hidden || Date.now() < quietUntil) return false;
   if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return false;
+  if (G.hasThanks(state) && !shownNews.has('obrigado')) { shownNews.add('obrigado'); openSheet('obrigado'); return true; }
   if (state.coverGift.length && !shownNews.has('capas')) { shownNews.add('capas'); openSheet('capas', { covers: state.coverGift }); return true; }
   const news = freshNews();
   if (!news.length) return false;

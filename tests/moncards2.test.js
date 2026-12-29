@@ -1466,3 +1466,21 @@ test('Luta em 3D: nada invade a arena, e o Santuário só tem a versão em 3D', 
     }
   }
 });
+
+test('MonCards2: o presente de agradecimento sai uma vez, só para quem já jogava', () => {
+  const p = player().start();
+  p.state.createdAt = N.thanks.before - 1;
+  p.state.demoDone = true;
+  const old = structuredClone(p.state);
+  delete old.gifts;
+  p.state = G.upgradeState(old, data);
+  assert.ok(G.hasThanks(p.state));
+  const gold = p.state.gold;
+  p.act('gift.thanks');
+  assert.equal(p.state.gold, gold + 50);
+  assert.throws(() => p.act('gift.thanks'), /já foi recebido/);
+  p.act('account.reset', { confirm: 'RECOMECAR' });
+  p.state.demoDone = true;
+  assert.equal(G.hasThanks(p.state), false, 'recomeçar não dá outro');
+  assert.equal(G.hasThanks({ ...p.state, gifts: [], createdAt: N.thanks.before }), false, 'conta nova');
+});

@@ -23,5 +23,7 @@ let folgaEm = 0;
 /* por mensagem, e não por setTimeout, que o navegador atrasa em 4 ms a cada vez */
 const folgaFila = [], folgaCanal = new MessageChannel(); folgaCanal.port1.onmessage = () => { folgaEm = performance.now(); folgaFila.shift()?.(); };
 const folga = () => (performance.now() - folgaEm < 14 ? null : new Promise(r => { folgaFila.push(r); folgaCanal.port2.postMessage(0); }));
+/* a cortina, na cor do tema da pessoa */
+{ const cor = { escuro: ['#041a35', '#eef5ff'], cinza: ['#1b1d1f', '#f1f2f2'] }[new URLSearchParams(location.search).get('t')], v = document.getElementById('veu'); if (cor && v) { [v.style.background, v.style.color] = cor; document.documentElement.style.background = document.body.style.background = cor[0]; } }
 /* ao passar de um mundo para o outro (?s=1), quem cobre a tela é o jogo (crossTo em js/santuario.js): a cortina daqui some de uma vez */
 if (new URLSearchParams(location.search).has('s')) { const v = document.getElementById('veu'); v.style.transition = 'none'; new MutationObserver((_, o) => { if (v.classList.contains('pronto')) { o.disconnect(); setTimeout(() => { v.style.transition = ''; }, 60); } }).observe(v, { attributes: true, attributeFilter: ['class'] }); }

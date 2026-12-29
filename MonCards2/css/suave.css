@@ -183,3 +183,10 @@ body.mc2 .friends-home .friend-streak b { font-size: 22px; } body.mc2 .friends-h
 /* de um mundo para o outro: a imagem do lugar cobre só o mundo, por baixo do alto, dos botões e do menu */
 .world-cover { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; } .world-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .world-cover b { position: absolute; top: 45%; left: 50%; padding: 8px 20px; border-radius: 999px; background: #fff9eee6; color: #2a5c3d; font: 800 18px/1.2 var(--body); translate: -50% -50%; animation: world-name .25s .25s ease-out both; } @keyframes world-name { from { opacity: 0; } }
+
+/* temas: três amostras com o relógio do Focar */
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 14px; } .mc2 .themes button { display: grid; justify-items: center; gap: 9px; min-width: 0; padding: 0 0 6px; border: 0; background: none; color: #214e5f; font: 700 16px/1.15 var(--body); cursor: pointer; }
+.theme-pic { position: relative; display: block; box-sizing: border-box; width: 100%; height: 104px; border-radius: 20px; background: #dfe9d3; box-shadow: inset 0 0 0 1px #56705f40; } .theme-pic::before { position: absolute; inset: 22px calc(50% - 30px); border: 4px solid #fff; border-top-color: #3d7f50; border-right-color: #3d7f50; border-radius: 50%; content: ""; }
+.theme-pic.is-escuro { background: #0c2d55; } .theme-pic.is-cinza { background: #2a2d30; } .theme-pic:is(.is-escuro, .is-cinza)::before { border-color: #a9dca0 #a9dca0 #ffffff59 #ffffff59; }
+.mc2 .themes button[aria-pressed="true"] .theme-pic { outline: 3px solid #3d7f50; outline-offset: 3px; } .mc2 .themes button:focus-visible { outline: none; } .mc2 .themes button:focus-visible .theme-pic { outline: 3px solid #22697f; outline-offset: 3px; }
+.thanks p { max-width: 52ch; margin: 0 0 14px; text-align: left; font: 600 17px/1.5 var(--body); }

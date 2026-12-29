@@ -586,7 +586,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, semana: weekSheet, 'amigo-numeros': personNumbersSheet, 'amigo-conquistas': personBadgesSheet, 'amigo-amigos': personFriendsSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { obrigado: thanksSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, semana: weekSheet, 'amigo-numeros': personNumbersSheet, 'amigo-conquistas': personBadgesSheet, 'amigo-amigos': personFriendsSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -1195,6 +1195,18 @@ function leaveBattle(nextStop) {
 
 // ---------- conta ----------
 
+// ---------- temas ----------
+const THEME_NAMES = { claro: 'Claro', escuro: 'Azul-escuro', cinza: 'Cinza' };
+const themesHtml = () => `<div class="themes" role="group" aria-label="Tema">${N.themes.map(id => `<button type="button" data-act="theme" data-theme="${id}" aria-pressed="${MC2Tema.now === id}"><i class="theme-pic is-${id}" aria-hidden="true"></i><span>${THEME_NAMES[id]}</span></button>`).join('')}</div>`;
+// Aparece uma vez, até a pessoa escolher. Tocar já mostra como fica.
+const themeSheet = () => `<header class="sheet-head"><h2>Escolha o tema</h2></header>${themesHtml()}<p class="muted">Dá para trocar depois, na Conta.</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="theme-done">Usar este tema</button></div>`;
+// O agradecimento do dono a quem já jogava (N.thanks).
+const thanksSheet = () => `<header class="sheet-head"><h2>Obrigado por estar aqui!</h2></header><div class="thanks">
+  <p>Oi! Aqui é o Isaac. Muito obrigado por usar o MonCards. Você está me ajudando em um projeto muito importante para mim.</p>
+  <p>Desculpe pela mudança tão grande no visual. O jogo ainda é uma versão de testes, então mudanças assim podem acontecer com frequência.</p>
+  <p>Para agradecer a sua ajuda, separei um presente para você.</p></div>
+  <div class="sheet-foot"><button class="btn gold big" type="button" data-act="take-thanks">${`Receber ${N.thanks.gold} de ouro`} ${COIN}</button></div>`;
+
 function accountSheet() {
   const me = App.social?.me || {};
   const local = Net.mode === 'local';
@@ -1363,6 +1375,10 @@ function jumpTo(id) {
 // ---------- eventos ----------
 
 const handlers = {
+  // Na Conta, a escolha já fica guardada; na pergunta, só ao confirmar.
+  async theme({ theme }) { MC2Tema.apply(theme); drawSheet(); if (App.sheet?.kind === 'conta') await act('settings.theme', { theme }); },
+  async 'theme-done'() { if (await act('settings.theme', { theme: MC2Tema.now })) closeSheet(); },
+  async 'take-thanks'() { if (await act('gift.thanks')) { Som.play('coin'); closeSheet(); } },
   'account-part'(data) { App.accountPart = data.part; drawSheet(); },
   'jump-to'(data) { document.getElementById(data.part)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   close: closeSheet,
