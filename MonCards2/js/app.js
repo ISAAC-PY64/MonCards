@@ -147,6 +147,8 @@ function receive(answer) {
   if (answer?.state && !(answer.version < App.version)) { App.state = G.upgradeState(answer.state, C); App.version = answer.version; }
   if (ended.saved && App.state?.focus?.startedAt === ended.saved.startedAt) App.state.focus = null;
   if (answer?.social) App.social = answer.social;
+  // O tema escolhido em outro aparelho.
+  if (answer?.state?.settings?.theme && App.sheet?.kind !== 'conta') MC2Tema.apply(answer.state.settings.theme);
 }
 
 // Busca de novo o progresso e os amigos (outro aparelho pode ter mudado).
@@ -1217,6 +1219,7 @@ function accountSheet() {
     ${local ? '' : '<button class="btn alt" type="button" data-go="senha">Alterar senha</button><button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
     <div class="account-danger"><button class="btn danger" type="button" data-act="reset-account">Recomeçar o jogo</button>${local ? '' : '<button class="btn danger" type="button" data-go="excluir">Excluir conta</button>'}</div>`,
     jogo: () => `<label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
+    <h3>Tema</h3>${themesHtml()}
     ${soundHtml()}
     ${graphicsHtml()}
     ${noticesHtml()}`,

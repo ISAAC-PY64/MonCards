@@ -190,3 +190,4 @@ body.mc2 .friends-home .friend-streak b { font-size: 22px; } body.mc2 .friends-h
 .theme-pic.is-escuro { background: #0c2d55; } .theme-pic.is-cinza { background: #2a2d30; } .theme-pic:is(.is-escuro, .is-cinza)::before { border-color: #a9dca0 #a9dca0 #ffffff59 #ffffff59; }
 .mc2 .themes button[aria-pressed="true"] .theme-pic { outline: 3px solid #3d7f50; outline-offset: 3px; } .mc2 .themes button:focus-visible { outline: none; } .mc2 .themes button:focus-visible .theme-pic { outline: 3px solid #22697f; outline-offset: 3px; }
 .thanks p { max-width: 52ch; margin: 0 0 14px; text-align: left; font: 600 17px/1.5 var(--body); }
+.mc2 .sheet h3:has(+ .themes) { text-align: left; }

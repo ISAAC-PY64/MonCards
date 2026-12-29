@@ -1484,3 +1484,12 @@ test('MonCards2: o presente de agradecimento sai uma vez, só para quem já joga
   assert.equal(G.hasThanks(p.state), false, 'recomeçar não dá outro');
   assert.equal(G.hasThanks({ ...p.state, gifts: [], createdAt: N.thanks.before }), false, 'conta nova');
 });
+
+test('Temas: a escolha fica na conta, e as cores acompanham o visual claro', () => {
+  const p = player().start();
+  assert.throws(() => p.act('settings.theme', { theme: 'rosa' }), /não encontrado/);
+  for (const theme of N.themes) { p.act('settings.theme', { theme }); assert.equal(p.state.settings.theme, theme); }
+  const root = path.join(__dirname, '..');
+  require('node:child_process').execFileSync(process.execPath, ['scripts/temas.mjs', '--conferir'], { cwd: root });
+  for (const file of ['css/temas.css', 'css/temas-extra.css']) for (const [, art] of fs.readFileSync(path.join(root, 'MonCards2', file), 'utf8').matchAll(/url\("\.\.\/(art\/[^"?]+)/g)) assert.ok(fs.existsSync(path.join(root, 'MonCards2', art)), art);
+});
