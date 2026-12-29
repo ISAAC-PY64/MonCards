@@ -87,10 +87,10 @@ const naAgua = (x, z, m = 0) => Math.abs(z - rioZ(x)) < 6.2 + m || Math.abs(z - 
 
 /* cor do chão */
 const C = (h) => new THREE.Color(h);
-const cMt = C('#8aa84a'), cNv = C('#ffffff').multiplyScalar(1.18), cRo = C('#a39e9c'), cRo2 = C('#7f7b86'), cG1 = C('#8fd02c'), cG2 = C('#6db822'), cG3 = C('#b4dd45'), cGF = C('#4f9a2c'), cT = C('#d9b06a'), cA = C('#e3cb8e'), cR = C('#9aa08c');
+const cMt = C('#8aa84a'), cNv = C('#ffffff').multiplyScalar(1.18), cRo = C('#a39e9c'), cRo2 = C('#7f7b86'), cG1 = C('#86c23a'), cG2 = C('#6fb035'), cG3 = C('#a3cf4e'), cGF = C('#4f9636'), cT = C('#d9b06a'), cA = C('#e3cb8e'), cR = C('#9aa08c');
 function corChao(x, z, out = new THREE.Color()) {
   const u = -z, n = fbm(x * .05, z * .05), m = noise(x * .22 + 9, z * .22);
-  out.copy(cG1).lerp(cG2, smooth(.42, .68, n)).lerp(cG3, smooth(.55, .8, m) * .55);
+  out.copy(cG1).lerp(cG2, smooth(.36, .7, n)).lerp(cG3, smooth(.45, .85, m) * .55);
   const fl = smooth(282, 312, u) * (1 - smooth(384, 402, u)); out.lerp(cGF, Math.max(fl, smooth(715, 745, u) * (1 - smooth(1015, 1040, u)) * .9) * .62);
   if (u > 1040) { out.lerp(cMt, smooth(1040, 1120, u) * .5 * (.6 + n * .6)); out.lerp(cNv, smooth(1322, 1378, u + (n - .5) * 40)); }
   const w = Math.min(Math.abs(z - rioZ(x)) - 5.6, Math.abs(z - riachoZ(x)) - 3.4, (lagoE(x, z) - 1.02) * (u > 500 ? 15 : 28));

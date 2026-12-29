@@ -48,10 +48,17 @@ const TX = {
     g.fillStyle = 'rgba(255,255,225,.6)'; g.beginPath(); g.ellipse(64, 74, 34, 40, 0, 0, 7); g.fill();
     g.strokeStyle = '#5a3a28'; g.lineWidth = 5; for (let i = -4; i < 5; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 128, 128); g.moveTo(i * 32 + 128, 0); g.lineTo(i * 32, 128); g.stroke(); }
   }),
-  grama: tela(512, 512, (g, w, h) => {
-    g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const x = rr(0, w), y = rr(0, h), l = rr(8, 22); g.strokeStyle = pick(['rgba(255,255,255,.55)', 'rgba(190,205,180,.6)', 'rgba(215,222,200,.6)']); g.lineWidth = rr(1.5, 3.5); for (const a of [0, w]) { g.beginPath(); g.moveTo(x - (a && x > w - 20 ? w : 0), y); g.quadraticCurveTo(x + 3, y - l * .6, x + rr(-6, 6), y - l); g.stroke(); } }
+  /* o gramado da Jornada: calmo, só manchas largas e macias e poucas moitinhas de três folhas. Quase branco, porque a cor vem do chão (corChao) */
+  grama: tela(1024, 1024, (g, w) => {
+    for (let i = 0; i < 18200; i++) rnd(); const sorteio = _s; /* gasta os mesmos sorteios do gramado antigo: as árvores e pedras continuam iguais */
+    g.fillStyle = '#eceee6'; g.fillRect(0, 0, w, w); const volta = (x, y, m, f) => { for (const a of [0, w, -w]) for (const b of [0, w, -w]) if (x + a > -m && x + a < w + m && y + b > -m && y + b < w + m) f(x + a, y + b); };
+    for (let i = 0; i < 90; i++) { const x = rr(0, w), y = rr(0, w), r = rr(70, 170), c = i % 2 ? '255,255,226' : '176,200,166'; volta(x, y, r, (X, Y) => { const q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, `rgba(${c},.42)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }); }
+    const folha = (x, y, l, e, cai) => { g.beginPath(); g.moveTo(x - e, y); g.quadraticCurveTo(x - e * .5 + cai * .2, y - l * .6, x + cai, y - l); g.quadraticCurveTo(x + e * 1.2 + cai * .2, y - l * .5, x + e, y); g.fill(); }, postas = [];
+    for (let i = 0; i < 900 && postas.length < 92; i++) { const x = rr(0, w), y = rr(0, w); if (postas.some(([a, b]) => Math.hypot(Math.min(Math.abs(a - x), w - Math.abs(a - x)), Math.min(Math.abs(b - y), w - Math.abs(b - y))) < 74)) continue; postas.push([x, y, rr(1.05, 1.7), rnd() < .4, rr(-4, 4)]); }
+    for (const [x, y, t, clara, v] of postas.sort((a, b) => a[1] - b[1])) volta(x, y, 50, (X, Y) => { g.fillStyle = clara ? 'rgba(255,255,214,.9)' : 'rgba(140,172,128,.72)'; folha(X - 8 * t, Y, 17 * t, 3.4 * t, -9 * t + v); folha(X + 8 * t, Y, 18 * t, 3.4 * t, 9 * t + v); folha(X, Y + 1, 27 * t, 3.8 * t, v); });
+    _s = sorteio;
   })
+
 };
 function faixaEstrada(pedra) {
   return tela(512, 1024, (g, w, h) => {

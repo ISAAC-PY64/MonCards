@@ -15,13 +15,16 @@ cena.background = new THREE.Color('#bfe3f5');
 const txFumo = tela(128, 128, g => { const q = g.createRadialGradient(54, 50, 6, 64, 64, 58); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.6, 'rgba(246,248,255,.8)'); q.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }, false);
 /* --- terreno --- */
 const matChao = new THREE.MeshLambertMaterial({ vertexColors: true, map: TX.grama });
+/* duas amostras em tamanhos diferentes, trocadas em manchas largas, para a repetição não aparecer; na neve, na areia e na rocha, sem capim */
+matChao.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec2 q=vMapUv;float o=sin(q.x*2.7+sin(q.y*2.1)*1.6)+sin(q.y*2.3+sin(q.x*1.7+2.)*1.8);
+  vec3 ca=mix(texture2D(map,q).rgb,texture2D(map,vec2(-q.x,q.y)*.83+vec2(.37,.61)).rgb,smoothstep(-.3,.3,o));diffuseColor.rgb*=mix(vec3(.77),ca,smoothstep(0.,.16,vColor.g-max(vColor.r,vColor.b)))*1.06;`); };
 async function terreno(ini, fim) {
   const off = [0, .8, 1.7, 2.6, 3.6, 4.8, 6.2, 8, 10, 12.5, 15.5, 19, 23, 27.5, 32.5, 38, 45, 53, 63, 75, 90, 110, 135, 165, 210, 280], cols = [...off.slice(1).reverse().map(v => -v), ...off], passo = 1.6; let nc = cols.length;
   const mat = matChao;
   if (ini > 700) { cols.length = 0; for (let v = -62; v <= 62; v += v > -44 && v < 44 ? 1.7 : 4) cols.push(v); for (const v of [70, 82, 98, 120, 160, 220]) { cols.push(v); cols.unshift(-v); } nc = cols.length; }
   for (let u0 = ini; u0 < fim; u0 += 85) {
     await folga(); const nr = Math.ceil(85 / passo), pos = [], col = [], uv = [], idx = [], nor = [], c = new THREE.Color();
-    for (let j = 0; j <= nr; j++) { if (j % 12 === 0) await folga(); const u = u0 + 85 * j / nr; for (let i = 0; i < nc; i++) { const x = rx(u) + cols[i], z = -u, y = H(x, z); pos.push(x, y, z); uv.push(x / 7, z / 7); corChao(x, z, c); const n = V3(H(x - .5, z) - H(x + .5, z), 1, H(x, z - .5) - H(x, z + .5)).normalize(); nor.push(n.x, n.y, n.z); if (u > 1040) { const ro = (1 - smooth(.72, .9, n.y + (noise(x * .3, z * .3) - .5) * .14)) * smooth(1040, 1070, u); c.lerp(noise(x * .5, z * .5 + y * .4) > .5 ? cRo : cRo2, ro); } col.push(c.r, c.g, c.b); } }
+    for (let j = 0; j <= nr; j++) { if (j % 12 === 0) await folga(); const u = u0 + 85 * j / nr; for (let i = 0; i < nc; i++) { const x = rx(u) + cols[i], z = -u, y = H(x, z); pos.push(x, y, z); uv.push(x / 9, -z / 9); corChao(x, z, c); const n = V3(H(x - .5, z) - H(x + .5, z), 1, H(x, z - .5) - H(x, z + .5)).normalize(); nor.push(n.x, n.y, n.z); if (u > 1040) { const ro = (1 - smooth(.72, .9, n.y + (noise(x * .3, z * .3) - .5) * .14)) * smooth(1040, 1070, u); c.lerp(noise(x * .5, z * .5 + y * .4) > .5 ? cRo : cRo2, ro); } col.push(c.r, c.g, c.b); } }
     for (let j = 0; j < nr; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; mundo.add(m);
