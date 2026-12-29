@@ -46,7 +46,7 @@
     ]),
     startKit: Object.freeze({ curativo: 3, reviver: 1 }),
     // Descanso durante o foco: parte da vida recuperada por minuto (120% em 10 minutos), dividida entre quem ainda descansa.
-    rest: Object.freeze({ max: 3, lifePerMinute: .12 }),
+    rest: Object.freeze({ lifePerMinute: .12 }),
     // Parte da vida que a equipe inteira recupera ao vencer uma luta do mapa, inclusive quem desmaiou.
     winHeal: .5,
     // Quantos monstros da mesma espécie podem lutar juntos.

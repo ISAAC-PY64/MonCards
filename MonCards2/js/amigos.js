@@ -56,18 +56,18 @@ function friendsHtml() {
   const me = meAsPerson();
   const { friends, incoming, sent, received } = social();
   const list = [...friends].sort((a, b) => b.started - a.started || (b.todayMinutes > 0) - (a.todayMinutes > 0) || (b.streak || 0) - (a.streak || 0));
-  return `<section class="friends friends-home"><h1>Amigos</h1>
+  return `<section class="friends friends-home"><h1 class="sr-only">Amigos</h1>
     <div class="friends-me">${meStripHtml(me)}
-    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}${badgesStripHtml()}</div>
+    ${received.length ? `<ul class="cheer-list">${received.map(item => `<li>${avatarHtml(personOf(item.username)?.profile)}<p>${nameHtml(personOf(item.username))} torceu por você<q>${esc(N.cheers.find(cheer => cheer.id === item.cheer).text)}</q></p></li>`).join('')}</ul>` : ''}</div>
     <div class="friends-main">${incoming.length ? `<h2>Convites</h2>${incoming.map(person => `<article class="friend-row is-invite"><button type="button" class="friend-open" data-person="${esc(person.username)}">${avatarHtml(person.profile)}<span>${nameHtml(person)}<small>quer fazer amizade com você</small></span></button>
       <div class="friend-answer"><button class="btn gold" type="button" data-act="answer" data-id="${esc(person.userId)}" data-accept="1">Aceitar</button><button class="btn alt" type="button" data-act="answer" data-id="${esc(person.userId)}">Recusar</button></div></article>`).join('')}` : ''}
     <h2>Seus amigos <small>${list.length}</small></h2>
     ${list.length ? `<div class="friend-list">${list.map(friendRow).join('')}</div>` : '<p class="muted">Adicione alguém pelo nome de usuário. Se preferir, mande o seu link.</p>'}
-    <div class="invite-link"><div><b>Convidar com um link</b><small>Mande pelo WhatsApp ou por onde quiser. Quem abrir pode criar a conta e adicionar você.</small></div><button class="btn gold" type="button" data-act="share-link">${icon('send')} Enviar</button></div>
-    <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" aria-describedby="friendError" required><button class="btn gold">Convidar</button></div><p class="field-error" id="friendError" role="alert"></p>
+    <div class="invite-link"><div><b>Convidar com um link</b><small>Mande pelo WhatsApp ou por onde quiser. Quem abrir pode criar a conta e adicionar você.</small></div><button class="btn ${incoming.length ? 'alt' : 'gold'}" type="button" data-act="share-link">${icon('send')} Enviar</button></div>
+    <form id="addFriend" class="add-friend" autocomplete="off"><label for="friendName">Adicionar pelo nome de usuário</label><div><input id="friendName" name="username" maxlength="21" placeholder="ex.: tom_medicina" autocapitalize="none" spellcheck="false" aria-describedby="friendError" required><button class="btn alt">Convidar</button></div><p class="field-error" id="friendError" role="alert"></p>
       ${sent.length ? `<small>Convites enviados: <span translate="no">${sent.map(person => esc(person.displayName)).join(', ')}</span></small>` : ''}</form>
     ${Net.mode === 'local' ? '<p class="friends-note">Versão de teste: estas pessoas são exemplos.</p>' : ''}</div>
-    <div class="friends-podium">${podiumHtml([me, ...list.filter(person => person.started)])}</div></section>`;
+    <div class="friends-podium">${podiumHtml([me, ...list.filter(person => person.started)])}${badgesStripHtml()}</div></section>`;
 }
 
 // O próprio perfil: uma faixa, porque o assunto da aba são os amigos.

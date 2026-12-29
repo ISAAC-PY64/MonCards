@@ -89,8 +89,8 @@ function soQuemLuta(l) {
 function passoLuta(dt) {
   dt *= luta.vel; const e = estado, l = luta; e.t += dt; tempo.value = e.t; for (const m of aguas) m.uniforms.t.value = e.t;
   const P = lado(e.u, e.d, e.r); heroi.position.set(P.x, Math.max(pisar(e.u), H(P.x, P.z)) + .03, P.z); heroi.userData.anim(dt, e.t, 0, 0); heroPos.value.copy(heroi.position); for (const q of pos) q.s.visible = false;
-  for (const m of gente) { m.g.visible = (Math.abs(m.u - e.u - 5) < 46 || m === l.rival) && !l.saiu.includes(m); if (m.g.visible) m.g.userData.anim(dt, e.t, 0); } for (const f of animar) f(e.t, dt);
-  l.passo(dt); if (!luta) return; soQuemLuta(l); l.camera(dt); clima(); tempoRuim(dt); particulas.passo(dt); if ((quadro++ & 7) === 0) aoLonge(); const c = l.lugar(.5, 0); seguirSol(c.x, c.y, c.z);
+  for (const m of gente) { m.g.visible = (Math.abs(m.u - e.u - 5) < 46 || m === l.rival) && !l.saiu.includes(m); if (m.g.visible) aosPoucos(m.g, m === l.rival && m.g.userData.vista ? (m.g.userData.vista.cada = 0, dt) : dt, q => m.g.userData.anim(q, e.t, 0)); } for (const f of animar) f(e.t, dt);
+  l.passo(dt); if (!luta) return; soQuemLuta(l); l.camera(dt); aliviarGente(l.rival); clima(); tempoRuim(dt); particulas.passo(dt); if ((quadro++ & 7) === 0) aoLonge(); const c = l.lugar(.5, 0); seguirSol(c.x, c.y, c.z);
 }
 /* o que o jogo pede */
 async function abrirLuta(o) {

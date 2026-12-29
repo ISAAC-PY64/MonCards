@@ -147,9 +147,10 @@ function showOffline() {
   box.innerHTML = '<div class="bf-result-card" role="alert"><h3>Quase lá!</h3><p>A luta acabou, mas não deu para falar com o servidor. Ela está guardada neste aparelho.</p><div class="row"><button class="btn gold" type="button" id="liveRetry">Tentar de novo</button></div></div>';
   box.hidden = false;
   $('#bfSkip').hidden = $('#bfSpeed').hidden = true;
+  $('#bfClose').hidden = false;
   $('#liveRetry').focus({ preventScroll: true });
 }
-async function retryResult() { $('#bfResult').hidden = true; if (await askResult()) showResult(); }
+async function retryResult() { $('#bfResult').hidden = $('#bfClose').hidden = true; if (await askResult()) showResult(); }
 
 function settleStage() {
   const { state } = Live.fight;
@@ -323,7 +324,7 @@ function drawBar(fresh) {
   const team = fight.state.teams[0];
   const icon = monster => `<img src="${esc(faceUrl(monster.id, monster.variant || '1'))}" alt="">`;
   if (fresh) bar.innerHTML = `<button class="lt-power" type="button" id="livePower"><span class="lt-fill"></span>${team.map((monster, index) => `<span class="lt-face" data-face="${index}">${icon(monster)}</span>`).join('')}<span class="lt-text"><b></b><small></small></span></button>
-    ${team.length > 1 ? `<div class="lt-bench">${team.map((monster, index) => `<button type="button" data-swap="${index}">${icon(monster)}<span><b>${esc(monster.name)}</b><i><u></u></i><small></small></span></button>`).join('')}</div>` : ''}`;
+    ${team.length > 1 ? `<div class="lt-bench">${team.map((monster, index) => `<button type="button" data-swap="${index}">${icon(monster)}<span><b>${esc(monster.name)}</b><i><u></u></i><small></small></span><em class="lt-adv" hidden></em></button>`).join('')}</div>` : ''}`;
   const now = fight.state.active[0];
   const me = team[now];
   const power = $('#livePower');
@@ -343,6 +344,13 @@ function drawBar(fresh) {
     item.hidden = index === now;
     item.setAttribute('aria-disabled', String(!running || !fight.canSwap(0, index)));
     item.querySelector('u').style.width = `${monster.hp / monster.maxHp * 100}%`;
+    // Como o elemento dele se sai contra quem está na frente agora. É a mesma conta da luta.
+    const foe = fight.state.teams[1][fight.state.active[1]];
+    const edge = foe && monster.hp > 0 ? MC2Engine.elementMultiplier(monster.element, foe.element, C.elements) : 1;
+    const sign = item.querySelector('.lt-adv');
+    sign.hidden = edge === 1;
+    sign.dataset.kind = edge > 1 ? 'up' : 'down';
+    put(sign, edge === 1 ? '' : edge > 1 ? 'Forte' : 'Fraco');
     put(item.querySelector('small'), monster.hp <= 0 ? 'Desmaiado' : fight.state.swapCool[0] ? `Troca em ${attacksLeft(fight.state.swapCool[0])}` : 'Trocar');
   });
 }

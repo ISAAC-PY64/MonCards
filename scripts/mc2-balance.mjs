@@ -26,7 +26,6 @@ const permutations = list => (list.length < 2 ? [list] : list.flatMap((item, i) 
 const strongest = state => Math.max(...state.monsters.map(monster => monster.level));
 
 const life = game.lifeOf;
-const restGain = (minutes, count) => minutes * N.rest.lifePerMinute / count;
 
 // Um jogador que foca só o necessário, equipa as cartas que ganha e troca a ordem da equipe quando perde.
 // `fit`: vida mínima que ele quer em cada monstro da equipe antes de lutar. As moedas são para ovos, como faria uma pessoa:
@@ -67,14 +66,8 @@ export class Player {
     let used = game.minutesToday(this.state, this.date());
     if (used >= this.perDay) { this.day++; this.clock = 0; used = 0; game.newDay(this.state, this.date()); }
     const minutes = Math.max(10, Math.min(heal ? this.healMinutes() : 30, this.perDay - used));
-    // Quem descansa: os machucados, do pior para o melhor, só quantos bastam para não desperdiçar cura (os outros ganham XP).
-    const rest = this.state.monsters.filter(monster => !this.training && life(monster) < this.fit)
-      .sort((a, b) => this.state.team.includes(b.instanceId) - this.state.team.includes(a.instanceId) || life(a) - life(b)).slice(0, N.rest.max).map(monster => monster.instanceId);
-    const missing = id => 1 - life(this.state.monsters.find(monster => monster.instanceId === id));
-    let count = 0;
-    while (count < rest.length && rest.slice(0, count).reduce((sum, id) => sum + Math.min(missing(id), restGain(minutes, count)), 0) < Math.min(.9 * restGain(minutes, 1), rest.reduce((sum, id) => sum + missing(id), 0) - .01)) count++;
-    rest.length = count;
-    this.act('focus.start', { minutes, rest });
+    // Os machucados da equipe se recuperam sozinhos no começo do foco.
+    this.act('focus.start', { minutes });
     this.clock = (this.clock || 0) + minutes * 60000;
     this.act('focus.finish');
     this.focused += minutes;
@@ -138,7 +131,7 @@ export class Player {
     }
   }
   // Depois de perder de novo, foca mais uma vez com a equipe já curada, só para ganhar XP.
-  train() { this.ready(); this.training = true; this.focus(); this.training = false; }
+  train() { this.ready(); this.focus(); }
   equip() {
     if (!game.unlocked(this.state, 'effectCards')) return;
     for (const monster of game.activeMonsters(this.state)) {

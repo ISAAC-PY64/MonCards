@@ -8,7 +8,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const N = MC2Numbers;
 const G = MC2Game;
 let Net = null;
-const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'focar', world: 'santuario', shop: null, minutes: 30, rest: [], repeated: new Set(), clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
+const App = { social: null, person: null, busy: false, loadedAt: 0, state: null, view: 'focar', world: 'santuario', shop: null, minutes: 30, repeated: new Set(), clockOffset: 0, pending: [], sheet: null, hatch: null, people: [] };
 let C = null;
 
 const def = id => C.monsters.find(monster => monster.id === id);
@@ -207,7 +207,7 @@ document.addEventListener('wheel', event => { if (event.ctrlKey && mapFixed()) e
 // Cada tela é refeita inteira, e uma imagem recém-criada pode demorar para surgir. Por isso as imagens de todas as abas são
 // carregadas ao abrir e ficam guardadas aqui, e toda tela é desenhada só com as imagens já abertas (decoding="sync").
 const keptImages = new Map();
-const draw = (box, html) => { box.innerHTML = html.replaceAll('<img ', '<img decoding="sync" loading="eager" '); };
+const draw = (box, html) => { box.innerHTML = html.replaceAll('<img ', '<img decoding="sync" loading="eager" '); if (box.querySelector(STRIPS)) requestAnimationFrame(allStrips); };
 function keepImage(url) {
   if (!keptImages.has(url)) {
     const image = new Image();
@@ -231,8 +231,10 @@ async function keepImages() {
   const now = JSON.stringify([state.monsters.map(monster => [monster.id, monster.variant]), Object.keys(state.cards), state.profile, social()?.friends?.map(friend => friend.profile)]);
   if (now === keptFor) return;
   keptFor = now;
-  const urls = [...Object.values(VIEWS), havenShopHtml].flatMap(view => { try { return imagesIn(view()); } catch { return []; } });
-  await Promise.all([...new Set([...urls, ...PASSAGE, ...imagesIn(GIFT)])].map(keepImage));
+  // Uma aba de cada vez, começando pela que está na tela: numa conexão lenta, o que a pessoa vê não espera pelo resto.
+  const urlsOf = view => { try { return imagesIn(view()); } catch { return []; } };
+  const groups = [VIEWS[App.view], ...Object.values(VIEWS), havenShopHtml].map(urlsOf);
+  for (const urls of [...groups, [...PASSAGE, ...imagesIn(GIFT)]]) await Promise.all([...new Set(urls)].map(keepImage));
   for (const url of [...C.monsters.map(monster => art(monster.id)), ...C.npcs.filter(npc => npc.face).map(npc => `./Assets/${npc.face}`)]) await keepImage(url);
 }
 // Ao abrir o jogo, a primeira tela espera as próprias imagens, por no máximo 2,5 segundos.
@@ -352,8 +354,8 @@ function focusClock() {
 }
 
 // Carta de recuperação: a arte do dono escurecida, com o símbolo de cura e a vida subindo. Quando a vida enche, ela clareia.
-// Estados: `rest` (descansando), `train` (vida cheia, já treinando), `full` (vida cheia, fora da equipe), `faint` e `hurt`.
-const HEAL_LABELS = { rest: 'Descansando', train: 'Treinando', full: 'Vida cheia', faint: 'Desmaiado', hurt: '' };
+// Estados: `rest` (descansando), `train` (vida cheia, já treinando), `full` (vida cheia, fora da equipe).
+const HEAL_LABELS = { rest: 'Descansando', train: 'Treinando', full: 'Vida cheia' };
 const CROSS = '<svg class="heal-cross" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3.500h6V9h5.500v6H15v5.500H9V15H3.500V9H9Z"/></svg>';
 function healCard(monster, state, life, from = null) {
   const image = cardArt({ monster: monster.id, variant: monster.variant }).replace(/^\.\/Assets\//, '');
@@ -474,31 +476,12 @@ function focusGainHtml() {
   const energy = Math.floor((App.state.energyPoints % N.energy.pointsPerEnergy + points) / N.energy.pointsPerEnergy);
   const gold = G.focusCoins(App.minutes, G.minutesToday(App.state, context().today));
   const brilhos = G.focusBrilhos(App.minutes, G.minutesToday(App.state, context().today));
-  return `${focusMainGain(energy)}${gold ? `<span class="gain-coins"><span>${COIN}<b>+${gold}</b> de ouro</span>${brilhos ? `<span>${BRILHO}<b>+${brilhos}</b> ${brilhos === 1 ? 'Brilho' : 'Brilhos'}</span>` : ''}</span>` : ''}`;
-}
-function focusMainGain(energy) {
-  const resting = chosenRest();
-  if (!resting.length) return `${BOLT}<b>+${energy}</b> de energia e <b>+${App.minutes} XP</b> para cada monstro da equipe`;
-  if (App.state.team.every(id => resting.includes(id))) return `${BOLT}<b>+${energy}</b> de energia`;
-  return `${BOLT}<b>+${energy}</b> de energia e <b>+${App.minutes} XP</b> para quem só treina`;
-}
-
-// Descanso: escolhido antes do foco, só entre os machucados.
-const chosenRest = () => App.rest.filter(id => { const monster = App.state.monsters.find(item => item.instanceId === id); return monster && G.lifeOf(monster) < 1; });
-function restHtml() {
-  const hurt = App.state.monsters.filter(monster => G.lifeOf(monster) < 1);
-  if (!hurt.length) return '';
-  const team = App.state.team;
-  hurt.sort((a, b) => team.includes(b.instanceId) - team.includes(a.instanceId) || G.lifeOf(a) - G.lifeOf(b));
-  const resting = chosenRest();
-  const plan = G.restPlan(App.state.monsters.filter(monster => resting.includes(monster.instanceId)), App.minutes);
-  return `<h2>Quem vai descansar?</h2>
-    <div class="rest-list">${hurt.map(monster => {
-    const on = resting.includes(monster.instanceId);
-    const entry = plan.find(item => item.instanceId === monster.instanceId);
-    const xp = on && team.includes(monster.instanceId) ? Math.floor(App.minutes - entry.rested + 1e-6) * N.focus.xpPerMinute : 0;
-    return `<button type="button" data-act="rest" data-id="${esc(monster.instanceId)}" aria-pressed="${on}" ${!on && resting.length >= N.rest.max ? 'disabled' : ''}>${healCard(monster, on ? 'rest' : G.lifeOf(monster) ? 'hurt' : 'faint', on ? entry.life : G.lifeOf(monster))}<b>${esc(def(monster.id).name)}</b>${lifeHtml(monster, on ? entry.life : null, false)}${xp ? `<small class="rest-xp">+${xp} XP</small>` : ''}</button>`;
-  }).join('')}</div><p class="muted">Escolha até ${N.rest.max}. Quem descansa recupera vida e, quando ela enche, começa a treinar e ganhar XP. Quanto menos monstros descansando, mais cada um recupera.</p>`;
+  const gain = (pic, value, label, sign = '+') => `<span>${pic}<b>${sign}${value}</b><small>${label}</small></span>`;
+  // Quem está machucado recupera a vida primeiro e só depois treina: quando o XP não é igual para todos, vale o "até".
+  const tired = G.restPlan(G.activeMonsters(App.state).filter(monster => G.lifeOf(monster) < 1), App.minutes);
+  const xps = App.state.team.map(id => Math.floor(App.minutes - (tired.find(entry => entry.instanceId === id)?.rested || 0) + 1e-6) * N.focus.xpPerMinute);
+  const xp = Math.max(...xps);
+  return `${gain(BOLT, energy, 'energia')}${xp > 0 ? gain('', `${xp} XP`, 'para cada monstro', Math.min(...xps) < xp ? 'até ' : '+') : ''}${gold ? gain(COIN, gold, 'ouro') : ''}${brilhos ? gain(BRILHO, brilhos, brilhos === 1 ? 'Brilho' : 'Brilhos') : ''}`;
 }
 
 function setFocusMinutes(value) {
@@ -514,7 +497,6 @@ function setFocusMinutes(value) {
   $('#focusMinutes').value = minutes;
   $('#focusMinutes').setAttribute('aria-valuetext', formatDuration(minutes));
   $('#focusGain').innerHTML = focusGainHtml();
-  draw($('#restBox'), restHtml());
 }
 
 // Minutos na posição do dedo (0 no alto, sentido horário).
@@ -535,8 +517,7 @@ function startFocusHtml() {
   const tier = N.energy.tiers.find(item => item.untilMinute === null || today < item.untilMinute);
   return `<section class="panel start-focus"><h1>Quanto tempo você vai focar?</h1>
     ${focusDialHtml()}
-    <div class="rest-box" id="restBox">${restHtml()}</div>
-    <p class="focus-gain" id="focusGain">${focusGainHtml()}</p>
+    <p class="focus-gain" id="focusGain" aria-label="O que este foco dá">${focusGainHtml()}</p>
     <div class="start-bar"><button class="btn gold big" type="button" data-act="start-focus">Começar</button></div>${ended.saved ? `<p class="muted" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>
   <section class="panel"><h2>Hoje</h2><p><b>${formatDuration(today)}</b> de foco. ${streakLeft > 0 ? `Faltam ${streakLeft} min para a sequência de hoje.` : 'A sequência de hoje está garantida.'}</p>
     ${nextPrizeHtml()}
@@ -674,28 +655,32 @@ function teamOrderHtml({ duel = false } = {}) {
 
 const itemIcon = id => symbolPic(id, 'item-icon');
 
+// Atalhos no alto de uma página longa: levam até a parte escolhida e continuam à vista.
+const jumpsHtml = list => `<nav class="jumps" aria-label="Ir para">${list.map(([id, label]) => `<button type="button" data-act="jump-to" data-part="${id}">${label}</button>`).join('')}</nav>`;
+
 function shopHtml() {
   const state = App.state;
   const open = G.unlocked(state, 'shop');
   // O motivo de um botão apagado fica escrito ao lado dele.
   const missing = price => (open && state.gold < price ? `<small class="need">Faltam ${price - state.gold} de ouro</small>` : '');
   const rows = list => `<div class="shop">${list.map(item => `<article class="shop-item">${itemIcon(item.id)}<div><b>${esc(item.name)}</b><small>${esc(item.text)}</small><small class="muted">Você tem ${state.items?.[item.id] || 0}</small>${missing(item.price)}</div>
-      <button class="btn gold" type="button" data-act="buy" data-item="${item.id}" ${open && state.gold >= item.price ? '' : 'disabled'} aria-label="Comprar ${esc(item.name)} por ${item.price} de ouro">${COIN}${item.price}</button></article>`).join('')}</div>`;
-  if (shopPart() === 'santuario') return `<section class="collection"><h1>Loja</h1>${shopTabsHtml()}${havenShopHtml()}</section>`;
-  return `<section class="collection"><h1>Loja</h1>${shopTabsHtml()}${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
-    <div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
-      ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" aria-label="Abrir ovo grátis">${state.freeEggs > 1 ? `Grátis ×${state.freeEggs}` : 'Grátis'}</button>` : `<button class="btn gold" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div>
-    ${freezeHtml(open, missing)}
-    <h2>Cura</h2><p class="muted">Use fora da luta, na aba Monstros ou antes de lutar.</p>${rows(N.care)}
-    <h2>Para as lutas</h2><p class="muted">Itens de uso único: ajudam um monstro em uma luta e acabam, ganhando ou perdendo.</p>${rows(N.items)}
+      <button class="btn buy" type="button" data-act="buy" data-item="${item.id}" ${open && state.gold >= item.price ? '' : 'disabled'} aria-label="Comprar ${esc(item.name)} por ${item.price} de ouro">${COIN}${item.price}</button></article>`).join('')}</div>`;
+  if (shopPart() === 'santuario') return `<section class="collection"><h1 class="sr-only">Loja</h1>${shopTabsHtml()}${havenShopHtml()}</section>`;
+  return `<section class="collection"><h1 class="sr-only">Loja</h1>${shopTabsHtml()}${open ? '' : `<p class="need">${icon('lock')} A loja abre no seu nível ${N.player.unlocks.shop}.</p>`}
+    ${jumpsHtml([['protetor', 'Ovo'], ['cura', 'Cura'], ['lutas', 'Lutas'], ['capas', 'Capas'], ['repetidas', 'Repetidas']])}
+    <div class="shop-top"><div><div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Traz um monstro sorteado. Pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
+      ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" aria-label="Abrir ovo grátis">${state.freeEggs > 1 ? `Grátis ×${state.freeEggs}` : 'Grátis'}</button>` : `<button class="btn buy" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div></div>
+    <div>${freezeHtml(open, missing)}</div></div>
+    <h2 id="cura">Cura</h2><p class="muted">Use fora da luta, na aba Monstros ou antes de lutar.</p>${rows(N.care)}
+    <h2 id="lutas">Para as lutas</h2><p class="muted">Itens de uso único: ajudam um monstro em uma luta e acabam, ganhando ou perdendo.</p>${rows(N.items)}
     ${coversHtml(open)}
     ${repeatedHtml(open)}</section>`;
 }
 function freezeHtml(open, missing) {
   const { freezes, gold } = App.state;
   const full = freezes >= N.freeze.max;
-  return `<h2 id="protetor">Sequência</h2><div class="shop"><article class="shop-item">${SHIELD}<div><b>Protetor de Sequência</b><small>Se você passar um dia sem focar, ele é usado sozinho e a sequência continua</small><small class="muted">Você tem ${freezes}</small>${full ? `<small class="need">${N.freeze.max} é o máximo</small>` : missing(N.freeze.price)}</div>
-      <button class="btn gold" type="button" data-act="buy-freeze" ${open && !full && gold >= N.freeze.price ? '' : 'disabled'} aria-label="Comprar Protetor de Sequência por ${N.freeze.price} de ouro">${COIN}${N.freeze.price}</button></article></div>`;
+  return `<h2 id="protetor">Sequência</h2><div class="shop"><article class="shop-item">${SHIELD}<div><b>Protetor de Sequência</b><small>Salva a sequência sozinho, se você passar um dia sem focar</small><small class="muted">Você tem ${freezes}</small>${full ? `<small class="need">${N.freeze.max} é o máximo</small>` : missing(N.freeze.price)}</div>
+      <button class="btn buy" type="button" data-act="buy-freeze" ${open && !full && gold >= N.freeze.price ? '' : 'disabled'} aria-label="Comprar Protetor de Sequência por ${N.freeze.price} de ouro">${COIN}${N.freeze.price}</button></article></div>`;
 }
 
 // Cartas repetidas, como na Loja do MonCards: fica sempre uma de cada monstro, e as da equipe não entram.
@@ -712,7 +697,7 @@ function repeatedHtml(open) {
     const last = !checked && list.filter(item => item.id === monster.id && !picked.has(item.instanceId)).length === 1;
     return `<div class="tile repeated-tile${checked ? ' is-picked' : ''}">${monsterCard(monster, 'small', { selectionId: id })}<button type="button" class="btn ${checked ? 'gold' : 'alt'}" data-act="pick-repeated" data-id="${esc(id)}" aria-pressed="${checked}" ${active || last || !open ? 'disabled' : ''}>${active ? 'Na equipe' : last ? 'Fica com você' : checked ? 'Vai trocar' : 'Trocar esta'}</button></div>`;
   };
-  return `<h2>Cartas repetidas</h2>${list.length
+  return `<h2 id="repetidas">Cartas repetidas</h2>${list.length
     ? `<p class="muted">Escolha as cartas que quer trocar. Cada uma vale ${N.repeated.gold} de ouro, e você sempre fica com pelo menos uma de cada monstro.</p><div class="tiles">${list.map(entry).join('')}</div>
       <button class="btn gold big" type="button" data-act="sell-repeated" ${picked.size ? '' : 'disabled'}>${picked.size ? `<span>${picked.size === 1 ? 'Trocar 1 carta' : `Trocar ${picked.size} cartas`}</span> ${COIN}${picked.size * N.repeated.gold}` : 'Nenhuma carta escolhida'}</button>`
     : '<p class="muted">Você ainda não tem cartas repetidas. Quando um ovo trouxer um monstro que você já tem, ele aparece aqui.</p>'}`;
@@ -744,7 +729,7 @@ function itemPickerHtml() {
 
 // Rodapé fixo da janela: o motivo de não dar para seguir fica sempre junto do botão.
 function payButton(label, cost, action, extra = '') {
-  if (['fight', 'platinum'].includes(action) && !fighters().length) return '<div class="sheet-foot"><p class="need">Sua equipe está desmaiada. Use Reviver, troque a equipe ou ponha os monstros para descansar durante um foco.</p><button class="btn gold big" type="button" data-act="rest-focus">Descansar em um foco</button><button class="btn alt" type="button" data-act="go-team">Trocar a equipe</button></div>';
+  if (['fight', 'platinum'].includes(action) && !fighters().length) return '<div class="sheet-foot"><p class="need">Sua equipe está desmaiada. Use Reviver, troque a equipe ou comece um foco: ela se recupera nele.</p><button class="btn gold big" type="button" data-act="go-focus">Recuperar em um foco</button><button class="btn alt" type="button" data-act="go-team">Trocar a equipe</button></div>';
   const enough = G.energyOf(App.state) >= cost;
   return enough
     ? `<div class="sheet-foot"><button class="btn gold big" type="button" data-act="${action}" ${extra}>${label}${cost ? costHtml(cost) : ''}</button></div>`
@@ -1012,6 +997,13 @@ function xpHtml(monster) {
   return `<div class="xp"><span class="hud-bar"><i style="width:${100 * monster.xp / need}%"></i></span><small>${monster.level >= N.maxMonsterLevel ? 'Nível máximo' : `${monster.xp}/${need} XP`}</small></div>`;
 }
 
+// Nas listas, o XP é só a linha dourada embaixo da vida; os números ficam na carta aberta.
+function xpLine(monster) {
+  const need = MC2Engine.xpForNext(monster.level);
+  const max = monster.level >= N.maxMonsterLevel;
+  return `<span class="xp-line" role="img" aria-label="${max ? 'Nível máximo' : `${monster.xp}/${need} XP`}"><i style="width:${max ? 100 : 100 * monster.xp / need}%"></i></span>`;
+}
+
 function monstersHtml() {
   const state = App.state;
   const slots = G.teamSlots(state);
@@ -1020,7 +1012,7 @@ function monstersHtml() {
     const slot = state.team.length + index + 1;
     return `<div class="slot-empty">${slot > slots ? `${icon('lock')}<small>Abre no seu nível ${slot === 2 ? N.player.unlocks.secondSlot : N.player.unlocks.thirdSlot}</small>` : '<small>Lugar livre</small>'}</div>`;
   }).join('');
-  const tile = monster => `<div class="tile${G.lifeOf(monster) ? '' : ' is-faint'}"><div class="tile-card">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${G.lifeOf(monster) ? '' : '<b class="faint-tag">Desmaiado</b>'}</div>${lifeHtml(monster, null, false)}${xpHtml(monster)}</div>`;
+  const tile = monster => `<div class="tile${G.lifeOf(monster) ? '' : ' is-faint'}"><div class="tile-card">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${G.lifeOf(monster) ? '' : '<b class="faint-tag">Desmaiado</b>'}</div>${lifeHtml(monster, null, false)}${xpLine(monster)}</div>`;
   return `<section class="collection"><h1>Sua equipe</h1><div class="tiles is-team">${G.activeMonsters(state).map(tile).join('')}${empty}</div>
     ${reserve.length ? `<h2>Na reserva</h2><div class="tiles">${reserve.map(tile).join('')}</div>` : ''}
     <h2>Cartas de efeito</h2>${Object.keys(state.cards).length ? `<div class="chips">${Object.entries(state.cards).map(([id, count]) => cardChip(cardDef(id), count > 1 ? `<span class="count">×${count}</span>` : '')).join('')}</div>${cardSlotNote() || '<p class="muted">Toque em um monstro para equipar.</p>'}` : '<p class="muted">Você ainda não tem cartas livres. Elas vêm dos baús e das platinas.</p>'}</section>`;
@@ -1122,15 +1114,16 @@ function fightResult(stop, cup, platinum, result) {
   const cupLine = cup ? `<div class="npc-line">${npcFace(npcOf(cup.npc))}<p><b>${esc(npcOf(cup.npc).name)}:</b> ${esc(fillText(pickText(won ? cup.lines.win : cup.lines.lose)))}</p></div>` : '';
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
   const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
-    ? `<ul class="bf-rewards">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<span>+1 <b>${esc(G.itemById(rewards.item).name)}</b></span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}<li><span>+${rewards.xp} XP de jogador</span></li></ul>`
+    ? `<ul class="bf-prizes">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<b>${esc(G.itemById(rewards.item).name)}</b><span>+1</span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li class="is-card"><img src="./Assets/${esc(cardDef(id).image)}" alt=""><b>${esc(cardDef(id).name)}</b><span>Carta de efeito</span></li>`).join('')}</ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Agora você já sabe quem está do outro lado. Mude a ordem da equipe ou foque mais para ela ficar mais forte.</p><p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   // Quem já estava quase cheio recupera menos: a frase diz o que aconteceu de verdade.
-  const healedHtml = !won ? '' : G.activeMonsters(App.state).every(monster => G.lifeOf(monster) >= 1) ? '<p>Sua equipe está com a vida cheia.</p>' : '<p>Sua equipe recuperou metade da vida.</p>';
+  const healed = !won ? '' : G.activeMonsters(App.state).every(monster => G.lifeOf(monster) >= 1) ? 'Sua equipe está com a vida cheia.' : 'Sua equipe recuperou metade da vida.';
+  const wonHtml = !won ? '' : `<p>${cup ? '' : `<span>+${rewards.xp} XP de jogador</span><br>`}<span>${healed}</span></p>`;
   const actionsHtml = won
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`)
     : `<button class="btn gold" type="button" data-act="next" data-id="${id}">${again ? 'Preparar de novo' : 'Ver a parada'}</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`;
-  return { resultHtml: resultHtml + healedHtml, actionsHtml };
+  return { resultHtml: resultHtml + wonHtml, actionsHtml };
 }
 
 // Assiste de novo a uma luta do mapa. Só mostra: não gasta energia, não dá prêmio e não fala com o servidor.
@@ -1162,23 +1155,29 @@ function leaveBattle(nextStop) {
 
 function accountSheet() {
   const me = App.social?.me || {};
-  return `${closeButton}<header class="sheet-head"><h2>Conta</h2>${me.username ? `<small translate="no">${esc(me.displayName)} · @${esc(me.username)}</small>` : ''}</header>
-    <div class="account-links"><button class="btn alt" type="button" data-go="nome">Mudar o nome</button>${Net.mode === 'local' ? '' : '<button class="btn alt" type="button" data-go="senha">Alterar senha</button>'}
-    <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
-    <label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
-    <button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
+  const local = Net.mode === 'local';
+  const part = App.accountPart || 'jogo';
+  const parts = {
+    perfil: () => `<button class="btn alt" type="button" data-go="nome">Mudar o nome</button>
     <button class="btn alt" type="button" data-act="choose-hero">Trocar de personagem</button>
-    ${graphicsHtml()}
+    ${local ? '' : '<button class="btn alt" type="button" data-go="senha">Alterar senha</button><button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
+    <div class="account-danger"><button class="btn danger" type="button" data-act="reset-account">Recomeçar o jogo</button>${local ? '' : '<button class="btn danger" type="button" data-go="excluir">Excluir conta</button>'}</div>`,
+    jogo: () => `<label class="notice-hour">Idioma <select id="language"><option value="pt" translate="no" ${MonCardsI18n.lang === 'pt' ? 'selected' : ''}>Português</option><option value="en" translate="no" ${MonCardsI18n.lang === 'en' ? 'selected' : ''}>English</option></select></label>
     ${soundHtml()}
-    ${noticesHtml()}
-    ${Net.mode === 'local' ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : '<button class="btn alt" type="button" data-act="sign-out">Sair desta conta</button>'}
-    <button class="btn alt" type="button" data-act="reset-account">Recomeçar o jogo</button>
-    ${Net.mode === 'local' ? '' : '<button class="btn alt" type="button" data-go="excluir">Excluir conta</button>'}</div>`;
+    ${graphicsHtml()}
+    ${noticesHtml()}`,
+    ajuda: () => `<button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
+    <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
+    ${local ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : ''}`
+  };
+  return `${closeButton}<header class="sheet-head"><h2>Conta</h2>${me.username ? `<small translate="no">${esc(me.displayName)} · @${esc(me.username)}</small>` : ''}</header>
+    <div class="segmented" role="group" aria-label="Partes da Conta">${[['perfil', 'Perfil'], ['jogo', 'Jogo'], ['ajuda', 'Ajuda']].map(([id, label]) => `<button type="button" data-act="account-part" data-part="${id}" aria-pressed="${part === id}">${label}</button>`).join('')}</div>
+    <div class="account-links">${parts[part]()}</div>`;
 }
 const renameSheet = () => `${closeButton}<header class="sheet-head"><h2>Mudar o nome</h2></header><form id="renameForm" class="account-form"><label for="newName">Nome que os amigos veem</label><input id="newName" name="displayName" maxlength="30" required autocomplete="off" value="${esc(App.social?.me.displayName)}"><p class="field-error" role="alert"></p><button class="btn gold big">Salvar</button></form>`;
 const passwordSheet = () => `${closeButton}<header class="sheet-head"><h2>Alterar senha</h2></header><form id="passwordForm" class="account-form"><label for="newPassword">Nova senha (mínimo 8 caracteres)</label><input id="newPassword" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><p class="field-error" role="alert"></p><button class="btn gold big">Salvar nova senha</button></form>`;
 const deleteSheet = () => `${closeButton}<header class="sheet-head"><h2>Excluir a conta?</h2></header><p>Isto apaga para sempre o seu perfil, os monstros, as capas, as conquistas, os amigos, as mensagens e tudo o que você tinha no MonCards antigo. Não dá para desfazer.</p>
-  <form id="deleteForm" class="account-form"><label for="deleteWord">Para confirmar, digite EXCLUIR</label><input id="deleteWord" name="word" autocomplete="off" autocapitalize="characters" spellcheck="false" required><p class="field-error" role="alert"></p><button class="btn alt big">Excluir minha conta</button></form>`;
+  <form id="deleteForm" class="account-form"><label for="deleteWord">Para confirmar, digite EXCLUIR</label><input id="deleteWord" name="word" autocomplete="off" autocapitalize="characters" spellcheck="false" required><p class="field-error" role="alert"></p><button class="btn danger big">Excluir minha conta</button></form>`;
 // Nome, senha e exclusão são da conta, a mesma do cadastro.
 async function submitAccount(form) {
   const fields = Object.fromEntries(new FormData(form));
@@ -1322,6 +1321,8 @@ function jumpTo(id) {
 // ---------- eventos ----------
 
 const handlers = {
+  'account-part'(data) { App.accountPart = data.part; drawSheet(); },
+  'jump-to'(data) { document.getElementById(data.part)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   close: closeSheet,
   'skip-map'() { scrollToCurrent(false); $('.node.is-current')?.focus({ preventScroll: true }); },
   ...friendHandlers,
@@ -1331,8 +1332,7 @@ const handlers = {
   ...havenHandlers, ...drillHandlers,
   async 'sign-out'() { if (PushNotices.subscribed) await PushNotices.disable(); Net.signOut().catch(error => toast(error.message)); },
   async demo() { if (await act('demo.start')) render(); },
-  async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes, rest: chosenRest() })) { Som.play('focus'); App.rest = []; render(); } },
-  rest(data) { const now = chosenRest(); App.rest = now.includes(data.id) ? now.filter(id => id !== data.id) : [...now, data.id]; draw($('#restBox'), restHtml()); $('#focusGain').innerHTML = focusGainHtml(); $(`#restBox [data-id="${CSS.escape(data.id)}"]`)?.focus({ preventScroll: true }); },
+  async 'start-focus'() { G.newDay(App.state, context().today, C); if (await act('focus.start', { minutes: App.minutes })) { Som.play('focus'); render(); } },
   async heal(data) {
     const result = await act('item.use', { item: data.item, instanceId: data.id });
     if (!result) return;
@@ -1351,7 +1351,7 @@ const handlers = {
         heardNow.clear();
         Hero.asked = false;
         Jornada.here = null;
-        Object.assign(App, { view: 'focar', world: 'santuario', shop: null, person: null, people: [], pending: [], rest: [], use: null });
+        Object.assign(App, { view: 'focar', world: 'santuario', shop: null, person: null, people: [], pending: [], use: null });
         App.repeated.clear();
         closeSheet();
         tellStory();
@@ -1392,12 +1392,6 @@ const handlers = {
   'to-map'() { App.view = 'mapa'; closeSheet(); },
   'to-haven'() { App.view = 'santuario'; closeSheet(); },
   'go-focus'() { App.view = 'focar'; App.pending = []; closeSheet(); },
-  // Vindo de uma equipe desmaiada: ela já chega marcada para descansar, e a pessoa pode mudar.
-  'rest-focus'() {
-    App.rest = G.activeMonsters(App.state).filter(monster => G.lifeOf(monster) < 1).slice(0, N.rest.max).map(monster => monster.instanceId);
-    handlers['go-focus']();
-    $('#restBox')?.scrollIntoView({ block: 'center' });
-  },
   fight(data) {
     const id = Number(data.id);
     const stop = G.stopById(C.region, id);
@@ -1489,6 +1483,40 @@ document.addEventListener('click', async event => {
 document.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-monster-select]:not(button)')) { event.preventDefault(); event.target.click(); } });
 document.addEventListener('submit', event => { event.preventDefault(); if (event.target.id === 'addFriend') addFriend(new FormData(event.target).get('username')); if (event.target.id === 'chatForm') sendChat(event.target); if (event.target.matches('.account-form')) submitAccount(event.target); });
 document.addEventListener('input', event => { if (event.target.id === 'focusMinutes') setFocusMinutes(event.target.value); });
+// Fileiras que rolam para o lado (Arrumar e atalhos). No celular, o dedo já rola; no computador, vale arrastar com o mouse ou girar a rodinha.
+// A borda some aos poucos do lado em que há mais coisas (`data-more`).
+const STRIPS = '.haven-strip, .jumps';
+let strip = null;
+function stripEdges(box) {
+  const left = box.scrollLeft > 4;
+  const right = box.scrollLeft < box.scrollWidth - box.clientWidth - 4;
+  box.dataset.more = `${left ? 'l' : ''}${right ? 'r' : ''}`;
+}
+const allStrips = () => document.querySelectorAll(STRIPS).forEach(stripEdges);
+document.addEventListener('scroll', event => { if (event.target.matches?.(STRIPS)) stripEdges(event.target); }, true);
+addEventListener('resize', allStrips);
+document.addEventListener('pointerdown', event => {
+  const box = event.pointerType === 'mouse' && event.button === 0 && event.target.closest?.(STRIPS);
+  strip = box ? { box, x: event.clientX, from: box.scrollLeft, moved: false } : null;
+});
+document.addEventListener('pointermove', event => {
+  if (!strip) return;
+  if (!event.buttons) { strip = null; return; }
+  const far = event.clientX - strip.x;
+  if (Math.abs(far) > 6) strip.moved = true;
+  if (strip.moved) strip.box.scrollLeft = strip.from - far;
+});
+// Quem arrastou não quis tocar no item em que soltou.
+document.addEventListener('click', event => { if (strip?.moved) { event.preventDefault(); event.stopPropagation(); } strip = null; }, true);
+document.addEventListener('dragstart', event => { if (event.target.closest?.(STRIPS)) event.preventDefault(); });
+document.addEventListener('wheel', event => {
+  const box = event.target.closest?.(STRIPS);
+  if (!box || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const before = box.scrollLeft;
+  box.scrollLeft += event.deltaMode ? event.deltaY * 30 : event.deltaY;
+  if (box.scrollLeft !== before) event.preventDefault();
+}, { passive: false });
+
 let dialPointer = null;
 document.addEventListener('pointerdown', event => {
   if (dialPointer !== null || event.button || !event.target.closest?.('.dial-hit')) return;

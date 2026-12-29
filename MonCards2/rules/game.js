@@ -183,6 +183,8 @@
     }
     return plan;
   }
+  // Quem da equipe começa o próximo foco se recuperando.
+  const tiredTeam = state => activeMonsters(state).filter(monster => lifeOf(monster) < 1).map(monster => monster.instanceId);
   // Dia atual sem gravar nada: num dia novo, os minutos começam do zero.
   const minutesToday = (state, today) => (state.day.date === today ? state.day.minutes : 0);
   const streakNow = (state, ctx) => { const { streak } = coveredStreak(state, ctx.yesterday); return streak.lastDate && streak.lastDate >= ctx.yesterday ? streak.count : 0; };
@@ -401,7 +403,7 @@
     if (!team.length) fail('Escolha pelo menos um monstro para a equipe.');
     // Desmaiado não luta: a equipe entra sem ele.
     const mine = team.filter(monster => lifeOf(monster) > 0);
-    if (!mine.length) fail('Sua equipe está desmaiada. Use Reviver, ponha os monstros para descansar durante um foco ou troque a equipe.');
+    if (!mine.length) fail('Sua equipe está desmaiada. Use Reviver, troque a equipe ou comece um foco: ela se recupera nele.');
     const item = use ? itemById(use.id) : null;
     if (use) {
       if (!item?.bonus || !(state.items[item.id] > 0)) fail('Você não tem este item.');
@@ -573,18 +575,13 @@
       return { energy: N.demo.energy, xp: N.demo.xp, levelUps };
     },
 
-    // `rest`: quem descansa neste foco. Recupera vida e só ganha XP depois de ficar com ela cheia; vale para monstros da equipe ou da reserva.
-    'focus.start'(state, { minutes, rest = [] }, ctx) {
+    // Ninguém escolhe quem descansa (pedido do dono, 29/12/2026): os machucados da equipe recuperam a vida primeiro e, com ela cheia, treinam.
+    'focus.start'(state, { minutes }, ctx) {
       if (!state.demoDone) fail('Termine a demonstração primeiro.');
       if (state.focus) fail('Já existe um foco em andamento.');
       if (!Number.isInteger(minutes) || minutes < N.focus.minMinutes || minutes > N.focus.maxMinutes) fail(`Escolha de ${N.focus.minMinutes} a ${N.focus.maxMinutes} minutos.`);
       if (state.day.date < ctx.today) state.day = { date: ctx.today, minutes: 0 };
-      if (!Array.isArray(rest) || new Set(rest).size !== rest.length) fail('Escolha quem vai descansar.');
-      if (rest.length > N.rest.max) fail(`No máximo ${N.rest.max} monstros descansam por vez.`);
-      const resting = rest.map(id => state.monsters.find(monster => monster.instanceId === id));
-      if (resting.some(monster => !monster)) fail('Monstro não encontrado.');
-      // Quem já está cheio não descansa: treina (o dia pode ter virado depois da escolha, e todos acordaram curados).
-      const tired = resting.filter(monster => lifeOf(monster) < 1).map(monster => monster.instanceId);
+      const tired = tiredTeam(state);
       state.focus = { startedAt: ctx.now, minutes, ...(tired.length ? { rest: tired } : {}) };
       return {};
     },
@@ -791,7 +788,7 @@
       const monster = state.monsters.find(entry => entry.instanceId === instanceId);
       if (!monster) fail('Monstro não encontrado.');
       const life = lifeOf(monster);
-      if (item.revive ? life > 0 : life <= 0) fail(item.revive ? 'Este monstro não está desmaiado.' : 'Este monstro está desmaiado. Use Reviver ou ponha-o para descansar.');
+      if (item.revive ? life > 0 : life <= 0) fail(item.revive ? 'Este monstro não está desmaiado.' : 'Este monstro está desmaiado. Use Reviver ou comece um foco com ele na equipe.');
       if (life >= 1) fail('Este monstro já está com a vida cheia.');
       setLife(monster, item.revive || life + item.heal);
       if (!--state.items[id]) delete state.items[id];
@@ -898,7 +895,7 @@
   const api = {
     SCHEMA, HEROES, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duel, minutesThisWeek, weekStart,
-    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
+    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, replayOf, fightTeams, DURING_FIGHT
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

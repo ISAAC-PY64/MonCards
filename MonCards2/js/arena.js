@@ -131,10 +131,11 @@ function describe(beat) {
 function fitPlateName(name) {
   if (!name) return;
   name.style.fontSize = '';
+  const full = parseFloat(getComputedStyle(name).fontSize);
   let size = 1;
   while (name.scrollWidth > name.clientWidth + 0.5 && size > 0.66) {
     size = Math.max(0.66, size - 0.04);
-    name.style.fontSize = `${size.toFixed(2)}em`;
+    name.style.fontSize = `${(full * size).toFixed(1)}px`;
   }
 }
 
@@ -247,7 +248,9 @@ function buildStage() {
   stage.observer = new ResizeObserver(() => layoutStage());
   stage.observer.observe(stage.arena);
   layoutStage();
-  requestAnimationFrame(() => $('#bfClose')?.focus({ preventScroll: true }));
+  // Durante a luta, "Fechar" faria o mesmo que "Pular": só aparece no fim. No replay de uma parada, ele volta para ela.
+  $('#bfClose').hidden = Battle.replay.back === undefined;
+  requestAnimationFrame(() => $('.bf-controls .btn:not([hidden])')?.focus({ preventScroll: true }));
 }
 
 function layoutStage() {
@@ -662,17 +665,23 @@ function showResult() {
   const { result, resultHtml, actionsHtml } = Battle.replay;
   const won = result.winner === 0;
   Som.play(won ? 'win' : result.winner === null ? 'draw' : 'loss');
-  const team = side => [...stage.units.values()].filter(unit => unit.side === side)
+  const units = [...stage.units.values()];
+  // Quem terminou a luta de pé aparece no alto do quadro.
+  const hero = won && (units.find(unit => unit.side === 0 && unit === stage.active[0] && unit.remaining > 0) || units.find(unit => unit.side === 0 && unit.remaining > 0));
+  const heroPic = hero && MonCardsMonsterCard.battleImageFor(def(hero.monster.id) || { id: hero.monster.id }, 'jovem', hero.monster.variant);
+  const team = side => units.filter(unit => unit.side === side)
     .map(unit => `<span class="${unit.remaining > 0 ? '' : 'is-out'}">${esc(unit.monster.name)} <small>${Math.round(unit.remaining)}/${Math.round(unit.max)}</small></span>`).join('');
-  box.innerHTML = `<div class="bf-result-card" data-outcome="${won ? 'win' : result.winner === null ? 'draw' : 'loss'}" role="status">
+  box.innerHTML = `<div class="bf-end${hero ? ' has-hero' : ''}">${hero ? `<img class="bf-end-hero" src="./Assets/${esc(String(heroPic).replace(/^\.\/Assets\//, ''))}" alt="${esc(hero.monster.name)}">` : ''}<div class="bf-result-card" data-outcome="${won ? 'win' : result.winner === null ? 'draw' : 'loss'}" role="status">
       <h3>${won ? 'Vitória!' : result.winner === null ? 'Empate' : 'Derrota'}</h3>
       ${resultHtml}
-      <div class="bf-survivors"><div><small>Sua equipe</small>${team(0)}</div><div><small>Adversários</small>${team(1)}</div></div>
       <div class="row">${actionsHtml}</div>
-      <button class="bf-again" type="button" id="bfReplay">Assistir de novo</button>
-    </div>`;
+      <div class="bf-more"><button class="bf-again" type="button" id="bfReplay">Assistir de novo</button><button class="bf-again" type="button" id="bfLives" aria-expanded="false" aria-controls="bfSurvivors">Vida de cada um</button></div>
+      <div class="bf-survivors" id="bfSurvivors" hidden><div><small>Sua equipe</small>${team(0)}</div><div><small>Adversários</small>${team(1)}</div></div>
+    </div></div>`;
+  $('#bfLives').onclick = event => { const list = $('#bfSurvivors'); list.hidden = !list.hidden; event.currentTarget.setAttribute('aria-expanded', String(!list.hidden)); if (!list.hidden) list.scrollIntoView({ block: 'nearest' }); };
   box.hidden = false;
   $('#bfSkip').hidden = $('#bfSpeed').hidden = true;
+  $('#bfClose').hidden = false;
   requestAnimationFrame(() => box.querySelector('.btn')?.focus({ preventScroll: true }));
 }
 

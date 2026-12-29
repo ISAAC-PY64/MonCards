@@ -5,6 +5,7 @@
 
 const badgeHtml = (id, tier) => BadgeArt.html(id, MC2Goals.badgeById(id), tier);
 const BADGE_GROUPS = { foco: 'Foco e sequência', aventura: 'Aventura', monstros: 'Monstros', amigos: 'Amigos e coleção' };
+const BADGE_JUMPS = { foco: 'Foco', aventura: 'Aventura', monstros: 'Monstros', amigos: 'Amigos' };
 const TIER_NAMES = ['Bronze', 'Prata', 'Ouro'];
 // As de um nível só são de ouro.
 const tierName = (badge, tier) => (badge.levels.length === 1 ? 'Ouro' : TIER_NAMES[tier - 1]);
@@ -145,7 +146,8 @@ function badgesStripHtml() {
 function badgesSheet() {
   const { state } = App;
   return `${closeButton}<header class="sheet-head"><h2>Conquistas</h2><small>${earned(state.badges).length}/${MC2Goals.BADGES.length}</small></header>
-    ${Object.entries(BADGE_GROUPS).map(([group, name]) => `<h3>${name}</h3><ul class="badge-grid">${MC2Goals.BADGES.filter(badge => badge.group === group).map(badge => badgeTile(badge.id, state.badges[badge.id] || 0, badge.value(state, C))).join('')}</ul>`).join('')}`;
+    ${jumpsHtml(Object.entries(BADGE_GROUPS).map(([group, name]) => ['grupo-' + group, BADGE_JUMPS[group]]))}
+    ${Object.entries(BADGE_GROUPS).map(([group, name]) => `<h3 id="grupo-${group}">${name}</h3><ul class="badge-grid">${MC2Goals.BADGES.filter(badge => badge.group === group).map(badge => badgeTile(badge.id, state.badges[badge.id] || 0, badge.value(state, C))).join('')}</ul>`).join('')}`;
 }
 // No perfil de um amigo aparecem só as que ele já ganhou.
 function friendBadgesHtml(person) {
@@ -182,17 +184,19 @@ function coversHtml(open) {
   const rank = cover => (covers.open.includes(cover) ? 0 : covers.owned.includes(cover) ? 1 : 2);
   const list = [...new Set([...covers.owned, ...N.covers.list])].sort((a, b) => rank(a) - rank(b));
   const missing = N.covers.price - brilhos;
+  const locked = list.filter(cover => rank(cover) === 2).length;
   return `<h2 id="capas">Capas do perfil</h2><p class="muted">Mudam a capa e a foto do seu perfil. Ganhar um monstro libera a compra da capa dele. Às vezes, uma vitória na Jornada dá uma capa de presente.</p>${missing > 0 && covers.open.length ? `<p class="need">${missing === 1 ? 'Falta 1 Brilho' : `Faltam ${missing} Brilhos`} para comprar uma capa.</p>` : ''}
-    <div class="covers">${list.map(cover => {
+    <div class="covers">${(App.allCovers ? list : list.filter(cover => rank(cover) < 2)).map(cover => {
     const state = rank(cover);
     const name = esc(coverName(cover));
-    const button = state === 0 ? `<button class="btn gold" type="button" data-act="buy-cover" data-cover="${esc(cover)}" ${open && missing <= 0 ? '' : 'disabled'} aria-label="Comprar a capa de ${name} por ${N.covers.price} Brilhos">${BRILHO}${N.covers.price}</button>`
+    const button = state === 0 ? `<button class="btn buy" type="button" data-act="buy-cover" data-cover="${esc(cover)}" ${open && missing <= 0 ? '' : 'disabled'} aria-label="Comprar a capa de ${name} por ${N.covers.price} Brilhos">${BRILHO}${N.covers.price}</button>`
       : state === 1 ? `<button class="btn alt" type="button" data-act="use-cover" data-cover="${esc(cover)}" ${cover === used ? 'disabled' : ''}>${cover === used ? 'Em uso' : 'Usar'}</button>` : '<small>Bloqueada</small>';
     return `<article class="cover${state === 2 ? ' is-locked' : ''}"><span class="cover-art"><img src="${coverImage(cover)}" alt="">${state === 2 ? icon('lock') : ''}</span><b>${name}</b>${button}</article>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${locked ? `<button class="btn alt covers-more" type="button" data-act="all-covers" aria-expanded="${Boolean(App.allCovers)}">${App.allCovers ? 'Esconder as bloqueadas' : `Ver as bloqueadas (${locked})`}</button>` : ''}`;
 }
 
 const goalHandlers = {
+  'all-covers'() { App.allCovers = !App.allCovers; render(); },
   'open-gift'() { App.sheet.open = true; drawSheet(); $('#sheet').scrollTop = 0; },
   'to-shop'(data) { quietUntil = Date.now() + 6000; App.view = 'loja'; App.pending = []; App.people = []; App.person = null; closeSheet(); document.getElementById(data.part)?.scrollIntoView({ block: 'start' }); },
   'open-egg'() { $('#sheet').close(); App.sheet = null; handlers['buy-egg'](); },

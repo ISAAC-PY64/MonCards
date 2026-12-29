@@ -621,7 +621,7 @@ test('MonCards2: descanso divide a cura, e quem fica com a vida cheia começa a 
     p.state.xp = N.player.levels[4];
     p.state.team = p.state.monsters.map(monster => monster.instanceId);
     p.state.monsters.forEach((monster, i) => { monster.level = 30; monster.xp = 0; if (lives[i] !== undefined) monster.life = lives[i]; });
-    p.act('focus.start', { minutes, rest: p.state.team.slice(0, lives.length) });
+    p.act('focus.start', { minutes, });
     p.now += minutes * 60000;
     p.act('focus.finish');
     return p.state.monsters.map(monster => [Math.round(G.lifeOf(monster) * 100), monster.xp]);
@@ -632,21 +632,25 @@ test('MonCards2: descanso divide a cura, e quem fica com a vida cheia começa a 
   assert.deepEqual(setup([0, 0, 0]), [[40, 0], [40, 0], [40, 0]]);
   // Quem enche antes treina, e a cura dele passa para o outro: 5 min até o primeiro encher, mais 50% ÷ 12% = 4 min e 10 s.
   assert.deepEqual(setup([.7, .2], 30), [[100, 25], [100, 20], [100, 30]]);
-  // Da reserva: recupera, mas não ganha XP, como toda a reserva.
+  // Ninguém escolhe: só a equipe se recupera, e o que uma página antiga mandar em `rest` não muda nada.
   const r = player().start();
   r.state.monsters.push({ instanceId: 'r', id: 'Aquilo', level: 5, xp: 0, variant: null, equipment: [], life: .9 });
   r.act('focus.start', { minutes: 30, rest: ['r'] }); r.now += 1800000; r.act('focus.finish');
-  assert.equal(G.lifeOf(r.state.monsters[1]), 1);
+  assert.equal(G.lifeOf(r.state.monsters[1]), .9);
   assert.equal(r.state.monsters[1].xp, 0);
+  // Foco começado antes da mudança, com alguém da reserva: termina como a pessoa escolheu.
+  r.act('focus.start', { minutes: 30 }); r.state.focus.rest = ['r']; r.now += 1800000; r.act('focus.finish');
+  assert.equal(G.lifeOf(r.state.monsters[1]), 1);
   const p = player().start();
   const id = p.state.monsters[0].instanceId;
-  p.act('focus.start', { minutes: 10, rest: [id] });
+  p.act('focus.start', { minutes: 10 });
   assert.equal(p.state.focus.rest, undefined, 'quem está cheio treina');
   p.state.focus = null;
   p.state.monsters[0].life = .2;
-  for (const rest of [[id, id], ['nada'], 'x', [1, 2, 3, 4]]) assert.throws(() => p.act('focus.start', { minutes: 10, rest }), G.GameError);
-  p.focus(10);
-  assert.equal(p.state.monsters[0].life, .2, 'sem descansar, a vida não volta');
+  p.act('focus.start', { minutes: 10, rest: 'x' });
+  assert.deepEqual(p.state.focus.rest, [id], 'o machucado da equipe se recupera sozinho');
+  p.now += 600000; p.act('focus.finish');
+  assert.equal(G.lifeOf(p.state.monsters[0]), 1);
   // Dia novo: todos acordam com a vida cheia, uma vez por dia.
   p.nextDay();
   p.act('focus.start', { minutes: 10 });
@@ -654,7 +658,7 @@ test('MonCards2: descanso divide a cura, e quem fica com a vida cheia começa a 
   p.state.monsters[0].life = .3;
   p.now += 600000;
   p.act('focus.finish');
-  assert.equal(G.lifeOf(p.state.monsters[0]), .3);
+  assert.equal(G.lifeOf(p.state.monsters[0]), .3, 'machucado depois de começar: a cura é decidida no começo do foco');
 });
 
 test('MonCards2: Curativo, Reviver, kit do começo e ovo da loja', () => {

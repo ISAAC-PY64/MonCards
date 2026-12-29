@@ -49,8 +49,8 @@ function passo(dt) {
   const va = clamp(e.v / 3.3), f = passada(heroi, dt, e.t, e.v), noChao = Math.floor(f / Math.PI); if (va > .4 && noChao !== ultPasso) { ultPasso = noChao; avisar('passo'); const q = pos[iPo++ % pos.length]; q.v = 0; q.s.position.copy(heroi.position).add(V3(rr(-.1, .1), .06, 0)); }
   for (const q of pos) { q.v = Math.min(1, q.v + dt * 1.7); q.s.visible = q.v < 1; q.s.material.opacity = .5 * (1 - q.v); q.s.scale.setScalar(.18 + q.v * .6); q.s.position.y += dt * .22; }
   if (companheiro) { const c = companheiro, au = e.u - 1.35 * (e.olha > 0 ? 1 : -1); if (!c.lag) c.lag = { u: au, d: -1.35 - Math.max(0, (c.largo || 0) - 1.4) * .45 }; c.lag.u += (au - c.lag.u) * (1 - Math.exp(-dt * 5)); const Q = lado(c.lag.u, c.lag.d, e.r); c.g.position.set(Q.x, Math.max(pisar(c.lag.u), H(Q.x, Q.z)) + .02, Q.z); c.v += (clamp(e.v / 3) - c.v) * (1 - Math.exp(-dt * 6)); virarPara(c.g, Q.frente + e.giro * Math.PI, 1 - Math.exp(-dt * 8)); c.anima(dt, e.t); }
-  for (const m of gente) { m.g.visible = Math.abs(m.u - e.u - 5) < (LEVE ? 34 : 46); if (!m.g.visible) continue; const k = m.g.userData; k.perto = mix(k.perto || 0, Math.hypot(m.g.position.x - heroi.position.x, m.g.position.z - heroi.position.z) < 9 ? 1 : 0, 1 - Math.exp(-dt * 4)); k.acao = conversa.quem === m ? 'falar' : null; k.anim(dt, e.t, 0); if (k.perto > .02) { let df = Math.atan2(heroi.position.x - m.g.position.x, heroi.position.z - m.g.position.z) - m.ry0; df = Math.atan2(Math.sin(df), Math.cos(df)); m.g.rotation.y = m.ry0 + df * k.perto; } }
-  povoPasso(dt, e.t); for (const f2 of animar) f2(e.t, dt); posicionarCamera(dt); clima(); atualizarMarcos(dt); falasPasso(dt); particulas.passo(dt);
+  for (const m of gente) { m.g.visible = Math.abs(m.u - e.u - 5) < (LEVE ? 34 : 46); if (!m.g.visible) continue; const k = m.g.userData; k.perto = mix(k.perto || 0, Math.hypot(m.g.position.x - heroi.position.x, m.g.position.z - heroi.position.z) < 9 ? 1 : 0, 1 - Math.exp(-dt * 4)); k.acao = conversa.quem === m ? 'falar' : null; aosPoucos(m.g, dt, q => k.anim(q, e.t, 0)); if (k.perto > .02) { let df = Math.atan2(heroi.position.x - m.g.position.x, heroi.position.z - m.g.position.z) - m.ry0; df = Math.atan2(Math.sin(df), Math.cos(df)); m.g.rotation.y = m.ry0 + df * k.perto; } }
+  povoPasso(dt, e.t); for (const f2 of animar) f2(e.t, dt); posicionarCamera(dt); clima(); atualizarMarcos(dt); aliviarGente(); falasPasso(dt); particulas.passo(dt);
   if ((quadro++ & 7) === 0) { for (const id in marcos) trazerGuarda(marcos[id]); aoLonge(); }
   seguirSol(P.x, pisar(e.u), P.z - (LEVE ? 7 : 11));
 }
@@ -93,10 +93,12 @@ function montarMarcos(k) {
 }
 /* nome da parada, em texto nítido, embaixo do cartão */
 let postas = []; const _portal = V3(); const nomes = {}, marcasEl = document.getElementById('marcas');
+/* no alto, à direita, fica o botão do portal (js/santuario.js): nome e fala param antes dele */
+const ateOndeVai = (y, meia) => Math.max(meia, innerWidth - meia - (y < espaco.cima + 112 ? 86 : 0));
 function nomeParada(m, mostra, ok, prox) {
   const id = m.id; let d = nomes[id]; if (!mostra) { if (d) d.hidden = true; return; } if (!d) { d = nomes[id] = document.createElement('div'); d.className = 'marca'; marcasEl.appendChild(d); } if (d.textContent !== jogo.nomes[id]) { d.textContent = jogo.nomes[id] || ''; d.larg = 0; }
   _v.set(m.pos.x, m.pos.y + 2.7, m.pos.z).project(camera); const x = (_v.x + 1) / 2 * innerWidth, y = (1 - _v.y) / 2 * innerHeight, topo = espaco.cima + 8, alem = prox && id !== 'portal' && E(id).u > estado.u + 4 && (_v.z > 1 || y < topo); d.classList.toggle('longe', alem); d.classList.toggle('prox', prox); d.classList.toggle('feita', ok); d.style.zIndex = prox ? 2 : 1; d.hidden = !alem && (_v.z > 1 || y < topo || y > innerHeight - espaco.baixo || x < 0 || x > innerWidth); if (d.hidden) return;
-  const mx = (d.larg = d.larg || d.offsetWidth) / 2 + 10, cx = clamp(_v.z > 1 ? innerWidth / 2 : x, mx, innerWidth - mx), cy = alem ? topo : y; if (postas.some(q => Math.abs(q[0] - cx) < q[2] + mx - 12 && Math.abs(q[1] - cy) < 34)) { d.hidden = true; return; } postas.push([cx, cy, mx]); d.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) translate(-50%,0)`;
+  const mx = (d.larg = d.larg || d.offsetWidth) / 2 + 10, cy = alem ? topo : y, cx = clamp(_v.z > 1 ? innerWidth / 2 : x, mx, ateOndeVai(cy, mx)); if (postas.some(q => Math.abs(q[0] - cx) < q[2] + mx - 12 && Math.abs(q[1] - cy) < 34)) { d.hidden = true; return; } postas.push([cx, cy, mx]); d.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) translate(-50%,0)`;
 }
 function atualizarMarcos(dt) {
   for (const id in nomes) if (id !== 'portal' && !marcos[id]) nomes[id].hidden = true;
@@ -107,7 +109,7 @@ function atualizarMarcos(dt) {
     m.placa.visible = dist < 130 && dist > 9 && !aqui; nomeParada(m, m.placa.visible && (indo || (prox ? dist <= (perto1 ?? 0) + 40 : dist < 70)), ok, prox);
     if (m.placa.visible) { const tx = marcoTx(ok ? 'feito' : iconeDe(tipoDe(id)), id); if (m.placa.material.map !== tx) { m.placa.material.map = tx; m.placa.material.needsUpdate = true; } const c = prox ? 2.3 : 1.7; m.placa.scale.set(1.25 * c, 1.46 * c, 1); m.placa.position.set(m.pos.x, m.pos.y + 3 + (m.guarda ? m.guarda.altura * .5 : 0) + Math.sin(estado.t * 2 + id) * .12, m.pos.z); m.placa.material.color.set(lib || ok ? '#ffffff' : '#aab2c2'); }
     m.anel.visible = prox && dist < 70 && !aqui && !m.guarda; if (m.anel.visible) { m.anel.scale.setScalar(1 + .12 * Math.sin(estado.t * 3)); m.anel.material.opacity = .55 + .3 * Math.sin(estado.t * 3); }
-    if (m.guarda) { m.guarda.g.visible = dist < (LEVE ? 48 : 75); if (m.guarda.g.visible) m.guarda.anima(dt, estado.t); }
+    if (m.guarda) { m.guarda.g.visible = dist < (LEVE ? 48 : 75); if (m.guarda.g.visible) aosPoucos(m.guarda.g, dt, q => m.guarda.anima(q, estado.t)); }
     if (m.obj && m.obj.tam) { m.ab += ((ok ? 1 : 0) - m.ab) * (1 - Math.exp(-dt * 5)); m.obj.tam.rotation.x = -m.ab * 1.9; } if (m.obj && m.obj.ninho) { m.obj.g.visible = !ok; m.obj.g.rotation.z = Math.sin(estado.t * 5) * .05 * (Math.sin(estado.t * .8) > .5 ? 1 : 0); }
   }
 }
@@ -125,7 +127,7 @@ const cobreHeroi = n => {
 function falasPasso(dt) {
   if (conversa.quem) {
     const n = conversa.quem, tapa = conversa.sozinha && cobreHeroi(n), p = cabecaDe(n), w = (conversa.larg = conversa.larg || balao.offsetWidth) / 2 + 10, x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight; if (estado.t > conversa.ate || tapa || !n.g.visible || x < -20 || x > innerWidth + 20 || y > innerHeight - espaco.baixo || y < espaco.cima + 20) { calar(); conversa.espera = 5; return; }
-    const cx = clamp(x, w, innerWidth - w); balao.style.setProperty('--bico', (x - cx).toFixed(1) + 'px'); balao.style.transform = `translate(${cx.toFixed(1)}px,${Math.max(espaco.cima + balao.offsetHeight + 12, y).toFixed(1)}px) translate(-50%,-100%)`; return;
+    const cx = clamp(x, w, ateOndeVai(Math.max(espaco.cima + 12, y - balao.offsetHeight), w)); balao.style.setProperty('--bico', (x - cx).toFixed(1) + 'px'); balao.style.transform = `translate(${cx.toFixed(1)}px,${Math.max(espaco.cima + balao.offsetHeight + 12, y).toFixed(1)}px) translate(-50%,-100%)`; return;
   }
   conversa.espera -= dt; if (conversa.espera > 0) return; conversa.espera = .6; let melhor = null, md = 13; for (const n of falantes()) { if (n === conversa.ultimo) continue; /* sozinha, a pessoa não fala por cima do herói */ if (cobreHeroi(n)) continue; const d = Math.hypot(n.g.position.x - heroi.position.x, n.g.position.z - heroi.position.z) + (conversa.ditas[n.diz] || 0) * 2; if (d >= md) continue; const p = cabecaDe(n); if (Math.abs(p.x) < .92 && p.y < .75 && (1 - p.y) / 2 * innerHeight < innerHeight - espaco.baixo - 30) { melhor = n; md = d; } } if (melhor) falar(melhor, true); else conversa.ultimo = null;
 }

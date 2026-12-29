@@ -20,12 +20,12 @@ const bicho4 = (g, u, d, tick, raio) => { povo.push({ g, u, d, bicho: tick, f: r
 povoPasso = function (dt, t) {
   const h = heroi.position, longe = LEVE ? 34 : 46;
   for (const n of povo) {
-    const g = n.g, vis = Math.abs(n.u - estado.u - 5) < longe; g.visible = vis; if (!vis) continue; if (g.userData.contornos) for (const m of g.userData.contornos) m.visible = Math.abs(n.u - estado.u - 3) < 15; if (n.bicho) { n.bicho(g, t + n.f, dt, n); continue; }
+    const g = n.g, vis = Math.abs(n.u - estado.u - 5) < longe; g.visible = vis; if (!vis) continue; if (n.bicho) { n.bicho(g, t + n.f, dt, n); continue; }
     let av = 0; const dh = Math.hypot(g.position.x - h.x, g.position.z - h.z);
     if (n.rota) { const [ru, rd] = n.rota[n.i], A = chaoEm(ru, rd), dx = A.x - g.position.x, dz = A.z - g.position.z, q = Math.hypot(dx, dz); if (n.para > 0) { n.para -= dt; } else if (q < .25) { n.i = (n.i + 1) % n.rota.length; n.para = n.espera ? n.espera * rr(.6, 1.4) : 0; } else { const freia = !(n.vel > 3) && dh < 2.4 && (dx * (h.x - g.position.x) + dz * (h.z - g.position.z)) > 0; if (!freia) { const s = Math.min(q, (n.vel || 1.7) * dt); g.position.x += dx / q * s; g.position.z += dz / q * s; const uu = -g.position.z, y = Math.max(H(g.position.x, g.position.z), Math.abs(g.position.x - rx(uu)) < 3.4 ? pisar(uu) : -99) + .04; g.position.y += (y - g.position.y) * Math.min(1, dt * 12); n.u = uu; av = 1; } virar(g, Math.atan2(dx, dz), 1 - Math.exp(-dt * 8)); } }
     n.v += (av - n.v) * (1 - Math.exp(-dt * 8)); const falando = conversa.quem === n && n.v < .3 && !n.senta;
     if (n.acena) { n.perto += ((dh < 9 ? 1 : 0) - n.perto) * (1 - Math.exp(-dt * 4)); if (n.perto > .03 && n.v < .3) virar(g, Math.atan2(h.x - g.position.x, h.z - g.position.z), n.perto * dt * 5); else if (!n.rota) virar(g, n.ry, dt * 2); }
-    g.userData.perto = n.acena ? n.perto : 0; g.userData.acao = falando ? 'falar' : n.v < .3 && n.perto <= .4 && n.acao || (n.puxa ? 'imagem' : null); passada(g, dt, t + n.f, n.v * (n.vel || 1.7)); if (n.faz) n.faz(t + n.f, n);
+    g.userData.perto = n.acena ? n.perto : 0; g.userData.acao = falando ? 'falar' : n.v < .3 && n.perto <= .4 && n.acao || (n.puxa ? 'imagem' : null); aosPoucos(g, dt, q => passada(g, q, t + n.f, n.v * (n.vel || 1.7))); if (n.faz) n.faz(t + n.f, n);
   }
 }
 /* --- bichos --- */

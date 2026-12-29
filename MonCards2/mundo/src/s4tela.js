@@ -15,12 +15,14 @@ function letreiro(k, p, texto, classe = '') {
   let d = letreiros[k]; if (!texto) { if (d) d.hidden = true; return; } if (!d) { d = letreiros[k] = document.createElement('div'); marcasEl.appendChild(d); } if (d.textContent !== texto) { d.textContent = texto; d.larg = 0; } if (d.dataset.c !== classe) { d.dataset.c = classe; d.className = 'marca ' + classe; }
   _w.copy(p).project(camera); const x = (_w.x + 1) / 2 * innerWidth, y = (1 - _w.y) / 2 * innerHeight; d.hidden = _w.z > 1 || y < espaco.cima + 6 || y > innerHeight - espaco.baixo - 8 || x < -10 || x > innerWidth + 10; if (d.hidden) return; const m = (d.larg = d.larg || d.offsetWidth) / 2 + 8, canto = y < espaco.cima + 128 ? 92 : 0, cx = clamp(x, m, Math.max(m, innerWidth - m - canto)); /* o canto do botão do portal fica livre */ d.style.transform = `translate(${cx.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
 }
+let portalVisto = null; // com o portal na tela, o botão que faz o mesmo some (js/santuario.js)
 function rotulos() {
   letreiro('sair', _v.set(0, .3, comodo ? comodo.d / 2 + .5 : 0), comodo && !arrumando ? san.textos.sair : '', 'prox');
   letreiro('porta', _v.set(3.3, .3, comodo ? comodo.d / 2 + .5 : 0), comodo && !arrumando ? san.textos[comodo.fechada ? 'abrir' : 'fechar'] : '');
   if (comodo) { letreiro('portal', _v, ''); for (const l of S.LANDS) letreiro(l.id, _v, ''); } else {
   letreiro('portal', V3(portalEm.x, portalEm.y - 3.4, portalEm.z + 3.6), arrumando ? '' : san.textos.portal, 'prox'); for (const l of S.LANDS) { const q = placas.find(p => p.id === l.id); if (l.id !== 'inicio') letreiro(l.id, q ? _v.set(q.x, H(q.x, q.z) + 3, q.z) : _v, q && !arrumando && !mao ? san.textos[l.id] : ''); }
   }
+  const pv = !comodo && !arrumando && letreiros.portal?.hidden === false; if (pv !== portalVisto) avisar('portalNaTela', portalVisto = pv);
   const n = estado.nome; if (n && (estado.t > n.ate || !n.b.g || arrumando)) estado.nome = null; letreiro('bicho', n?.b.g ? _v.set(n.b.x, n.b.g.position.y + (n.b.m.altura || 2) + .7, n.b.z) : _v, estado.nome ? n.b.o.rotulo : '', 'humor');
 }
 /* --- o que está embaixo do dedo --- */
