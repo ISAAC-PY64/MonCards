@@ -175,5 +175,10 @@ test('MonCards2, pedido repetido: focos, lutas, baús, ovos, loja e duelos valem
   assert.ok(JSON.stringify(store.db.states[ana].state.lastRequest).length < 4000);
   await twice(ana, 'friend.duel', { username: 'bia', live: true });
   assert.equal(store.db.duels.reduce((sum, item) => sum + item.low_wins + item.high_wins, 0), 1);
-  await assert.rejects(act(ana, 'chat.send', { username: 'bia', text: 'oi' }), /saiu do jogo/);
+  const id = newId();
+  await act(ana, 'chat.send', { username: 'bia', text: 'oi' }, id);
+  await act(ana, 'chat.send', { username: 'bia', text: 'oi' }, id);
+  assert.equal(store.db.messages.length, 1);
+  await act(ana, 'chat.send', { username: 'bia', text: 'oi' }, newId());
+  assert.equal(store.db.messages.length, 2, 'mandar a mesma palavra de novo, de propósito, continua valendo');
 });

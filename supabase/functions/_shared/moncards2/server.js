@@ -105,7 +105,7 @@
 
   async function socialView(store, userId, ctx, base) {
     const since = ctx.yesterday;
-    const [links, cheers, duels, allDuos] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId), store.duos([userId])]);
+    const [links, cheers, duels, allDuos, waiting] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId), store.duos([userId]), store.unread(userId)]);
     const shown = links.filter(link => link.status === 'accepted' || link.status === 'pending');
     const rows = new Map((await store.people([userId, ...shown.map(link => otherOf(link, userId))])).map(row => [row.userId, row]));
     const me = rows.get(userId);
@@ -117,6 +117,8 @@
     const nameOf = id => rows.get(id)?.username;
     const friends = new Set(friendIds(links, userId));
     const score = {};
+    const unread = {};
+    for (const { from_id: from } of waiting) if (friends.has(from) && nameOf(from)) unread[nameOf(from)] = (unread[nameOf(from)] || 0) + 1;
     for (const duel of duels) {
       const low = duel.low_id === userId;
       const name = nameOf(low ? duel.high_id : duel.low_id);
@@ -129,8 +131,7 @@
       sent: views(link => link.status === 'pending' && link.requester_id === userId, false),
       received: cheers.filter(item => item.to_id === userId && friends.has(item.from_id)).slice(0, 5).map(item => ({ username: nameOf(item.from_id), cheer: item.cheer })),
       cheered: cheers.filter(item => item.from_id === userId && item.day === ctx.today).map(item => nameOf(item.to_id)).filter(Boolean),
-      // `unread`: só para as páginas abertas antes de a conversa sair do jogo.
-      duels: score, unread: {}
+      duels: score, unread
     };
   }
 
@@ -148,6 +149,16 @@
     const [me] = await store.people([userId]);
     base.notify({ ...event, userId: friendId, friend: { id: userId, name: me?.displayName || '' } });
   }
+
+  // Texto da mensagem: sem caracteres de controle nem invisíveis de direção, e sem pilhas de linhas vazias.
+  function cleanMessage(value) {
+    if (typeof value !== 'string' || value.length > 4000) fail('Mensagem inválida.');
+    const text = value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) fail('Escreva uma mensagem.');
+    if ([...text].length > N.chat.maxLength) fail(`A mensagem pode ter até ${N.chat.maxLength} letras.`);
+    return text;
+  }
+  const chatView = async (store, userId, other) => ({ chat: { username: other.username, messages: (await store.messages(userId, other.userId, N.chat.shown)).map(item => ({ id: Number(item.id), mine: item.from_id === userId, text: item.body, at: new Date(item.created_at).getTime() })) } });
 
   // Amizades, duplas e duelos contam nas conquistas e nas missões. Devolve true se algo mudou.
   function countSocial(state, social) {
@@ -229,9 +240,31 @@
       return { social: await socialView(store, userId, ctx, base), result: {} };
     },
 
-    // A conversa saiu do jogo (pedido do dono, 29/12/2026): só ficam as mensagens prontas de torcida. As ações respondem
-    // às páginas que ainda estavam abertas.
-    ...Object.fromEntries(['chat.open', 'chat.send', 'chat.report'].map(name => [name, async () => fail('A conversa saiu do jogo. Atualize a página.')])),
+    // Conversa: só entre amigos. Desfazer a amizade fecha a conversa para os dois.
+    async 'chat.open'(store, userId, { username }, player, ctx) {
+      const other = await findFriend(store, userId, username);
+      const view = await chatView(store, userId, other);
+      await store.readMessages(userId, other.userId, ctx.now);
+      return view;
+    },
+    async 'chat.send'(store, userId, { username, text }, player, ctx, base) {
+      const body = cleanMessage(text);
+      const other = await findFriend(store, userId, username);
+      if (await store.sentSince(userId, ctx.now - 60000) >= N.chat.perMinute) fail('Muitas mensagens seguidas. Espere um minuto.');
+      // Um aviso só para várias mensagens seguidas: enquanto houver uma sem ler, as próximas não avisam.
+      const waiting = (await store.unread(other.userId)).some(item => item.from_id === userId);
+      const sent = await store.addMessage({ from: userId, to: other.userId, body, now: ctx.now, requestId: base.requestId });
+      if (sent && !waiting) await notifyFriend(store, base, userId, other.userId, { kind: 'message' });
+      return chatView(store, userId, other);
+    },
+    async 'chat.report'(store, userId, { username }, player, ctx) {
+      const other = await findFriend(store, userId, username);
+      const messages = await store.messages(userId, other.userId, N.chat.shown);
+      if (!messages.some(item => item.from_id === other.userId)) fail('Esta pessoa ainda não mandou mensagens.');
+      if (await store.reportsSince(userId, ctx.now - 86400000) >= N.chat.reportsPerDay) fail('Você já enviou várias denúncias hoje. Vamos analisar todas.');
+      await store.addReport({ from: userId, about: other.userId, messages, now: ctx.now });
+      return { result: {} };
+    },
 
     // Duelo entre amigos: grátis e sem prêmio; só conta no placar entre os dois.
     async 'friend.duel'(store, userId, { username, live }, player, ctx) {

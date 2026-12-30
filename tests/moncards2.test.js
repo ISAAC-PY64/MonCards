@@ -309,15 +309,34 @@ test('MonCards2, servidor: online só para amigos, e só com o jogo à vista', a
   assert.equal((await w.act('bia', 'social')).social.friends.length, 1, 'sem a presença, a lista continua');
 });
 
-test('MonCards2, servidor: a conversa saiu do jogo; só ficam as mensagens prontas de torcida', async () => {
-  const w = world(['ana', 'bia']);
-  w.friends('ana', 'bia');
-  for (const name of ['ana', 'bia']) await w.begin(name);
-  for (const action of ['chat.open', 'chat.send', 'chat.report']) await assert.rejects(w.act('ana', action, { username: 'bia', text: 'oi' }), /saiu do jogo/);
-  assert.equal(w.store.db.messages.length, 0);
-  await w.act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
-  const { social } = await w.act('bia', 'social');
-  assert.deepEqual([social.received[0].username, social.unread], ['ana', {}]);
+test('MonCards2, servidor: conversa só entre amigos, com lidas, limites e denúncia', async () => {
+  const w = world(['ana', 'bia', 'caio']);
+  w.friends('ana', 'bia'); w.friends('bia', 'caio');
+  for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
+  const send = (who, username, text) => w.act(who, 'chat.send', { username, text });
+  for (const action of ['chat.open', 'chat.send', 'chat.report']) await assert.rejects(w.act('ana', action, { username: 'caio', text: 'oi' }), /precisam ser amigos/);
+  const before = JSON.stringify(w.store.db.states.ana);
+  let { chat } = await send('ana', 'bia', '  Oi!\u202e\u0000\n\n\n\nTudo <b>bem</b>? 😀 ');
+  assert.deepEqual(chat.messages.map(item => [item.mine, item.text]), [[true, 'Oi!\n\nTudo <b>bem</b>? 😀']]);
+  assert.equal(JSON.stringify(w.store.db.states.ana), before, 'conversar não muda o progresso');
+  await send('caio', 'bia', 'segredo');
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { ana: 1, caio: 1 });
+  ({ chat } = await w.act('bia', 'chat.open', { username: 'ana' }));
+  assert.equal(chat.messages[0].mine, false);
+  assert.doesNotMatch(JSON.stringify(chat), /segredo/, 'uma conversa nunca mistura outra');
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 });
+  for (const text of ['', '  \n ', '\u200b', null, 5, {}, 'a'.repeat(N.chat.maxLength + 1)]) await assert.rejects(send('ana', 'bia', text), Server.ServerError);
+  await send('ana', 'bia', '😀'.repeat(N.chat.maxLength));
+  await assert.rejects(w.act('ana', 'chat.report', { username: 'bia' }), /ainda não mandou/);
+  await w.act('bia', 'chat.report', { username: 'ana' });
+  assert.deepEqual([w.store.db.reports[0].reported_id, w.store.db.reports[0].messages.length], ['ana', 2]);
+  for (let i = 2; i < N.chat.perMinute; i++) await send('ana', 'bia', `${i}`);
+  await assert.rejects(send('ana', 'bia', 'mais uma'), /Espere um minuto/);
+  w.now += 61000;
+  await send('ana', 'bia', 'agora sim');
+  w.store.db.links = w.store.db.links.filter(link => link.requester_id !== 'ana');
+  await assert.rejects(w.act('bia', 'chat.open', { username: 'ana' }), /precisam ser amigos/);
+  assert.deepEqual((await w.act('bia', 'social')).social.unread, { caio: 1 }, 'amizade desfeita: a conversa fecha');
 });
 
 test('MonCards2: cada pessoa do torneio com arte tem o recorte para o cenário', () => {
@@ -512,14 +531,20 @@ test('MonCards2, notificações: hora certa, silêncio à noite e sem susto para
   assert.match(Notices.battleNotice({ ...message, kind: 'duo-on' }, base, at(12)).body, /^Ana aceitou/);
 });
 
-test('MonCards2, servidor: avisa a torcida; preferências e idioma ficam salvos', async () => {
+test('MonCards2, servidor: avisa a primeira mensagem sem ler e a torcida, sem o texto; preferências e idioma ficam salvos', async () => {
   const w = world(['ana', 'bia']);
   w.friends('ana', 'bia');
   for (const name of ['ana', 'bia']) await w.begin(name);
   const events = [];
   const act = (who, action, payload) => Server.handleAction(w.store, who, action, payload, { now: w.now, data, uuid: () => 'u', randomInt: () => 0, notify: event => events.push(event) });
+  await act('ana', 'chat.send', { username: 'bia', text: 'segredo' });
+  await act('ana', 'chat.send', { username: 'bia', text: 'segredo 2' });
   await act('ana', 'friend.cheer', { username: 'bia', cheer: 'foco' });
-  assert.deepEqual(events.map(event => [event.kind, event.userId, event.friend]), [['cheer', 'bia', { id: 'ana', name: 'ANA' }]]);
+  assert.deepEqual(events.map(event => [event.kind, event.userId, event.friend]), [['message', 'bia', { id: 'ana', name: 'ANA' }], ['cheer', 'bia', { id: 'ana', name: 'ANA' }]]);
+  assert.doesNotMatch(JSON.stringify(events), /segredo/);
+  await act('bia', 'chat.open', { username: 'ana' });
+  await act('ana', 'chat.send', { username: 'bia', text: 'oi' });
+  assert.equal(events.length, 3, 'depois de ler, a próxima avisa de novo');
   await act('bia', 'settings.notifications', { study: false, hour: 9 });
   for (const wrong of [{ hour: 23 }, { hour: '9' }, { study: 'sim' }]) await assert.rejects(act('bia', 'settings.notifications', wrong), Server.ServerError);
   const { state } = await act('bia', 'load', { timeZone: 'America/Sao_Paulo', language: 'en' });

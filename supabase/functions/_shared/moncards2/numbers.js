@@ -55,7 +55,7 @@
     // Repetidos, como no MonCards: vender rende ouro; usar como XP dá `baseXp` e parte do XP que a carta usada já tinha.
     // Agradecimento do dono a quem já jogava na mudança de visual de 29/12/2026: uma vez por conta criada antes de `before`.
     thanks: Object.freeze({ id: 'obrigado-2026-12', gold: 50, before: Date.UTC(2026, 11, 31) }),
-    themes: Object.freeze(['claro', 'escuro', 'cinza']),
+    themes: Object.freeze(['azul', 'claro2', 'cinza']),
     repeated: Object.freeze({ gold: 50, baseXp: 400, refundShare: .5 }),
     // Brilhos só compram aparência: nada aqui muda as lutas.
     // Capas do perfil (monstro:carta). A do primeiro monstro é grátis. Ganhar um monstro libera a compra da capa dele. Com

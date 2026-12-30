@@ -1,6 +1,6 @@
 // O site precisa de internet (login e servidor). Arquivos do site: rede primeiro, cache como reserva.
 // Imagens em Assets/: cache primeiro. Pedidos a outros domínios (Supabase) não passam por aqui.
-const CACHE = 'moncards-suite-v2.40.0';
+const CACHE = 'moncards-suite-v2.41.0';
 // Sem './': um servidor que não entrega a página pela pasta (404) impediria a instalação inteira.
 // Offline, esse endereço cai no index.html.
 const FILES = [
@@ -11,8 +11,6 @@ const FILES = [
   './monster-cards.css',
   './battle.css',
   './visual.css',
-  './acesso-manha.css',
-  './acesso-suave.css',
   './config.js',
   './vendor/supabase.js',
   './monster-card.js',
@@ -45,14 +43,6 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
-  './Assets/Fonts/nunito-latin.woff2',
-  './Assets/Fonts/nunito-latin-ext.woff2',
-  './Assets/Fonts/sansita-700-latin.woff2',
-  './Assets/Fonts/sansita-700-latin-ext.woff2',
-  './Assets/Fonts/sansita-800-latin.woff2',
-  './Assets/Fonts/sansita-800-latin-ext.woff2',
-  './Assets/Fonts/sansita-900-latin.woff2',
-  './Assets/Fonts/sansita-900-latin-ext.woff2',
   './Assets/Fonts/barlow-500-latin.woff2',
   './Assets/Fonts/barlow-500-latin-ext.woff2',
   './Assets/Fonts/barlow-700-latin.woff2',

@@ -633,7 +633,7 @@ const MC2English = Object.freeze({
   'Este presente já foi recebido.': 'This gift has already been claimed.',
   'Tema': 'Theme',
   'Claro': 'Light',
-  'Azul-escuro': 'Dark blue',
+  'Azul': 'Blue',
   'Cinza': 'Gray',
   'Escolha o tema': 'Choose a theme',
   'Dá para trocar depois, na Conta.': 'You can change it later, in Account.',

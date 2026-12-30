@@ -31,6 +31,7 @@ const ICONS = {
   crown: '<path d="m4 8 4 4 4-7 4 7 4-4-1.500 10h-13Z"/>',
   friends: '<circle cx="9" cy="8.500" r="3.300"/><path d="M3 19c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M15.500 5.500a3.200 3.200 0 0 1 0 6M17.500 14c2.200.6 3.500 2.400 3.500 5"/>',
   heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11Z"/>',
+  chat: '<path d="M4 5h16v11H11l-4.500 4V16H4Z"/><path d="M8 9h8M8 12.300h5"/>',
   back: '<path d="M14.500 5 8 12l6.500 7"/>', next: '<path d="m9.500 5 6.500 7-6.500 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   grove: '<path d="M12 21v-7M12 14c-4 0-7-2-7-5.500C5 5.500 8 3 12 3s7 2.500 7 5.500c0 3.500-3 5.500-7 5.500ZM12 17.500l3-2.500M7 21h10"/>',
   move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M20 3v4.500h-4.500"/>',
@@ -301,8 +302,8 @@ function paint() {
 
 function paintTabs() { draw($('#tabs'), !App.state.demoDone || App.state.focus || App.state.demoStartedAt ? '' : tabsHtml()); }
 const countBadge = count => (count ? `<i class="count-badge">${Math.min(count, 99)}</i>` : '');
-// Convites esperando resposta.
-const unreadTotal = () => (App.social?.incoming?.length || 0) + (App.social?.friends || []).filter(person => person.duo?.status === 'invited').length;
+// Mensagens sem ler e convites esperando resposta.
+const unreadTotal = () => Object.values(App.social?.unread || {}).reduce((sum, count) => sum + count, 0) + (App.social?.incoming?.length || 0) + (App.social?.friends || []).filter(person => person.duo?.status === 'invited').length;
 
 function hudHtml() {
   const state = App.state;
@@ -322,18 +323,17 @@ function hudHtml() {
 const TWO_FACES = '<span class="tab-pic two-faces"><img src="../MonCards2/art/pessoas/Ela.webp" alt=""><img src="../MonCards2/art/pessoas/Ele.webp" alt=""></span>';
 function tabPic(view) {
   if (view === 'amigos') return TWO_FACES;
+  if (view === 'monstros') return teamFace();
   if (view === 'santuario') return '<img class="tab-pic" src="../MonCards2/art/santuario/carvalho.webp?v=2" alt="">';
   return placePic({ focar: 'aba-focar', mapa: 'aba-jornada', loja: 'aba-loja' }[view], 'tab-pic');
 }
-// A equipe não tem aba: abre-se do Santuário e da Jornada, pelo rosto de quem luta primeiro.
+// A aba Monstros mostra o rosto de quem luta primeiro.
 function teamFace() {
   const monster = G.activeMonsters(App.state)[0] || App.state.monsters[0];
-  return `<img class="team-face" src="${esc(faceUrl(monster.id, MonCardsMonsterCard.variantFor(def(monster.id), monster.variant).id))}" alt="">`;
+  return `<img class="tab-pic is-face" src="${esc(faceUrl(monster.id, MonCardsMonsterCard.variantFor(def(monster.id), monster.variant).id))}" alt="">`;
 }
-const teamButton = () => `<button class="world-tool" type="button" data-view="monstros">${teamFace()}<span>Monstros</span></button>`;
-const tabsHtml = () => [['focar', 'Focar'], [App.world, WORLD_NAMES[App.world]], ['amigos', 'Amigos'], ['loja', 'Loja']]
-  .map(([view, label]) => [view, label, App.view === view || (App.view === 'monstros' && view === App.world)])
-  .map(([view, label, here]) => `<button type="button" data-view="${view}" class="${here ? 'active' : ''}" ${here ? 'aria-current="page"' : ''}>${tabPic(view)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
+const tabsHtml = () => [['focar', 'Focar'], [App.world, WORLD_NAMES[App.world]], ['monstros', 'Monstros'], ['amigos', 'Amigos'], ['loja', 'Loja']]
+  .map(([view, label]) => `<button type="button" data-view="${view}" class="${App.view === view ? 'active' : ''}" ${App.view === view ? 'aria-current="page"' : ''}>${tabPic(view)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
 
 // Atalhos da versão de teste, ao lado do que faz esperar. No site publicado, não aparecem (e `devAction` não faz nada).
 const devSkips = (...buttons) => (Net.mode === 'local' ? `<div class="dev-inline"><small>Só na versão de teste:</small>${buttons.map(([name, label, id = '']) => `<button type="button" data-dev="${name}" data-id="${id}">${label}</button>`).join('')}</div>` : '');
@@ -380,7 +380,15 @@ function healCard(monster, state, life, from = null) {
 // O boneco fica à direita, então todos treinam virados para a direita.
 const camperArt = monster => `<span class="camper-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt=""></span>`;
 
-// Só o relógio, a cena e, de quem se recupera, o nome e a vida (pedido do dono). A cena é a mesma no treino e no descanso:
+function focusHint(clock) {
+  if (clock.demo) return 'Uma demonstração rápida. Depois, você escolhe o tempo.';
+  const today = context().today;
+  if (App.state.streak.lastDate === today) return 'A sequência de hoje já está garantida. Continue no seu ritmo.';
+  const missing = N.focus.streakMinutes - G.minutesToday(App.state, today) - Math.floor(clock.elapsed / 60);
+  return missing > 0 ? `Faltam ${missing} min para garantir a sequência de hoje.` : 'Ao terminar, a sequência de hoje fica garantida.';
+}
+
+// Relógio, frases curtas, a cena e, de quem se recupera, o nome e a vida. A cena é a mesma no treino e no descanso:
 // quem descansa fica parado na frente do boneco.
 const restNow = () => (App.state.focus ? G.restPlan(App.state.monsters.filter(monster => (App.state.focus.rest || []).includes(monster.instanceId)), focusClock().elapsed / 60) : []);
 const tiredNow = () => restNow().filter(entry => entry.life < 1).map(entry => entry.instanceId);
@@ -389,14 +397,17 @@ function focusHtml() {
   const rest = App.state.focus?.rest || [];
   const resting = App.state.monsters.filter(monster => rest.includes(monster.instanceId));
   return `<section class="focus study-focus${campOn() ? ' is-3d' : ''}" aria-labelledby="focusTitle">
-    <h1 id="focusTitle" class="sr-only">Foco</h1>
+    <h1 id="focusTitle" class="focus-kicker">Hora de focar</h1>
     <div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="focus-ring-track" cx="60" cy="60" r="54"/><circle class="focus-ring-fill" id="focusRing" cx="60" cy="60" r="54" pathLength="100"/></svg>
-      <div class="focus-ring-text"><b id="focusTime" role="timer"></b></div></div>
+      <div class="focus-ring-text"><b id="focusTime" role="timer"></b><small>restantes de ${clock.demo ? `${clock.total} segundos` : formatDuration(clock.total / 60)}</small></div></div>
+    <p class="focus-hint" id="focusHint"></p>
     ${resting.length ? `<ul class="rest-list" id="restList">${resting.map(monster => `<li data-id="${esc(monster.instanceId)}"><b>${esc(def(monster.id).name)}</b> <span>${hpText(monster)}</span></li>`).join('')}</ul>` : ''}
     <div class="training" id="camp" role="img" aria-label="Seus monstros treinam enquanto você foca">
       ${G.activeMonsters(App.state).map((monster, index) => `<div class="trainer" data-id="${esc(monster.instanceId)}" style="--train-delay:${(-1.4 * index).toFixed(1)}s"><span class="trainer-art"><img class="${def(monster.id).facing === 'right' ? '' : 'is-mirrored'}" src="${esc(art(monster.id, monster.variant))}" alt="" draggable="false"></span><span class="trainer-dummy"><img src="./Assets/UI/boneco-treino.webp" alt="" draggable="false"></span></div>`).join('')}
     </div>
+    <p id="focusPhase" class="focus-phase" aria-live="polite"></p>
     ${clock.demo ? devSkips(['demo-end', 'Pular os 10 segundos'], SKIP_START) : `<button class="btn alt focus-stop" type="button" data-act="stop-focus">Encerrar foco</button>
+    <p class="focus-note">Você pode fechar o site: o tempo continua contando.</p>
     ${Net.mode === 'local' ? '<div class="dev-inline"><small>Só na versão de teste:</small><button type="button" data-skip="6">+6 min</button><button type="button" data-skip="30">+30 min</button><button type="button" data-dev="focus-end">Terminar agora</button></div>' : ''}`}
   </section>`;
 }
@@ -407,6 +418,7 @@ function updateFocus() {
   if (!time) return;
   time.textContent = formatClock(clock.remaining);
   $('#focusRing').style.strokeDashoffset = String(100 * clock.elapsed / clock.total);
+  $('#focusHint').textContent = focusHint(clock);
   const plan = restNow();
   for (const entry of plan) {
     const monster = App.state.monsters.find(item => item.instanceId === entry.instanceId);
@@ -415,6 +427,8 @@ function updateFocus() {
   const tired = plan.filter(entry => entry.life < 1).map(entry => entry.instanceId);
   document.querySelectorAll('#camp .trainer').forEach(element => { element.classList.toggle('is-resting', tired.includes(element.dataset.id)); });
   syncCamp();
+  const phase = !tired.length ? 'Treinando' : App.state.team.some(id => !tired.includes(id)) ? 'Descansando e treinando' : 'Descansando';
+  if (App.phase !== phase || !$('#focusPhase').textContent) { App.phase = phase; $('#focusPhase').textContent = phase; }
   if (!clock.remaining) finishFocus();
 }
 
@@ -455,12 +469,13 @@ const clampMinutes = value => Math.min(DIAL.max, Math.max(DIAL.min, Math.round(N
 
 function focusDialHtml() {
   const minutes = App.minutes;
+  const ticks = Array.from({ length: 24 }, (_, index) => `<line class="${index % 6 ? '' : 'is-major'}" x1="60" y1="${index % 6 ? 15.5 : 14.5}" x2="60" y2="18" transform="rotate(${index * 15} 60 60)"/>`).join('');
   return `<div class="study-dial" id="focusDial" style="--dial-angle:${minutes / DIAL.max * 360}deg">
       <input type="range" id="focusMinutes" min="${DIAL.min}" max="${DIAL.max}" step="${DIAL.step}" value="${minutes}" aria-label="Tempo de foco" aria-valuetext="${formatDuration(minutes)}">
-      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="dial-track" cx="60" cy="60" r="52"/>
+      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g class="dial-ticks">${ticks}</g><circle class="dial-track" cx="60" cy="60" r="52"/>
         <circle class="dial-fill" id="focusDialFill" cx="60" cy="60" r="52" pathLength="100" transform="rotate(-90 60 60)" style="stroke-dashoffset:${100 - minutes / DIAL.max * 100}"/></svg>
       <div class="dial-hit" aria-hidden="true"><span class="dial-arm"><span class="dial-knob"></span></span></div>
-      <div class="dial-center${minutes > 99 ? ' is-long' : ''}" aria-hidden="true"><b id="focusDialValue" translate="no">${minutes}:00</b></div>
+      <div class="dial-center" aria-hidden="true"><b id="focusDialValue">${minutes}</b><small>minutos</small></div>
     </div>`;
 }
 
@@ -486,8 +501,7 @@ function setFocusMinutes(value) {
   if (!dial) return;
   dial.style.setProperty('--dial-angle', `${minutes / DIAL.max * 360}deg`);
   $('#focusDialFill').style.strokeDashoffset = 100 - minutes / DIAL.max * 100;
-  $('#focusDialValue').textContent = `${minutes}:00`;
-  $('#focusDialValue').parentElement.classList.toggle('is-long', minutes > 99);
+  $('#focusDialValue').textContent = minutes;
   $('#focusMinutes').value = minutes;
   $('#focusMinutes').setAttribute('aria-valuetext', formatDuration(minutes));
 }
@@ -507,7 +521,7 @@ function dragFocusDial(event, start = false) {
 const startFocusHtml = () => `<section class="start-focus"><h1 class="sr-only">Focar</h1>
     <button class="today-button" type="button" data-go="hoje" aria-label="Hoje e missões">${icon('list')}</button>
     ${focusDialHtml()}
-    <button class="btn start-text" type="button" data-act="start-focus">Iniciar</button>${ended.saved ? `<p class="offline-note" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>`;
+    <button class="btn gold big" type="button" data-act="start-focus">Começar</button>${ended.saved ? `<p class="offline-note" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>`;
 
 function todaySheet() {
   const today = G.minutesToday(App.state, context().today);
@@ -535,7 +549,7 @@ function mapHtml() {
   const done = id => G.progressOf(state, id).done;
   const open = stop => G.isOpen(state, stop);
   const current = currentStop();
-  return `<h1 class="sr-only">Jornada</h1>${current ? '<button class="skip-link" type="button" data-act="skip-map">Ir para a parada atual</button>' : ''}<div class="world-tools">${teamButton()}</div><section class="map" aria-label="Jornada">${sceneryHtml()}${roadsHtml(C.region, done, open)}
+  return `<h1 class="sr-only">Jornada</h1>${current ? '<button class="skip-link" type="button" data-act="skip-map">Ir para a parada atual</button>' : ''}<section class="map" aria-label="Jornada">${sceneryHtml()}${roadsHtml(C.region, done, open)}
     ${C.region.parts.map(partHtml).join('')}
     ${C.region.stops.map(stop => nodeHtml(stop, current)).join('')}${portalHtml(done(C.region.stops[C.region.stops.length - 1].id))}</section>`;
 }
@@ -588,7 +602,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { obrigado: thanksSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, semana: weekSheet, 'amigo-numeros': personNumbersSheet, 'amigo-conquistas': personBadgesSheet, 'amigo-amigos': personFriendsSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { obrigado: thanksSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -1007,32 +1021,7 @@ function monsterStats(monster) {
 }
 function monsterCard(monster, size, options) {
   const definition = def(monster.id);
-  // O símbolo do elemento é a arte do jogo, não o emoji do aparelho.
-  return MonCardsMonsterCard.render({ monster, stage: null, definition, ability: C.abilities.find(item => item.monsterId === monster.id) || definition.ability, stats: monsterStats(monster), description: '' }, size, options)
-    .replace(/(<span class="monster-card-element-icon"[^>]*>)[^<]*/, (_, open) => open + elementIcon(definition.element).replace(/alt="[^"]*"/, 'alt=""')).replace(/(<span class="monster-card-image-placeholder"[^>]*>)[^<]*/, '$1');
-}
-
-// A carta aberta: a mesma moldura e a própria arte, clara e desfocada, atrás dos textos, com a vida, o XP e as forças à mão.
-const MONSTER_RARITY = { Comum: 'comum', Raro: 'raro', Lendário: 'lendario' };
-function openCardHtml(monster) {
-  const definition = def(monster.id);
-  const ability = C.abilities.find(item => item.monsterId === monster.id) || definition.ability;
-  const stats = monsterStats(monster);
-  const need = MC2Engine.xpForNext(monster.level);
-  const max = monster.level >= N.maxMonsterLevel;
-  const picture = esc(MonCardsMonsterCard.cardImageFor(definition, 'jovem', monster.variant)); // a arte da variação, com o cenário dela
-  const lore = MonCardsMonsterCard.variantFor(definition, monster.variant).description;
-  return `<article class="monster-open monster-rarity--${MONSTER_RARITY[definition.cardRarity] || 'comum'}${monster.shine ? ' is-shiny' : ''}">
-    <div class="mo-art"><img src="${picture}" alt="Ilustração de ${esc(definition.name)}"></div>
-    <div class="mo-info"><span class="mo-blur" aria-hidden="true"><img src="${picture}" alt=""></span>
-      <header class="mo-head">${elementIcon(definition.element)}<h2>${esc(definition.name)}</h2><span class="mo-level">Nível ${monster.level}</span></header>
-      ${definition.cardRarity === 'Comum' ? '' : `<span class="mo-rarity">${esc(definition.cardRarity)}</span>`}
-      <div class="mo-row"><span>Vida</span></div>${lifeHtml(monster)}${careButton(monster)}
-      <div class="mo-row"><span>${max ? 'Nível máximo' : `XP para o nível ${monster.level + 1}`}</span>${max ? '' : `<small>${monster.xp}/${need}</small>`}</div><span class="mo-xp"><i style="width:${max ? 100 : 100 * monster.xp / need}%"></i></span>
-      <ul class="mo-stats" aria-label="Atributos">${[['HP', stats.hp], ['ATQ', stats.attack], ['DEF', stats.defense], ['VEL', stats.speed]].map(([label, value]) => `<li><span>${label}</span><strong>${Math.round(value)}</strong></li>`).join('')}</ul>
-      <h3 class="mo-power">${esc(ability.name)}</h3><p>${esc(MonCardsMonsterCard.abilityDescription(ability, monster.level))}</p>
-      ${lore ? `<p class="mo-lore">${esc(lore)}</p>` : ''}
-    </div></article>`;
+  return MonCardsMonsterCard.render({ monster, stage: null, definition, ability: C.abilities.find(item => item.monsterId === monster.id) || definition.ability, stats: monsterStats(monster), description: '' }, size, options);
 }
 
 function xpHtml(monster) {
@@ -1056,7 +1045,7 @@ function monstersHtml() {
     return `<div class="slot-empty">${slot > slots ? `${icon('lock')}<small>Abre no seu nível ${slot === 2 ? N.player.unlocks.secondSlot : N.player.unlocks.thirdSlot}</small>` : '<small>Lugar livre</small>'}</div>`;
   }).join('');
   const tile = monster => `<div class="tile${G.lifeOf(monster) ? '' : ' is-faint'}"><div class="tile-card">${monsterCard(monster, 'small', { selectionId: monster.instanceId })}${G.lifeOf(monster) ? '' : '<b class="faint-tag">Desmaiado</b>'}</div>${lifeHtml(monster, null, false)}${xpLine(monster)}</div>`;
-  return `<section class="collection"><button class="friends-back" type="button" data-view="${App.world}">${icon('back')} Voltar</button><h1>Sua equipe</h1><div class="tiles is-team">${G.activeMonsters(state).map(tile).join('')}${empty}</div>
+  return `<section class="collection"><h1>Sua equipe</h1><div class="tiles is-team">${G.activeMonsters(state).map(tile).join('')}${empty}</div>
     ${reserve.length ? `<h2>Na reserva</h2><div class="tiles">${reserve.map(tile).join('')}</div>` : ''}
     ${Object.keys(state.cards).length ? `<h2>Cartas de efeito</h2><div class="chips">${Object.entries(state.cards).map(([id, count]) => cardChip(cardDef(id), count > 1 ? `<span class="count">×${count}</span>` : '')).join('')}</div>${cardSlotNote()}` : ''}</section>`;
 }
@@ -1072,7 +1061,7 @@ function monsterSheet({ id }) {
   const free = slots - monster.equipment.length;
   const nextSlot = N.cardSlotLevels.find(level => level > monster.level);
   const canUse = G.unlocked(state, 'effectCards');
-  return `${closeButton}<div class="monster-layout">${openCardHtml(monster)}<div>
+  return `${closeButton}<div class="monster-layout"><div class="monster-life"><h3>Vida</h3>${lifeHtml(monster)}${careButton(monster)}</div><div class="reveal-card">${monsterCard(monster, 'large')}${xpHtml(monster)}</div><div>
     <button class="btn ${active ? 'alt' : 'gold'}" type="button" data-act="toggle-team" data-id="${esc(id)}">${active ? 'Tirar da equipe' : full ? `Entrar no lugar de ${esc(def(last.id).name)}` : 'Pôr na equipe'}</button>
     ${moodRow(monster)}
     <h3>Cartas de efeito <small>${monster.equipment.length}/${slots}</small></h3>
@@ -1198,7 +1187,7 @@ function leaveBattle(nextStop) {
 // ---------- conta ----------
 
 // ---------- temas ----------
-const THEME_NAMES = { claro: 'Claro', escuro: 'Azul-escuro', cinza: 'Cinza' };
+const THEME_NAMES = { azul: 'Azul', claro2: 'Claro', cinza: 'Cinza' };
 const themesHtml = () => `<div class="themes" role="group" aria-label="Tema">${N.themes.map(id => `<button type="button" data-act="theme" data-theme="${id}" aria-pressed="${MC2Tema.now === id}"><i class="theme-pic is-${id}" aria-hidden="true"></i><span>${THEME_NAMES[id]}</span></button>`).join('')}</div>`;
 // Aparece uma vez, até a pessoa escolher. Tocar já mostra como fica.
 const themeSheet = () => `<header class="sheet-head"><h2>Escolha o tema</h2></header>${themesHtml()}<p class="muted">Dá para trocar depois, na Conta.</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="theme-done">Usar este tema</button></div>`;
@@ -1542,7 +1531,7 @@ document.addEventListener('click', async event => {
   }
 });
 document.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-monster-select]:not(button)')) { event.preventDefault(); event.target.click(); } });
-document.addEventListener('submit', event => { event.preventDefault(); if (event.target.id === 'addFriend') addFriend(new FormData(event.target).get('username')); if (event.target.matches('.account-form')) submitAccount(event.target); });
+document.addEventListener('submit', event => { event.preventDefault(); if (event.target.id === 'addFriend') addFriend(new FormData(event.target).get('username')); if (event.target.id === 'chatForm') sendChat(event.target); if (event.target.matches('.account-form')) submitAccount(event.target); });
 document.addEventListener('input', event => { if (event.target.id === 'focusMinutes') setFocusMinutes(event.target.value); });
 // Fileiras que rolam para o lado (Arrumar e atalhos). No celular, o dedo já rola; no computador, vale arrastar com o mouse ou girar a rodinha.
 // A borda some aos poucos do lado em que há mais coisas (`data-more`).

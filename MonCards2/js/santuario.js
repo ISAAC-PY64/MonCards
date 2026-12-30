@@ -104,7 +104,7 @@ function sanctuaryHtml() {
   if (!groveOn()) return lostHtml();
   if (tour) return `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}${tourHtml()}`;
   if (roomNow() && !Grove.arrange) return `<h1 class="sr-only">Santuário</h1>${roomHtml(roomNow())}`;
-  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<div class="world-tools">${teamButton()}${arrangeButton()}</div>`}`;
+  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<div class="world-tools">${arrangeButton()}</div>`}`;
 }
 // O lugar fica à vista: só dois botões pequenos nos cantos de baixo (pedido do dono).
 const arrangeButton = () => `<button class="world-tool" type="button" data-act="haven-arrange">${icon('move')}<span>Arrumar</span></button>`;
@@ -171,7 +171,7 @@ function heldHtml(held) {
 document.addEventListener('scroll', event => { if (event.target.dataset?.tab) Grove.scroll[event.target.dataset.tab] = event.target.scrollLeft; }, true);
 
 // O Santuário só existe em 3D (decisão do dono): se não abrir, a tela diz isso e deixa tentar de novo. Não há outra versão dele.
-const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}<div class="world-tools">${teamButton()}</div><section class="haven-lost"><h2>O Santuário não abriu</h2>
+const lostHtml = () => `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}<section class="haven-lost"><h2>O Santuário não abriu</h2>
     <p>${has3d() ? 'Seus monstros continuam lá. Tente abrir de novo.' : 'Este aparelho ou navegador não mostra gráficos em 3D. Tente em outro.'}</p>${has3d() ? '<button class="btn gold big" type="button" data-act="haven-retry">Tentar de novo</button>' : ''}</section>`;
 
 // ---------- janelas ----------

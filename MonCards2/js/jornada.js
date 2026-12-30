@@ -80,7 +80,7 @@ function journeyHtml() {
     <div class="journey-top"><div class="journey-place" aria-live="polite"><h2>${esc(placeName(stop.id))}</h2></div>
       ${Jornada.going === null && progress.done ? (progress.platinum ? `<span class="journey-done is-platinum" role="img" aria-label="Platina conquistada">${GEM}</span>` : '') : winPips(stop, progress.wins)}
       ${review ? `<button class="journey-icon" type="button" data-stop="${stop.id}" aria-label="Ver esta parada">${icon('swords')}</button>` : ''}
-      <button class="journey-icon is-team" type="button" data-view="monstros" aria-label="Monstros">${teamFace()}</button><button class="journey-icon" type="button" data-go="paradas" aria-label="Todas as paradas">${icon('map')}</button></div>
+      <button class="journey-icon" type="button" data-go="paradas" aria-label="Todas as paradas">${icon('map')}</button></div>
     <div class="journey-actions">${actions}</div></section>`;
 }
 
@@ -152,7 +152,7 @@ function restartWorld() { endWorld(); if (App.state && !Battle.stage) render(); 
 function worldFrame(id, title, page) {
   const mode = graphicsChoice() === 'auto' ? stored(`${GRAPHICS_KEY}-auto`) : graphicsChoice();
   const frame = document.createElement('iframe');
-  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}${Crossing.busy ? '&s=1' : ''}${MC2Tema.now === 'claro' ? '' : `&t=${MC2Tema.now}`}` });
+  Object.assign(frame, { id, title, tabIndex: -1, src: `../MonCards2/mundo/${page}?v=${JOURNEY_VERSION}${mode ? `&g=${mode}` : ''}${App.state?.hero ? `&h=${App.state.hero}` : ''}${Crossing.busy ? '&s=1' : ''}${MC2Tema.now === 'azul' ? '' : `&t=${MC2Tema.now}`}` });
   frame.setAttribute('aria-hidden', 'true');
   // Os toques dentro do mundo também liberam o som.
   // O uso dentro do mundo também conta para a pessoa aparecer online.

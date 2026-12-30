@@ -47,6 +47,8 @@
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
       stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null, sanctuary: state.sanctuary ? Sanctuary.settle(clone(state.sanctuary)) : Sanctuary.create() });
+    // Os temas claro e escuro eram do visual "Suave"; hoje, quem os escolheu abre no azul.
+    if (['claro', 'escuro'].includes(next.settings.theme)) next.settings = { ...next.settings, theme: 'azul' };
     next.gifts = state.gifts ? [...state.gifts] : [];
     if (!next.profile && next.monsters.length) next.profile = profileOf(next);
     next.coverGift = state.coverGift ? [...state.coverGift] : giveOldSurprises(next);

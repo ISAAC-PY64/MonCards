@@ -92,7 +92,7 @@ function noticesHtml() {
     unsupported: isAppleMobile()
       ? 'No iPhone e no iPad, as notificações funcionam com o MonCards instalado: toque em Compartilhar → Adicionar à Tela de Início, abra por lá e volte aqui (iOS 16.4 ou mais novo).'
       : 'Este navegador não recebe notificações.'
-  }[permission] || 'Saiba quando o foco termina e quando um amigo torce por você, mesmo com o app fechado.';
+  }[permission] || 'Saiba quando o foco termina e quando um amigo manda mensagem, mesmo com o app fechado.';
   const settings = MC2Notices.settingsOf(App.state.settings);
   const check = (key, label) => `<label class="check"><input type="checkbox" data-notice="${key}" ${settings[key] ? 'checked' : ''}> ${label}</label>`;
   return `<section class="notices"><h3>Notificações</h3>${text ? `<p class="muted">${text}</p>` : ''}

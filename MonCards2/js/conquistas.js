@@ -141,6 +141,11 @@ function badgeTile(id, tier, progress = null) {
   return `<li class="badge${tier ? '' : ' is-locked'}">${badgeHtml(id, tier)}<b>${esc(badge.name)}</b>${progress === null ? `<small>${esc(badge.text)}</small>` : `<small>${esc(badge.text)}</small>${next && badge.levels.length > 1 ? `<span class="badge-next">${progress > 0 ? `<span class="hud-bar"><i style="width:${Math.min(100, 100 * progress / next)}%"></i></span>` : ''}<small>${Math.min(progress, next)}/${next}${esc(unit)}</small></span>` : ''}`}${tier ? `<i class="tier tier-${badge.levels.length === 1 ? 3 : tier}">${tierName(badge, tier)}</i>` : ''}</li>`;
 }
 const earned = badges => MC2Goals.BADGES.filter(badge => badges?.[badge.id]);
+// Fileira do próprio perfil: as mais altas primeiro.
+function badgesStripHtml() {
+  const list = earned(App.state.badges).sort((a, b) => App.state.badges[b.id] - App.state.badges[a.id]);
+  return `<section class="badge-strip"><h2>Conquistas <small>${list.length}/${MC2Goals.BADGES.length}</small></h2><button type="button" data-go="conquistas" aria-label="Ver todas as conquistas">${list.length ? list.slice(0, 5).map(badge => badgeHtml(badge.id, App.state.badges[badge.id])).join('') : MC2Goals.BADGES.slice(0, 5).map(badge => badgeHtml(badge.id, 0)).join('')}<span>Ver todas</span></button></section>`;
+}
 // As ganhas primeiro; depois, as que estão mais perto.
 function closestFirst(list, state) {
   const near = badge => { const tier = state.badges[badge.id] || 0; const next = badge.levels[tier]; return tier * 10 + (next ? Math.min(1, badge.value(state, C) / next) : 1); };
@@ -155,7 +160,7 @@ function badgesSheet() {
 // No perfil de um amigo aparecem só as que ele já ganhou.
 function friendBadgesHtml(person) {
   const list = earned(person.badges).sort((a, b) => person.badges[b.id] - person.badges[a.id]);
-  return list.length ? `<ul class="badge-grid">${list.map(badge => badgeTile(badge.id, person.badges[badge.id])).join('')}</ul>` : '<p class="muted">Ainda não ganhou nenhuma.</p>';
+  return `<h2>Conquistas <small>${list.length}</small></h2>${list.length ? `<ul class="badge-grid">${list.map(badge => badgeTile(badge.id, person.badges[badge.id])).join('')}</ul>` : '<p class="muted">Ainda não ganhou nenhuma.</p>'}`;
 }
 
 // ---------- capas ----------

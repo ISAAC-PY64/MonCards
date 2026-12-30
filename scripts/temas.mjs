@@ -1,43 +1,31 @@
-// Temas escuros (pedido do dono, 29/12/2026): faz MonCards2/css/temas.css a partir de suave-base.css e suave.css.
-// Repete só as declarações de cor, com os mesmos seletores, trocando cada cor pela do tema. A folha só é ligada nos temas "escuro" (azul) e
+// Temas claro e cinza (pedido do dono, 29/12/2026): faz MonCards2/css/temas.css a partir de visual.css, mc2.css e azul.css.
+// Repete só as declarações de cor, com os mesmos seletores, trocando cada cor pela do tema. A folha só é ligada nos temas "claro2" e
 // "cinza" (js/tema.js), depois das outras: a ordem das regras continua a mesma. O que é à mão fica em css/temas-extra.css.
-// Mudou suave-base.css ou suave.css: rode "node scripts/temas.mjs". Com --conferir, só avisa se está desatualizado.
+// Mudou uma dessas folhas: rode "node scripts/temas.mjs". Com --conferir, só avisa se está desatualizado.
 import fs from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n');
-// Cartas, luta e a cena do foco têm as próprias cores, iguais em todos os temas.
-const SAME = /monster-card|effect-card|monster-open|\.mo-|metal|\.bf-(?!end|result|prize|again|more|surv)|\.lt-|\.is-3d|camp-3d|\.focus\b|\.focus-|\.rest-|portal-wipe|passage-|world-cover|start-focus|study-dial|dial-|theme-pic|\.l3-/;
+// Cartas, luta, a cena do foco e o que fica sobre uma arte têm as próprias cores, iguais em todos os temas.
+const SAME = /monster-card|effect-card|metal|\.bf-|\.lt-|battle-stage|\.is-3d|camp-3d|\.focus\b|\.focus-(?!gain|gold)|\.rest-|portal-wipe|passage-|theme-pic|\.l3-|heal-|heart-button|count-badge|\.danger|\.hero|me-strip|cover-show|face-off|win-|chest-scene|trained-art|faint-tag|talk|tour|hero-pick|\.map|\.node|\.stop-|\.scenery|tier/;
 const NAMES = /^(background|border|outline|color|fill|stroke|box-shadow|text-shadow|caret|accent|text-decoration|-webkit-text|column-rule|--)/;
-// Superfícies e letras de cada tema: [azul, cinza].
-const P = { page: ['#041a35', '#1b1d1f'], panel: ['#0c2d55', '#2a2d30'], field: ['#123a69', '#363a3e'], chosen: ['#1c5288', '#4a5055'], line: ['#2b5688', '#50565b'], text: ['#eef5ff', '#f1f2f2'], muted: ['#b3c8e2', '#bec4c7'], green: ['#a9dca0', '#b4d8a8'], red: ['#ffb1a6', '#ffb1a6'], amber: ['#ffcf8a', '#f5cc92'], edge: ['#7fb58a', '#8fb492'] };
-
 function hsl(hex) {
   const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
   const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l];
 }
-function pick(hex, role) {
-  const [h, s, l] = hsl(hex);
-  if (role === 'text') {
-    if (l > .55) return null;
-    if (s > .3 && (h < 18 || h > 340)) return P.red;
-    if (h >= 18 && h < 55 && s > .3) return P.amber;
-    if (h >= 80 && h < 165) return ['56705f', '3f5f4c', '3f5f55', '4d6354', '5d6f62'].includes(hex) ? P.muted : P.green;
-    return P.text;
-  }
-  if (role === 'line') {
-    if (l < .45 && !(h >= 80 && h < 165)) return null;
-    if (hex === '5f8f5f') return P.edge;
-    return l > .55 && s < .75 || l > .85 ? P.line : null;
-  }
-  if (l < .62 || hex === '5fe08d') return null; // 5fe08d: a bolinha de quem está online
-  if (h < 58 && s > .75 && l < .88) return null; // dourados
-  if (h < 20 && l < .92) return ['#5a2a2c', '#4d3233']; // avisos
-  if (l > .955) return P.panel;
-  if (h >= 60 && h < 130 && s > .35 && l < .87) return P.chosen;
-  return l > .9 ? P.field : ['e0ead2', 'cfdfc2', 'e0ebd2'].includes(hex) ? P.page : P.chosen;
+const hex = (h, s, l) => { const f = n => { const q = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+// Devolve [claro, cinza]. No cinza, o azul perde a cor e o resto fica. No claro, os fundos clareiam e as letras escurecem.
+function pick(color, role) {
+  const [h, s, l] = hsl(color);
+  const blue = h >= 185 && h <= 250 && s > .12;
+  const same = `#${color}`, gray = blue ? hex(210, Math.min(s, .07), l) : same;
+  let light = same;
+  if (role === 'text') { if (l > .5) light = h >= 28 && h < 62 && s > .5 && l < .93 ? '#855600' : h >= 80 && h < 170 && s > .2 ? '#1d6b39' : (h < 28 || h > 330) && s > .5 && l < .93 ? '#a3341f' : l > .88 ? '#0a2747' : '#46607e'; }
+  else if (role === 'line') { if (blue) light = '#b3c6dc'; else if (l > .9) light = '#5b7492'; }
+  else if (role === 'back') { if (blue && l < .6) light = l < .135 ? '#dfe8f3' : l < .23 ? '#f6f9fd' : l < .275 ? '#e9f0f9' : '#c9dbf0'; else if (h >= 80 && h < 185 && l < .4) light = '#d6eedb'; else if (h < 60 && l < .35) light = '#f4e3c0'; }
+  return light === same && gray === same ? null : [light, gray];
 }
 const tokens = new Map();
 function token(all, role) {
@@ -49,12 +37,12 @@ function token(all, role) {
   if (!tokens.has(key)) tokens.set(key, `--t${tokens.size}`);
   return `var(${tokens.get(key)})`;
 }
-const roleOf = name => (/^(color|fill|caret|-webkit-text|text-decoration)/.test(name) || /^--(gold-light|gold-text|on-gold|cream|ink|muted)$/.test(name) ? 'text' : /^(border|outline|stroke|column)/.test(name) || /^--(edge|line|green-line)$/.test(name) ? 'line' : /shadow/.test(name) ? 'shadow' : 'back');
+const roleOf = name => (/^(color|fill|caret|-webkit-text|text-decoration)/.test(name) || /^--(gold|accent|gold-light|gold-text|cream|ink|muted)$/.test(name) ? 'text' : /^(border|outline|stroke|column)/.test(name) || /^--(edge|line|green-line)$/.test(name) ? 'line' : /shadow/.test(name) ? 'shadow' : 'back');
 function declaration(text) {
   const at = text.indexOf(':'), name = text.slice(0, at).trim();
   if (at < 0 || !NAMES.test(name) || /radius|^--(action|body|heading|cut|slant|hud|tabs|gate|deco)/.test(name)) return null;
   const role = roleOf(name);
-  const value = text.slice(at + 1).trim().replace(/url\((?:"[^"]*"|'[^']*'|[^)]*)\)|#[0-9a-fA-F]{3,8}\b/g, all => (all[0] !== '#' ? all : role === 'shadow' ? (hsl(all.length < 6 ? [...all.slice(1, 4)].map(c => c + c).join('') : all.slice(1, 7))[2] > .7 && name === 'text-shadow' ? '#0000' : token(all, 'line')) : token(all, role)));
+  const value = text.slice(at + 1).trim().replace(/url\((?:"[^"]*"|'[^']*'|[^)]*)\)|#[0-9a-fA-F]{3,8}\b/g, all => (all[0] !== '#' ? all : role === 'shadow' ? token(all, 'line') : token(all, role)));
   return `${name}: ${value}`;
 }
 // Corta por `end` fora de aspas e parênteses.
@@ -86,9 +74,9 @@ function rules(css) {
   }
   return out;
 }
-const body = rules(['MonCards2/css/suave-base.css', 'MonCards2/css/suave.css'].map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, ''));
-const palette = i => `${Object.entries(P).map(([name, pair]) => `--${name}-t: ${pair[i]};`).join(' ')} ${[...tokens].map(([key, name]) => `${name}: ${key.split('|')[i]};`).join(' ')}`;
-const out = `/* Gerado por scripts/temas.mjs. Não edite aqui: o que é à mão fica em temas-extra.css. */\nhtml { color-scheme: dark; ${palette(0)} }\nhtml[data-tema="cinza"] { ${palette(1)} }\n${body}`;
+const body = rules([read('MonCards/visual.css').replaceAll('url("Assets/', 'url("../../MonCards/Assets/'), read('MonCards2/css/mc2.css'), read('MonCards2/css/azul.css')].join('\n').replace(/\/\*[\s\S]*?\*\//g, ''));
+const palette = i => [...tokens].map(([key, name]) => `${name}: ${key.split('|')[i]};`).join(' ');
+const out = `/* Gerado por scripts/temas.mjs. Não edite aqui: o que é à mão fica em temas-extra.css. */\nhtml { color-scheme: light; ${palette(0)} }\nhtml[data-tema="cinza"] { color-scheme: dark; ${palette(1)} }\n${body}`;
 const target = new URL('MonCards2/css/temas.css', root);
 if (process.argv.includes('--conferir')) { if (!fs.existsSync(target) || read('MonCards2/css/temas.css') !== out) { console.error('temas.css está desatualizado: rode "node scripts/temas.mjs".'); process.exit(1); } }
 else { fs.writeFileSync(target, out); console.log('temas.css:', out.length, 'cores:', tokens.size); }

@@ -1,12 +1,7 @@
-/* Temas escuros: o que a troca automática de cores (temas.css) não resolve. Só é lido nos temas "escuro" e "cinza".
-   A floresta do fundo e o relógio são os mesmos do tema claro (pedido do dono, 29/12/2026): só painéis, menus e janelas mudam. */
-
-html .place-1 .podium-step, html .place-1 .podium-step * { color: #3b2a08 !important; } html .mc2 .friends-back .icon { color: var(--green-t); stroke: var(--green-t); }
-html .track--cup .is-now, html .track--cup .is-now span:not(.npc-face) { color: #12331f !important; }
-html .mc2 .themes button[aria-pressed="true"] .theme-pic { outline-color: var(--green-t); }
-
-/* letras direto sobre a floresta: escuras, como no tema claro */
-html body.mc2 main :is(.collection > :is(h1, h2, p), .friends :is(h1, h2, h2 *, .friends-note, .remove-friend, [data-act="ask-remove"]), .tile .life small, .slot-empty, .slot-empty *) { color: #173f4e !important; text-shadow: none !important; }
-html body.mc2 main .slot-empty { border-color: #56705f !important; }
-/* painéis que no claro são meio transparentes: aqui, sólidos, para as letras claras aparecerem sobre a floresta */
-html body.mc2 main :is(.friend-row, .more-row, .friends-title .btn.alt, .segmented, .jumps button:not([aria-pressed="true"], [aria-current])) { background-color: var(--panel-t) !important; } html body.mc2 main :is(.friend-row, .more-row) { border-color: var(--line-t) !important; }
+/* Temas "claro2" e "cinza": o que a troca automática de cores (temas.css) não resolve. Só é lido nesses dois temas.
+   Cartas, luta, cena do foco e letras sobre as artes têm as cores do azul em qualquer tema. */
+html :is(.monster-card-design, .effect-card, .focus, #battle-stage-root, .hero, .me-strip, .cover-show, .talk) { --deep: #041a35; --navy: #0a3563; --panel-bg: #0a2a50; --field: #061f3e; --dark: #041a35; --gold: #f2bd45; --gold-light: #ffe2a0; --gold-text: #ffe2a0; --cream: #fdf6e6; --ink: #fdf6e6; --muted: #b9c9de; --accent: #f2bd45; --panel: #0a2a50; --line: #1d4778; --bg: #041a35; }
+/* O anel do relógio e as barras de XP são dourados em todos os temas; só as letras escurecem no claro. */
+html .dial-fill { stroke: #e0a22c; } html .dial-knob { border-color: #e0a22c; } html :is(.hud-level .hud-bar, .xp .hud-bar, .xp-line) i { background: #e0a22c; }
+html .focus .btn:not(.btn-gold) { background: #174b82; color: #fdf6e6; }
+html :is(.focus, #battle-stage-root) { color: #fdf6e6; }
