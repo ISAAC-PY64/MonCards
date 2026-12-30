@@ -1,10 +1,10 @@
 /* ===== 8e. MONSTROS NO MUNDO: usado pela Jornada e pelo Santuário =====
    Esculpido, se já existe, ou a arte do jogo recortada em pé */
-const EM_3D = { Ignis: 'Ignis', Magmor: 'Magmor', Aquilo: 'Draquilo', 'Nébulo': 'Nebulus', Sylvi: 'Sylvi', Bronti: 'Bronti', Voltik: 'Voltik', Zaptor: 'Zaptor', Terrak: 'Terrak', Granito: 'Granoton', Glacius: 'Glacius', Cryon: 'Cryon', Polektor: 'Polektor', GranitoNormal: 'Granito' }, ESCULT = {};
+const EM_3D = { Ignis: 'Ignis', Magmor: 'Magmor', Aquilo: 'Draquilo', 'Nébulo': 'Nebulus', Sylvi: 'Sylvi', Bronti: 'Bronti', Voltik: 'Voltik', Zaptor: 'Zaptor', Terrak: 'Terrak', Granito: 'Granoton', Glacius: 'Glacius', Cryon: 'Cryon', Polektor: 'Polektor', Costantheon: 'Costantheon', GranitoNormal: 'Granito' }, ESCULT = {};
 /* { id, arte, olha, tamanho }: "tamanho" é o mesmo ajuste por espécie das batalhas */
 async function criarBicho(o, chefe) {
   if (o.id === 'Boneco') { const b = criarMonstro('Boneco'); b.g.scale.setScalar(1.3); b.altura *= 1.3; return b; }
-  const nome = EM_3D[o.id]; if (nome) try { let d = ESCULT[nome]; if (!d) { const r = await fetch('esculturas/' + nome + '.json'); if (!r.ok) throw r.status; d = await r.json(); await folga(); } ESCULT[nome] = d; /* aqui, e não antes: a região pode ter trocado durante a espera */ const b = criarMonstro(nome), K = PELES[nome]; await K.m.map.image.decode(); /* a pintura pronta antes de aparecer */ K.g.computeBoundingBox(); b.largo = (K.g.boundingBox.max.x - K.g.boundingBox.min.x) * 1.3; b.g.scale.setScalar(chefe ? 2.6 : 1.3); b.altura *= chefe ? 2.6 : 1.3; return b; } catch (e) { console.warn('Sem a escultura de ' + nome, e); }
+  const nome = EM_3D[o.id]; if (nome) try { let d = ESCULT[nome]; if (!d) { const r = await fetch('esculturas/' + nome + '.json'); if (!r.ok) throw r.status; d = await r.json(); await folga(); } ESCULT[nome] = d; /* aqui, e não antes: a região pode ter trocado durante a espera */ const b = criarMonstro(nome), K = PELES[nome]; await K.arte; /* a pintura pronta antes de aparecer */ K.g.computeBoundingBox(); b.largo = (K.g.boundingBox.max.x - K.g.boundingBox.min.x) * 1.3; b.g.scale.setScalar(chefe ? 2.6 : 1.3); b.altura *= chefe ? 2.6 : 1.3; return b; } catch (e) { console.warn('Sem a escultura de ' + nome, e); }
   return recorte(o, chefe);
 }
 async function recorte(o, chefe) {

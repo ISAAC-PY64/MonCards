@@ -9,18 +9,21 @@
 </head>
 <body>
 <header>
-  <strong>Editor</strong>
-  <nav aria-label="Partes do editor"><button type="button" data-aba="mundo">Mundo</button><button type="button" data-aba="monstros">Monstros</button><button type="button" data-aba="pessoas">Personagens</button></nav>
-  <span id="estado" role="status"></span>
-  <button type="button" id="desfazer" title="Ctrl + Z">Desfazer</button>
-  <button type="button" id="refazer" title="Ctrl + Y">Refazer</button>
-  <button type="button" id="ver">Ver no jogo</button>
-  <button type="button" id="salvar" class="forte" title="Ctrl + S">Salvar</button>
+  <nav aria-label="Partes do editor"><button type="button" data-aba="mundo">Mundo</button><button type="button" data-aba="monstros">Monstros</button><button type="button" data-aba="pessoas">Personagens</button><button type="button" data-aba="criar">Criar monstro</button></nav>
+  <button type="button" id="versao" title="Ver todas as versões"><span id="nomeVersao"></span><small id="estado" role="status"></small></button>
+  <div class="acoes"><button type="button" id="desfazer" class="so" title="Desfazer (Ctrl + Z)" aria-label="Desfazer"></button><button type="button" id="refazer" class="so" title="Refazer (Ctrl + Y)" aria-label="Refazer"></button><button type="button" id="opcoes" class="so" title="Aparência do editor e atalhos" aria-label="Aparência do editor e atalhos"></button><button type="button" id="ver" title="Abre o jogo com esta versão, sem mudar o jogo">Testar</button><button type="button" id="salvar" class="forte" title="Ctrl + S">Salvar versão</button></div>
 </header>
-<aside id="lista"></aside>
-<main><iframe id="mundo" title="Mundo" src="/editor/mundo?g=completo"></iframe><div id="aviso" hidden></div><div id="dica"></div></main>
-<aside id="ficha" aria-live="polite"></aside>
-<dialog id="pergunta"><form method="dialog"><p></p><div><button value="nao">Cancelar</button><button value="sim" class="forte"></button></div></form></dialog>
+<aside id="lista" aria-label="Lista"></aside>
+<div class="divisa" data-divisa="esq" title="Arraste para mudar a largura"></div>
+<main>
+  <div id="barra" role="toolbar" aria-label="Ferramentas"></div>
+  <div id="palco"><iframe id="mundo" title="Mundo" src="/editor/mundo?g=completo"></iframe><div id="corte" hidden title="Arraste para dividir"></div><span class="selo esq" id="seloOriginal" hidden>Original</span><span class="selo dir" id="seloNovo" hidden>Com as mudanças</span><canvas id="mapa" title="Clique para ir até lá"></canvas><div id="refs"></div><div id="criador" hidden></div><div id="aviso" hidden></div></div>
+  <footer><span id="dica"></span><span id="onde"></span></footer>
+</main>
+<div class="divisa" data-divisa="dir" title="Arraste para mudar a largura"></div>
+<aside id="ficha" aria-label="Ajustes"></aside>
+<dialog id="janela"></dialog>
 <script src="painel.js"></script>
+<script src="criar.js"></script>
 </body>
 </html>

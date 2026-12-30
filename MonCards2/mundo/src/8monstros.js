@@ -91,6 +91,7 @@ const FAZ = {
   Granoton: () => esculpido('Granoton', 'golem', { alt: 2.0, escala: 1.08, anda: .8, lento: 1 }),
   Glacius: () => esculpido('Glacius', 'quad', { alt: 1.5, escala: 1.05, anda: 1.7 }),
   Cryon: () => esculpido('Cryon', 'quad', { alt: 1.4, escala: 1.12, anda: .9, lento: 1 }),
+  Costantheon: () => esculpido('Costantheon', 'quad', { alt: 1.95, escala: 1, anda: 1.6 }),
 };
 function golem(o) { const bloco = (w, h, d, c, s = 1) => blocoBase(w * 1.12, h * 1.12, d * 1.14, c, s, .82);
   const G = o.gemas, b = new Bicho('golem'), c = o.c, c2 = o.c2, w = G ? 1.12 : 1; b.lento = 1; b.j('corpo', null, 0, .78, 0); b.j('tronco', 'corpo', 0, .1, 0); b.j('cabeca', 'tronco', 0, G ? .78 : .7, G ? .14 : .08);
@@ -108,13 +109,13 @@ FAZ.Boneco = () => { const b = new Bicho('fixo'); b.j('corpo', null, 0, 0, 0); b
 const PROTO = {};
 /* devolve { g, anima(dt,t), acao(nome), altura, especie } */
 function criarMonstro(esp) {
-  const P = PROTO[esp] || (PROTO[esp] = FAZ[esp]()), g = new THREE.Group(), m = P.esculpido ? instanciar(P) : P.g.clone(true); m.scale.setScalar(P.escala); g.add(m); const n = {}; m.traverse(o => { if (o.name) n[o.name] = o; }); for (const k in n) n[k].rotation.order = 'YXZ';
+  const P = PROTO[esp] || (PROTO[esp] = FAZ[esp] ? FAZ[esp]() : esculpido(esp, ESCULT[esp].jogo.tipo, ESCULT[esp].jogo)), g = new THREE.Group(), m = P.esculpido ? instanciar(P) : P.g.clone(true); m.scale.setScalar(P.escala); g.add(m); const n = {}; m.traverse(o => { if (o.name) n[o.name] = o; }); for (const k in n) n[k].rotation.order = 'YXZ';
   const B = P.base, o = { g, m, n, especie: esp, altura: P.alt * P.escala, tipo: P.tipo, v: 0, f: rnd() * 6, ac: null, ta: 0, dur: 1, caido: 0, tremor: 0 }, sem = rnd() * 9;
   o.acao = (nome, dur) => { o.ac = nome; o.ta = 0; o.dur = dur || { atacar: .62, poder: 1, golpe: .38, cair: .9, vencer: 2.4 }[nome]; if (nome === 'cair') o.caido = 1; };
   o.limpa = () => { o.ac = null; o.caido = 0; m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); m.scale.setScalar(P.escala); m.visible = true; };
   const R = (k, x = 0, y = 0, z = 0) => { const q = n[k]; if (q) { const b = B[k][1]; q.rotation.set(b.x + x, b.y + y, b.z + z); } }, Y = (k, dy, dz = 0) => { const q = n[k]; if (q) q.position.set(B[k][0].x, B[k][0].y + dy, B[k][0].z + dz); };
   o.anima = (dt, t) => {
-    t += sem; const v = o.v, lento = P.lento ? 1 : 0; o.f += dt * mix(9, 5, lento) * (P.agil ? 1.3 : 1) * v; let f = o.f, s = Math.sin(f), c = Math.cos(f), res = Math.sin(t * mix(2.4, 1.5, lento)); let A = 0, Po = 0, Go = 0, Ca = 0, Ve = 0;
+    t = t * (P.ritmo || 1) + sem; const v = o.v, lento = P.lento ? 1 : 0; o.f += dt * mix(9, 5, lento) * (P.agil ? 1.3 : 1) * v; let f = o.f, s = Math.sin(f), c = Math.cos(f), res = Math.sin(t * mix(2.4, 1.5, lento)); let A = 0, Po = 0, Go = 0, Ca = 0, Ve = 0;
     if (o.ac) { o.ta += dt; const k = clamp(o.ta / o.dur); if (o.ac === 'atacar') A = k < .3 ? -smooth(0, .3, k) * .6 : k < .5 ? mix(-.6, 1, smooth(.3, .48, k)) : 1 - smooth(.55, 1, k); if (o.ac === 'poder') Po = Math.sin(Math.min(1, k * 1.15) * Math.PI); if (o.ac === 'golpe') Go = Math.sin(Math.min(1, k * 1.6) * Math.PI) * (1 - k * .4); if (o.ac === 'cair') Ca = smooth(0, .75, k); if (o.ac === 'vencer') Ve = Math.sin(k * Math.PI); if (k >= 1 && !o.caido) o.ac = null; }
     if (o.caido && o.ac !== 'cair') Ca = 1; const T = P.tipo;
     if (T === 'quad') { const am = v * mix(.55, .32, lento); for (const [q, ph] of [['FE', 0], ['TD', .25], ['FD', Math.PI], ['TE', Math.PI + .25]]) { const a = Math.sin(f + ph), b2 = Math.max(0, Math.cos(f + ph)); R('c' + q, -a * am - (q[0] === 'F' ? A * .7 : -A * .5) - Po * (q[0] === 'F' ? .5 : -.12) - Ve * (q[0] === 'F' ? .5 : 0)); R('k' + q, b2 * am * (q[0] === 'F' ? 1.3 : -.9) * (lento ? .5 : 1) + (q[0] === 'F' ? Po * .5 + Math.max(0, -A) * .5 : 0)); }
@@ -127,6 +128,7 @@ function criarMonstro(esp) {
     else { R('corpo', -Go * .35 - Ca * 1.4 * 0, 0, Go * .1); R('cabeca', -Go * .4, 0, 0); }
     let i = 0; while (n['cauda' + i]) { R('cauda' + i, Math.sin(t * 1.9 - i * .7) * .07 + v * .06 - Po * .1 * (i ? 0 : 1), Math.sin(t * mix(2.3, 1.4, lento) - i * .8) * (T === 'ereto' ? .16 : .2) * (1 + v * .4), 0); i++; }
     if (T === 'quad' && n.asaE) for (const [q, k] of [['asaE', 1], ['asaD', -1]]) R(q, 0, k * (.55 - Po * .5 - Math.max(0, Math.abs(A)) * .5), k * (-.18 + res * .06 + Po * (.7 + .25 * Math.sin(t * 16)) + Math.abs(A) * .6 + Ve * .6));
+    if (n.cavaleiro) { R('cavaleiro', A * .16 + Po * .16 - Go * .18 + res * .015, 0, c * .025 * v); R('cabeca2', -A * .08 + res * .02 + Go * .2, Math.sin(t * .7) * .14 * (1 - v), 0); R('bracoArma', Math.max(0, A) * 1.25 - Math.max(0, -A) * .45 - Po * .25 + res * .03 - Ve * .2, 0, 0); R('bracoRedea', s * .05 * v, 0, 0); R('capa', .05 + v * .28 + Math.max(0, A) * .3 + Math.sin(t * 1.7) * .04 * (1 + v), 0, Math.sin(t * 1.2) * .03); }
     if (n.arvore) R('arvore', Math.sin(t * 1.1) * .03, 0, Math.sin(t * .9) * .05 + s * .04 * v);
     m.rotation.z = Ca * (T === 'voa' || T === 'flutua' ? .5 : 1.35) * (T === 'golem' ? 0 : 1); m.rotation.x = T === 'golem' ? -Ca * 1.4 : 0; m.position.y = Math.max(0, Ve) * Math.abs(Math.sin(o.ta * 7)) * .22 + (Ca && T === 'quad' ? Ca * .14 : 0);
     o.tremor = Math.max(0, o.tremor - dt * 4); m.position.x = Math.sin(t * 60) * .04 * o.tremor;

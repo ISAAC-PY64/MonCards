@@ -12,7 +12,7 @@ function criarPessoa(nome, op = {}) {
 function nascer(alcance) { let q = null, md = alcance; for (const l of [gente, povo]) for (const n of l) if (!n.fora && n.g.userData.nasce && !n.g.userData.pessoa) { const d = Math.abs(n.u - estado.u - 5); if (d < md) { md = d; q = n; } } if (q) q.g.userData.nasce(); return !!q; }
 async function nascerPerto() { while (nascer(48)) await folga(); }
 /* anda, corre ou para, com o passo no ritmo do chão. v: metros por segundo. Devolve a passada (cada PI, um pé no chão) */
-function passada(g, dt, t, v) { g.userData.nasce?.(); const p = g.userData.pessoa, s = g.scale.x * (p.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
+function passada(g, dt, t, v) { g.userData.nasce?.(); const p = g.userData.pessoa, s = g.scale.x * p.raiz.scale.y, corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
 /* --- quem está longe pesa menos, sem mudar o que se vê ---
    A cada quadro, depois da câmera (aliviarGente): quem está fora da tela não é desenhado; quem está pequeno na tela perde o contorno, que ali já é
    mais fino que um ponto, e se mexe menos vezes por segundo; quem está menor ainda usa um corpo com menos triângulos e a mesma pintura.

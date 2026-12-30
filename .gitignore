@@ -9,3 +9,9 @@ backup-before-*/
 
 .DS_Store
 Thumbs.db
+
+# rascunhos do dono no editor: ficam só neste computador
+scripts/editor/versoes/*
+!scripts/editor/versoes/original.json
+scripts/editor/imagens/
+scripts/editor/criacoes/
