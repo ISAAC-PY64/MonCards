@@ -118,7 +118,7 @@ const arrangeButton = () => `<button class="world-tool" type="button" data-act="
 // A câmera do Santuário: fixa, como sempre, ou 360, que gira em volta do herói. A escolha fica no aparelho.
 const freeCamera = () => { if (Grove.free === undefined) try { Grove.free = localStorage.getItem('moncards2-camera') === 'livre'; } catch { Grove.free = false; } return Grove.free; };
 const cameraButton = () => `<button class="world-tool" type="button" data-act="haven-camera" aria-pressed="${freeCamera()}" aria-label="Câmera 360">${icon('orbit')}<span>360°</span></button>`;
-const roomHtml = room => `<div class="world-tools" role="group" aria-label="${esc(room.name)}"><button class="world-tool" type="button" data-act="room-leave">${icon('door')}<span>Sair</span></button>${arrangeButton()}<button class="sr-only" type="button" data-act="room-door">${App.state.sanctuary.shut.includes(room.id) ? 'Abrir a porta' : 'Fechar a porta'}</button></div>`;
+const roomHtml = room => `<div class="world-tools" role="group" aria-label="${esc(room.name)}"><button class="world-tool" type="button" data-act="room-leave">${icon('door')}<span>Sair</span></button>${cameraButton()}${arrangeButton()}<button class="sr-only" type="button" data-act="room-door">${App.state.sanctuary.shut.includes(room.id) ? 'Abrir a porta' : 'Fechar a porta'}</button></div>`;
 
 // Estradas: a pessoa escolhe o tipo e passa o dedo no chão. A mão só move a vista.
 const ROAD_TOOLS = [...Haven.ROADS, { id: 'apagar', name: 'Apagar' }, { id: 'mover', name: 'Mover' }];

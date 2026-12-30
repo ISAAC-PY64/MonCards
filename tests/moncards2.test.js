@@ -341,6 +341,16 @@ test('MonCards2, servidor: as ferramentas de teste só valem na conta de desenvo
   await assert.rejects(w.act('bia', 'dev.put', { state: { ...state, gold: 999 } }), /Ação desconhecida/);
   assert.equal(JSON.stringify(w.store.db.states.bia), other);
   await assert.rejects(w.act('ana', 'dev.put', { state: 'x' }), /Pedido inválido/);
+  // Os amigos não veem o que ele ganhou nos testes; os números dos outros continuam aparecendo.
+  w.store.db.states.ana.state = { ...state, totalMinutes: 4321, xp: 9000, badges: { foco: 3 } };
+  w.friends('ana', 'bia');
+  const seen = (await w.act('bia', 'social')).social.friends[0];
+  const page = (await w.act('bia', 'person', { username: seen.username })).person;
+  for (const view of [seen, page]) {
+    assert.deepEqual([view.hidden, view.totalMinutes, view.weekMinutes, view.streak, view.level, view.badges, view.profile.level], [true, 0, 0, 0, 1, {}, null]);
+    assert.doesNotMatch(JSON.stringify(view), /4321|9000/);
+  }
+  assert.equal('hidden' in (await w.act('ana', 'social')).social.friends[0], false);
   // O e-mail do dono não pode ficar escrito no código, que é público.
   const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20270105000000_moncards2_desenvolvedor.sql'), 'utf8');
   assert.doesNotMatch(migration, /@\w+\.com/);

@@ -24,7 +24,7 @@
 //   setPresence({ userId, tab, now }) -> void          clearPresence(userId, tab) -> void   (só se o último sinal é desta página)
 //   online(userIds, since) -> userId[]                 (quem deu sinal desde `since`)
 //   addReport({ from, about, messages, now }) -> void
-//   isDev(userId) -> true só na conta de desenvolvedor (o dono)
+//   isDev(userId) -> true só na conta de desenvolvedor (o dono)     devs(userIds) -> quais destas pessoas são a conta dele
 //   addLive({ id, from, to, mode, now }) -> void       (apaga o convite anterior de quem convida)
 //   lives(userId, since) -> { id, from_id, to_id, mode, teams, created_at }[]     (as mais novas primeiro)
 //   startLive(id, teams) -> false se o convite não existe mais ou já foi aceito
@@ -53,13 +53,17 @@
   }
 
   // O que os outros veem de uma pessoa. Os monstros da equipe nunca saem daqui, só o escolhido para o perfil.
-  function personView(row, base, friend) {
+  // Da conta de desenvolvedor (`hidden`), que ganha coisas nos testes, saem só o nome e o monstro do perfil (pedido do dono).
+  // Os valores vazios são para páginas antigas, que esperam os campos; a tela atual não mostra nenhum deles.
+  const HIDDEN = { hidden: true, streak: 0, level: 1, stop: 0, platinums: 0, badges: {}, streakDays: { count: 0, lastDate: null }, totalMinutes: 0, weekMinutes: 0, todayMinutes: 0 };
+  function personView(row, base, friend, hidden = false) {
     const { username, displayName } = row;
     const view = { username, displayName, started: Boolean(row.state?.starter) };
     if (!view.started) return view;
     const state = G.upgradeState(row.state, base.data);
     const days = G.daysIn(base.now, state.timeZone);
     const profile = G.profileOf(state);
+    if (hidden) return Object.assign(view, HIDDEN, { profile: { ...profile, level: null, frame: null } });
     Object.assign(view, {
       // Sem nível quando a capa é de um monstro que a pessoa ainda não tem.
       profile: { ...profile, level: Math.max(0, ...state.monsters.filter(monster => monster.id === profile.monster).map(monster => monster.level)) || null, frame: state.frames.at(-1) || null },
@@ -108,17 +112,23 @@
     return clearLostDuos(store, duos, duo => ids.some(id => [duo.low_id, duo.high_id].includes(id) && !friends.get(id).includes(partnerOf(duo, id))) || duoLost(duo, rows, base));
   }
 
+  // Quem tem uma dupla ativa com a conta oculta precisa saber só o que conta para a dupla.
+  function duoPart(row, base) {
+    const state = G.upgradeState(row.state, base.data);
+    const days = G.daysIn(base.now, state.timeZone);
+    return { streakDays: G.coveredStreak(state, days.yesterday).streak, todayMinutes: Math.min(N.focus.streakMinutes, G.minutesToday(state, days.today)) };
+  }
   async function socialView(store, userId, ctx, base) {
     const since = ctx.yesterday;
     const [links, cheers, duels, allDuos, waiting] = await Promise.all([store.friendships(userId), store.cheers(userId, since), store.duels(userId), store.duos([userId]), store.unread(userId)]);
     const shown = links.filter(link => link.status === 'accepted' || link.status === 'pending');
     const rows = new Map((await store.people([userId, ...shown.map(link => otherOf(link, userId))])).map(row => [row.userId, row]));
     const me = rows.get(userId);
-    const online = await onlineAmong(store, friendIds(links, userId), base.now);
+    const [online, devs] = await Promise.all([onlineAmong(store, friendIds(links, userId), base.now), store.devs([...rows.keys()])]);
     const accepted = friendIds(links, userId);
     const duos = new Map((await clearLostDuos(store, allDuos, duo => !accepted.includes(partnerOf(duo, userId)) || duoLost(duo, rows, base)))
       .map(duo => [partnerOf(duo, userId), { status: duo.since ? 'active' : duo.asked_by === userId ? 'asked' : 'invited', since: duo.since }]));
-    const views = (filter, friend) => shown.filter(filter).map(link => rows.get(otherOf(link, userId))).filter(Boolean).map(row => ({ userId: row.userId, ...personView(row, base, friend), ...(friend ? { online: online.includes(row.userId), duo: duos.get(row.userId) || null } : {}) }));
+    const views = (filter, friend) => shown.filter(filter).map(link => rows.get(otherOf(link, userId))).filter(Boolean).map(row => ({ userId: row.userId, ...personView(row, base, friend, devs.includes(row.userId)), ...(devs.includes(row.userId) && duos.get(row.userId)?.since ? duoPart(row, base) : {}), ...(friend ? { online: online.includes(row.userId), duo: duos.get(row.userId) || null } : {}) }));
     const nameOf = id => rows.get(id)?.username;
     const friends = new Set(friendIds(links, userId));
     const score = {};
@@ -197,10 +207,13 @@
       const rows = await store.people([other.userId, ...(friend ? theirFriends : [])]);
       const row = rows.find(item => item.userId === other.userId);
       if (!row) fail(missing);
+      const devs = await store.devs(rows.map(item => item.userId));
+      const view = (item, close) => personView(item, base, close, devs.includes(item.userId));
+      const [duo] = friend && devs.includes(row.userId) ? (await store.duos([userId])).filter(item => item.since && [item.low_id, item.high_id].includes(row.userId)) : [];
       return { person: {
-        userId: row.userId, ...personView(row, base, friend), friendCount: theirFriends.length,
+        userId: row.userId, ...view(row, friend), ...(duo ? duoPart(row, base) : {}), friendCount: theirFriends.length,
         relation: friend ? 'friend' : !link ? 'none' : link.requester_id === userId ? 'sent' : 'incoming',
-        friends: rows.filter(item => item !== row).map(item => ({ ...personView(item, base, false), me: item.userId === userId }))
+        friends: rows.filter(item => item !== row).map(item => ({ ...view(item, false), me: item.userId === userId }))
       } };
     },
 

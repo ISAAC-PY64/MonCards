@@ -57,6 +57,7 @@
       async online(ids, since) { return ids.filter(id => db.presence[id]?.seen >= since); },
       async addReport({ from, about, messages, now }) { db.reports.push({ reporter_id: from, reported_id: about, messages: clone(messages), created_at: new Date(now).toISOString() }); },
       async isDev(id) { return Boolean(db.devs?.includes(id)); },
+      async devs(ids) { return ids.filter(id => db.devs?.includes(id)); },
       async addLive({ id, from, to, mode, now }) { db.live = db.live.filter(row => row.from_id !== from && Date.parse(row.created_at) > now - 86400000); db.live.unshift({ id, from_id: from, to_id: to, mode, teams: null, rounds: 0, says: {}, created_at: new Date(now).toISOString() }); },
       async lives(id, since) { return clone(db.live.filter(row => [row.from_id, row.to_id].includes(id) && Date.parse(row.created_at) >= since)); },
       async startLive(id, teams) { const row = db.live.find(item => item.id === id && !item.teams); if (row) row.teams = clone(teams); return Boolean(row); },

@@ -43,29 +43,30 @@ function terra() {
 }
 /* --- plantas --- */
 const _v = V3(), _w = V3(); let troncos = [];
-/* na câmera livre, as árvores entre a câmera e o herói se recolhem para o chão, inteiras: nada de folha transparente.
-   "corte": x e z do herói e da câmera; "corteK": quanto vale (0 na câmera fixa) e a inclinação da vista */
-const corte = { value: new THREE.Vector4() }, corteK = { value: new THREE.Vector2() };
-function podavel(m) {
-  const n = m.clone(), antes = m.onBeforeCompile, chave = m.customProgramCacheKey(); n.onBeforeCompile = (s, r) => {
-    antes.call(m, s, r); s.uniforms.corte = corte; s.uniforms.corteK = corteK; s.vertexShader = 'uniform vec4 corte;uniform vec2 corteK;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-      if(corteK.x>0.){vec2 cd=corte.zw-corte.xy,cq=instanceMatrix[3].xz-corte.xy;float cl=max(length(cd),.01),ct=dot(cq,cd)/cl,ca=abs(cq.x*cd.y-cq.y*cd.x)/cl,cw=3.4+max(ct,0.)*.34;
-      transformed*=1.-corteK.x*(1.-smoothstep(cw,cw+1.6,ca))*smoothstep(.8,2.8,ct)*(1.-smoothstep(cl+3.,cl+7.,ct))*(1.-smoothstep(15.,19.,1.+ct*corteK.y-instanceMatrix[3].y));}
-      #endif`);
-  }; n.customProgramCacheKey = () => chave + 'poda'; return n;
-}
-const troncoPoda = podavel(M.tronco), matArv = {}; for (const t in ESP) matArv[t] = t === 'arbusto' ? ESP[t].m : podavel(ESP[t].m);
-/* planta uma lista { tipo: [[x, y, z, tamanho, giro, cor]] }; "longe" usa menos folhas */
-function plantarTudo(lista, pai, longe = () => false) {
-  for (const tipo in lista) for (const l of [lista[tipo].filter(t => !longe(t)), lista[tipo].filter(longe)]) {
-    if (!l.length) continue; const e = ESP[tipo], fim = longe(l[0]); let g = e.g; if (fim || LEVE) { g = new THREE.BufferGeometry(); for (const k in e.g.attributes) g.setAttribute(k, e.g.attributes[k]); g.setDrawRange(0, Math.floor(e.g.attributes.position.count / 6 * (fim ? .42 : .72)) * 6); g.userData.fixa = true; }
-    const a = new THREE.InstancedMesh(g, matArv[tipo], l.length), b = new THREE.InstancedMesh(fim || LEVE ? e.t.userData.longe : e.t, tipo === 'arbusto' ? M.tronco : troncoPoda, l.length);
-    l.forEach((t, i) => { _o.position.set(t[0], t[1], t[2]); _o.rotation.set(0, t[4], 0); _o.scale.setScalar(t[3]); _o.updateMatrix(); a.setMatrixAt(i, _o.matrix); b.setMatrixAt(i, _o.matrix); a.setColorAt(i, _c.set(t[5])); });
-    a.castShadow = b.castShadow = !LEVE && !fim; b.receiveShadow = true; if (LEVE && !fim) sombraPintada(tipo, l, pai); a.computeBoundingSphere(); b.computeBoundingSphere(); pai.add(a, b);
+/* Na câmera livre, as árvores que ficam entre a câmera e o herói saem da frente, e voltam depois. Cada uma está sempre inteira
+   ou fora, nunca pela metade nem transparente. Perto do tronco ela sempre aparece: o herói esbarra nele, e nada pode ser invisível.
+   "podas": as do terreno; "podasPostas": as que a pessoa colocou (refeitas em dispor) */
+let podas = [], podasPostas = []; const _pm = new THREE.Matrix4();
+function anotarPoda(tipo, l, malhas, onde) { const b = ESP[tipo].g.boundingBox || (ESP[tipo].g.computeBoundingBox(), ESP[tipo].g.boundingBox); l.forEach((t, i) => onde.push({ x: t[0], z: t[2], y: t[1], alto: b.max.y * t[3], r: Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * t[3], malhas, i, m: null, k: 1, fora: false })); }
+function abrirVista(dt, livre1, P, C) {
+  const dx = C.x - P.x, dz = C.z - P.z, cl = Math.max(.01, Math.hypot(dx, dz)), y0 = H(P.x, P.z) + 1, sobe = (C.y - y0) / cl;
+  for (const lista of [podas, podasPostas]) for (const a of lista) {
+    if (!livre1 && !a.fora && a.k === 1) continue; let fora = false;
+    if (livre1) { const qx = a.x - P.x, qz = a.z - P.z, t = (qx * dx + qz * dz) / cl, f = a.fora ? .9 : 0; if (Math.hypot(qx, qz) > 2.1 - f * .5 && t > .4 - f && t < cl + a.r + 1.5 + f) fora = Math.abs(qx * dz - qz * dx) / cl < a.r + .7 + t * .13 + f && a.y + a.alto + f > y0 + Math.max(0, t - a.r) * sobe - .6; }
+    a.fora = fora; const quer = fora ? 0 : 1; if (a.k === quer) continue; a.k = dt ? clamp(a.k + (fora ? -1 : 1) * dt * 6) : quer; if (semMovimento) a.k = quer;
+    a.m ||= a.malhas.map(o => { const m = new THREE.Matrix4(); o.getMatrixAt(a.i, m); return m; }); const s = Math.max(1e-4, a.k); a.malhas.forEach((o, j) => { o.setMatrixAt(a.i, a.k === 1 ? a.m[j] : _pm.makeScale(s, s, s).premultiply(a.m[j])); o.instanceMatrix.needsUpdate = true; });
   }
 }
-function sombraPintada(tipo, l, pai) { const m = new THREE.InstancedMesh(geoMancha, matMancha, l.length), n = V3(), R = tipo === 'arbusto' ? 1.7 : tipo === 'pinheiro' ? 4 : 5.6; l.forEach((t, i) => { const x = t[0] + (tipo === 'arbusto' ? .2 : .7), z = t[2] - (tipo === 'arbusto' ? .15 : .5); n.set(H(x - 1, z) - H(x + 1, z), 2, H(x, z - 1) - H(x, z + 1)).normalize(); _o.position.set(x, H(x, z) + .07, z); _o.quaternion.setFromUnitVectors(CIMA, n); _o.scale.setScalar(R * t[3]); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); }); m.computeBoundingSphere(); pai.add(m); }
+/* planta uma lista { tipo: [[x, y, z, tamanho, giro, cor]] }; "longe" usa menos folhas */
+function plantarTudo(lista, pai, longe = () => false, podavel = null) {
+  for (const tipo in lista) for (const l of [lista[tipo].filter(t => !longe(t)), lista[tipo].filter(longe)]) {
+    if (!l.length) continue; const e = ESP[tipo], fim = longe(l[0]); let g = e.g; if (fim || LEVE) { g = new THREE.BufferGeometry(); for (const k in e.g.attributes) g.setAttribute(k, e.g.attributes[k]); g.setDrawRange(0, Math.floor(e.g.attributes.position.count / 6 * (fim ? .42 : .72)) * 6); g.userData.fixa = true; }
+    const a = new THREE.InstancedMesh(g, e.m, l.length), b = new THREE.InstancedMesh(fim || LEVE ? e.t.userData.longe : e.t, M.tronco, l.length), malhas = [a, b];
+    l.forEach((t, i) => { _o.position.set(t[0], t[1], t[2]); _o.rotation.set(0, t[4], 0); _o.scale.setScalar(t[3]); _o.updateMatrix(); a.setMatrixAt(i, _o.matrix); b.setMatrixAt(i, _o.matrix); a.setColorAt(i, _c.set(t[5])); });
+    a.castShadow = b.castShadow = !LEVE && !fim; b.receiveShadow = true; if (LEVE && !fim) malhas.push(sombraPintada(tipo, l, pai)); if (podavel && tipo !== 'arbusto') anotarPoda(tipo, l, malhas, podavel); a.computeBoundingSphere(); b.computeBoundingSphere(); pai.add(a, b);
+  }
+}
+function sombraPintada(tipo, l, pai) { const m = new THREE.InstancedMesh(geoMancha, matMancha, l.length), n = V3(), R = tipo === 'arbusto' ? 1.7 : tipo === 'pinheiro' ? 4 : 5.6; l.forEach((t, i) => { const x = t[0] + (tipo === 'arbusto' ? .2 : .7), z = t[2] - (tipo === 'arbusto' ? .15 : .5); n.set(H(x - 1, z) - H(x + 1, z), 2, H(x, z - 1) - H(x, z + 1)).normalize(); _o.position.set(x, H(x, z) + .07, z); _o.quaternion.setFromUnitVectors(CIMA, n); _o.scale.setScalar(R * t[3]); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); }); m.computeBoundingSphere(); pai.add(m); return m; }
 const nova = () => Object.fromEntries(Object.keys(ESP).map(t => [t, []])), por = (l, tipo, x, z, s, cor) => l[tipo].push([x, H(x, z) - .08, z, s, rnd() * 6.283, cor || pick(ESP[tipo].c)]);
 /* a câmera é fixa: árvore alta ao sul de um terreno aberto taparia o herói, então ali só cresce arbusto */
 function tapaTerreno(tipo, x, z, s) { if (tipo === 'arbusto') return false; const alto = ({ pinheiro: 9.6, alta: 10.6, carvalho: 7.8, cerejeira: 6.4 }[tipo]) * s; for (let k = 1; k < alto / .66; k += 1) if (dentro(x, z - k) > -1.6) return true; return false; }
@@ -97,17 +98,17 @@ function mata() {
   for (let i = 0; i < (LEVE ? 900 : 1700); i++) { const x = rr(-78, 78), z = rr(-86, 46); if (longeDe(x, z) > 34 && rnd() < .45) continue; const t = rnd() < .16 ? 'arbusto' : pick(tipos[zona(x, z)]); tenta(t, x, z, rr(.95, 1.5)); }
   /* o sul só aparece com a câmera livre */
   for (let i = 0; i < (LEVE ? 110 : 220); i++) { const x = rr(-80, 80), z = rr(46, 92); tenta(pick(tipos[zona(x, z)]), x, z, rr(1, 1.5)); }
-  plantarTudo(lista, mundo, t => -dentro(t[0], t[2]) > (LEVE ? 9 : 17));
+  plantarTudo(lista, mundo, t => -dentro(t[0], t[2]) > (LEVE ? 9 : 17), podas);
 }
 /* o que já vem com cada terreno, sempre na beirada, para sobrar espaço no meio */
 function natureza() {
-  const lista = nova(), flores = [[], [], [], []], tem = id => san.lands.includes(id), l = id => S.LANDS.find(q => q.id === id); troncos = [];
+  const lista = nova(), flores = [[], [], [], []], tem = id => san.lands.includes(id), l = id => S.LANDS.find(q => q.id === id); troncos = []; podas = [];
   const beira = (id, tipo, n, s0, s1, de, ate) => { for (let i = 0; i < n; i++) { const L0 = l(id), a = de + (i + rr(.25, .75)) / n * (ate - de), d = L0.r - rr(.2, 1), x = L0.x + Math.cos(a) * d, z = L0.z + Math.sin(a) * d; if (dentro(x, z) > 1.4 || S.inWater(x, z, 1.4) || Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) < 4.5) continue; const s = rr(s0, s1), t = tapaTerreno(tipo, x, z + 1.7, s) && z > L0.z + 3 ? 'arbusto' : tipo; por(lista, t, x, z, s); troncos.push([x, z, t === 'arbusto' ? .7 : .42]); } };
   if (tem('bosque')) { beira('bosque', 'pinheiro', 9, .8, 1.05, 2.2, 5.9); for (let i = 0; i < 4; i++) { const a = 2.4 + i * .95, x = l('bosque').x + Math.cos(a) * 10.4, z = l('bosque').z + Math.sin(a) * 10.4; cogumelo(L.em(base(x, H(x, z), z, i, .8)), i); troncos.push([x, z, .7]); } }
   if (tem('jardim')) beira('jardim', 'cerejeira', 9, .85, 1.1, -.9, Math.PI + .9);
   if (tem('campo')) beira('campo', 'carvalho', 4, .85, 1, -1.9, .4);
   if (tem('cachoeira')) for (let i = 0; i < 9; i++) { const a = Math.PI + .35 + i / 8 * (Math.PI - .7), r = rr(.6, 1.4), x = Math.cos(a) * 12.2, z = -25 + Math.sin(a) * 12.2; if (S.inWater(x, z, .6)) continue; L.em(null)(M.facetado, rocha(1, i * 7.7), x, H(x, z) + r * .15, z, '#fff', [0, i, 0], [r * 1.2, r, r]); troncos.push([x, z, r]); }
-  plantarTudo(lista, mundo);
+  plantarTudo(lista, mundo, undefined, podas);
   /* flores e capim */
   const livreAqui = (x, z) => dentro(x, z) > .3 && !S.inWater(x, z, .7) && Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) > 3.4;
   for (const t of S.openLands(san.lands)) for (let i = 0; i < ({ campo: 74, jardim: 22, inicio: 17, bosque: 12, cachoeira: 12 }[t.id]); i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * t.r, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, k = Math.floor(rnd() * 4); for (let j = 0; j < rr(6, 18); j++) { const X = x + rr(-1.3, 1.3), Z = z + rr(-1.3, 1.3); if (livreAqui(X, Z)) flores[k].push([X, Z]); } }

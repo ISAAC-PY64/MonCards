@@ -19,7 +19,7 @@ function dispor() {
     if (!i.placed || i.id === mao?.id) continue; obst.push(...pisoDe(i)); if (ARVORES.includes(i.kind)) { plantas[i.kind].push([i.x, H(i.x, i.z) - .08, i.z, i.kind === 'arbusto' ? 1.05 : .98, i.id * 1.7, ESP[i.kind].c[i.id % ESP[i.kind].c.length]]); continue; }
     const m = molde(i), mx = matrizDe(i); lotes.push([m, mx]); const g = m.vivo; if (g.children.length) { g.matrixAutoUpdate = false; g.matrix.copy(mx); arranjo.add(g); animaA.push(...m.animar); aguasA.push(...m.aguas); } luzes(m.brilho.map(([p, s, q]) => [p.clone().applyMatrix4(mx), s, q]), m.fumaca.map(p => p.clone().applyMatrix4(mx)), arranjo, animaA);
   }
-  juntar(lotes, arranjo); plantarTudo(plantas, arranjo); verde(arranjo); arranjo.updateMatrixWorld(true); refazerMalha(); if (!arrumando) soltar(estado, .5, false, true); replanejar(); for (const b of bichos) if (b.g) { soltar(b, b.raio, b.nada); b.alvo = b.rota = null; b.espera = Math.min(b.espera, 1.5); }
+  juntar(lotes, arranjo); podasPostas = []; plantarTudo(plantas, arranjo, undefined, podasPostas); verde(arranjo); arranjo.updateMatrixWorld(true); refazerMalha(); if (!arrumando) soltar(estado, .5, false, true); replanejar(); for (const b of bichos) if (b.g) { soltar(b, b.raio, b.nada); b.alvo = b.rota = null; b.espera = Math.min(b.espera, 1.5); }
 }
 /* monta o terreno inteiro: ao abrir e quando um terreno novo é liberado */
 function montar() {
@@ -117,10 +117,16 @@ function acariciar(b) { if (!b?.g || comodo && (!b.entrou || b.passa)) return; b
 
 /* --- câmera: fixa, como a da Jornada, ou livre, que gira em volta do herói (a pessoa escolhe). O zoom vale nas duas --- */
 /* "giro" e "inc": para onde a pessoa levou a câmera livre; "g", "i" e "z": onde a vista está agora, atrás delas com suavidade */
-const cam = { livre: false, giro: 0, inc: 34, zoom: 1, vel: 0, g: 0, i: 0, z: 1, perto: 1 }, ZOOM = [.5, 1.45], INCLINA = [24, 66], GRAU = Math.PI / 180;
-const girando = () => cam.livre && !comodo && !arrumando;
+const cam = { livre: false, giro: 0, inc: 34, zoom: 1, sala: 1, vel: 0, g: 0, i: 0, z: 1, perto: 1 }, ZOOM = [.5, 1.45], INCLINA = [24, 66], GRAU = Math.PI / 180;
+const girando = () => cam.livre && !arrumando, zoomQuer = () => (!comodo ? cam.zoom : arrumando ? 1 : cam.sala); /* dentro das construções o zoom é outro: começa na sala inteira, que também é a vista de Arrumar */
 function girarCamera(dx, dy) { cam.giro -= dx * .0062; cam.inc = clamp(cam.inc + dy * .16, ...INCLINA); }
-function darZoom(k) { cam.zoom = clamp(cam.zoom * k, ...ZOOM); }
+function darZoom(k) { const n = comodo ? 'sala' : 'zoom'; cam[n] = clamp(cam[n] * k, ...ZOOM); }
+/* leva a vista para onde a pessoa pediu; "inc": a inclinação da câmera fixa */
+function seguirVista(dt, livre1, inc, ir) {
+  if (livre1 && !dedo && cam.vel) { cam.giro += cam.vel * dt; cam.vel *= Math.exp(-dt * 5); if (Math.abs(cam.vel) < .02 || semMovimento) cam.vel = 0; }
+  /* de volta à câmera fixa, a vista gira pelo lado mais curto */
+  if (!livre1) { const v = Math.round(cam.g / (Math.PI * 2)) * Math.PI * 2; cam.g -= v; cam.giro = Math.atan2(Math.sin(cam.giro), Math.cos(cam.giro)); if (!cam.livre) { cam.giro = 0; cam.inc = inc; } cam.vel = 0; } cam.g += ((livre1 ? cam.giro : 0) - cam.g) * ir(livre1 ? 18 : 6); cam.i += ((livre1 ? cam.inc : inc) - cam.i) * ir(livre1 ? 14 : 6); cam.z += (zoomQuer() - cam.z) * ir(12);
+}
 /* até onde a câmera livre pode se afastar sem entrar num morro, na cachoeira ou numa construção (1: a distância toda) */
 function recuo(D, a) {
   const px = Math.sin(cam.g) * Math.cos(a), pz = Math.cos(cam.g) * Math.cos(a), py = Math.sin(a), bate = k => { const x = cAlvo.x + px * D * k, y = cAlvo.y + py * D * k, z = cAlvo.z + pz * D * k; return y < H(x, z) + 1.4 || z < -36.5 && Math.abs(x) < 15 && y < 15 || san.items.some(i => i.placed && i.look && y < (ALTURA[i.kind] || 3) + 1.5 && Math.hypot(x - i.x, z - i.z) < S.defOf(i.kind).r + .6 && k > .5); };
@@ -130,11 +136,9 @@ const camera = new THREE.PerspectiveCamera(52, 1, 1, 400), espaco = { cima: 58, 
 function posicionarCamera(dt) {
   if (comodo) return camaraDoComodo(dt);
   const V = camera.aspect < .8 ? VISTA.pe : VISTA.deitada, P = estado, livre1 = girando(), ir = k => (primeira ? 1 : 1 - Math.exp(-dt * k)); afasta += ((arrumando ? 1.18 : MENOR) - afasta) * ir(5);
-  if (livre1 && !dedo && cam.vel) { cam.giro += cam.vel * dt; cam.vel *= Math.exp(-dt * 5); if (Math.abs(cam.vel) < .02 || semMovimento) cam.vel = 0; }
-  /* de volta à câmera fixa, a vista gira pelo lado mais curto */
-  if (!livre1) { const v = Math.round(cam.g / (Math.PI * 2)) * Math.PI * 2; cam.g -= v; cam.giro = Math.atan2(Math.sin(cam.giro), Math.cos(cam.giro)); if (!cam.livre) { cam.giro = 0; cam.inc = V.inc; } cam.vel = 0; } cam.g += ((livre1 ? cam.giro : 0) - cam.g) * ir(livre1 ? 18 : 6); cam.i += ((livre1 ? cam.inc : V.inc) - cam.i) * ir(livre1 ? 14 : 6); cam.z += (cam.zoom - cam.z) * ir(12);
+  const nova1 = primeira; seguirVista(dt, livre1, V.inc, ir);
   const inc = cam.i * GRAU, sg = Math.sin(cam.g), cg = Math.cos(cam.g), fr = VISTA.frente * Math.min(1, afasta * cam.z) * (livre1 ? .5 : 1); let D = V.dist * afasta * cam.z; cAlvo.lerp(_w.set(P.x - sg * fr, 1 + H(P.x, P.z) * .5, P.z - cg * fr), ir(6)); if (livre1) { const k = recuo(D, inc); cam.perto += (k - cam.perto) * ir(k < cam.perto ? 14 : 3); } else cam.perto += (1 - cam.perto) * ir(6); D *= cam.perto;
-  camera.fov = V.fov; camera.position.set(cAlvo.x + sg * Math.cos(inc) * D, cAlvo.y + Math.sin(inc) * D, cAlvo.z + cg * Math.cos(inc) * D); camera.lookAt(cAlvo); corte.value.set(P.x, P.z, camera.position.x, camera.position.z); corteK.value.set(corteK.value.x + ((livre1 ? 1 : 0) - corteK.value.x) * ir(6), Math.tan(inc)); if (corteK.value.x < .01) corteK.value.x = 0;
+  camera.fov = V.fov; camera.position.set(cAlvo.x + sg * Math.cos(inc) * D, cAlvo.y + Math.sin(inc) * D, cAlvo.z + cg * Math.cos(inc) * D); camera.lookAt(cAlvo); abrirVista(nova1 ? 0 : dt, livre1, P, camera.position);
   const al = clamp((espaco.baixo - espaco.cima) / 2 / innerHeight, 0, .24); sobeTela += (al - sobeTela) * (primeira ? 1 : 1 - Math.exp(-dt * 5)); camera.setViewOffset(innerWidth, innerHeight, -espaco.lado / 2, innerHeight * sobeTela, innerWidth, innerHeight); primeira = false; camera.updateMatrixWorld();
   _w.copy(heroi.position); _w.y += 1.5; _w.applyMatrix4(camera.matrixWorldInverse); verHeroi.value.set(_w.x, _w.y, _w.z, arrumando ? 0 : 1);
 }
@@ -144,7 +148,7 @@ function passo(dt) {
   if (heroi.userData.gesto > 0) { heroi.userData.gesto -= dt; const { J } = heroi.userData.pessoa, w = Math.min(1, heroi.userData.gesto * 3); J.bracoD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-1.25 + Math.sin(t * 9) * .16, 0, 0)), w); J.anteD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-.25, 0, 0)), w); J.tronco.rotation.x += .16 * w; }
   for (const c of coracoes) { if (c.v >= 1) { c.s.visible = false; continue; } c.v += dt * .62; c.s.visible = c.v > 0; if (c.v > 0) { c.s.position.set(c.p.x + Math.sin(t * 3 + c.k) * .18, c.p.y + c.v * 1.7, c.p.z); c.s.scale.setScalar(.62 * Math.min(1, c.v * 6)); c.s.material.opacity = 1 - smooth(.6, 1, c.v); } }
   if (mao) { moverMao(dt); mostrarMao(dt); } posicionarCamera(dt); rotulos(); particulas.passo(dt);
-  const adiante = comodo ? 0 : cam.g, c = _w.set(cAlvo.x - Math.sin(adiante) * (LEVE ? 3 : 6), 0, cAlvo.z - Math.cos(adiante) * (LEVE ? 3 : 6)), g = sombraMeia() * 2 / sombraPx() * 4; c.set(Math.round(c.x / g) * g, 0, Math.round(c.z / g) * g); sol.target.position.copy(c); sol.position.copy(c).addScaledVector(SOLDIR, 95);
+  const adiante = cam.g, c = _w.set(cAlvo.x - Math.sin(adiante) * (LEVE ? 3 : 6), 0, cAlvo.z - Math.cos(adiante) * (LEVE ? 3 : 6)), g = sombraMeia() * 2 / sombraPx() * 4; c.set(Math.round(c.x / g) * g, 0, Math.round(c.z / g) * g); sol.target.position.copy(c); sol.position.copy(c).addScaledVector(SOLDIR, 95);
 }
 
 /* --- arrumar: o que está na mão segue o dedo, com um círculo verde (cabe) ou vermelho (não cabe) --- */

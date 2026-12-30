@@ -119,7 +119,7 @@ function heroHtml(person) {
   const monster = def(person.profile.monster);
   return `<header class="hero" style="--ring:${ELEMENT_COLORS[monster.element]}"><div class="hero-pic"><img class="hero-art" src="./Assets/${esc(cardArt(person.profile).replace(/^\.\/Assets\//, ''))}" alt="${esc(monster.name)}"></div>
     <span class="hero-monster">${elementIcon(monster.element)} ${esc(monster.name)} ${person.profile.level ? `<small>Nível ${person.profile.level}</small>` : ''}</span>
-    <div class="hero-id"><div><h1>${nameHtml(person)}</h1><p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p></div></div></header>`;
+    <div class="hero-id"><div><h1>${nameHtml(person)}</h1>${person.hidden ? '' : `<p>${FLAME}<b>${person.streak}</b> ${person.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p>`}</div></div></header>`;
 }
 
 function personHtml(person) {
@@ -139,8 +139,8 @@ function personHtml(person) {
     : invite;
   return `<section class="friends">${back}
     ${heroHtml(person)}<div class="person-actions">${actions}</div>
-    ${personStatsHtml(person)}
-    ${friend ? `${duoHtml(person)}${friendBadgesHtml(person)}
+    ${person.hidden ? '' : personStatsHtml(person)}
+    ${friend ? `${duoHtml(person)}${person.hidden ? '' : friendBadgesHtml(person)}
     ${score.wins + score.losses ? `<h2>Duelos entre vocês</h2><div class="versus">${avatarHtml(myProfile())}<b>${score.wins}</b><span>×</span><b>${score.losses}</b>${avatarHtml(person.profile)}</div>` : ''}
     <h2>Amigos <small>${person.friendCount}</small></h2>${personFriendsHtml(person)}` : ''}
     ${remove}</section>`;

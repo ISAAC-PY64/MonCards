@@ -163,6 +163,9 @@ const store = {
   async addReport({ from, about, messages, now }: { from: string; about: string; messages: unknown; now: number }) {
     check(await admin.from('mc2_reports').insert({ reporter_id: from, reported_id: about, messages, created_at: new Date(now).toISOString() }));
   },
+  async devs(ids: string[]) {
+    return ids.length ? (check(await admin.from('mc2_dev').select('user_id').in('user_id', ids)) || []).map(row => row.user_id) : [];
+  },
   async isDev(userId: string) {
     return check(await admin.rpc('mc2_is_dev', { p_user: userId })) === true;
   },

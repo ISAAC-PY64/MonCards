@@ -199,7 +199,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query('select player from public.push_players($1)', [A]);
   ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);
-  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence', 'mc2_duos', 'mc2_live']) {
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence', 'mc2_duos', 'mc2_live', 'mc2_dev']) {
     await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
     await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
   }
@@ -208,6 +208,15 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   await expectError(`select public.mc2_live_end($1, $1, 1, $1)`, [A], /permission denied/, 'jogador não mexe no resultado do duelo');
   await expectError(`select public.mc2_is_dev($1)`, [A], /permission denied/, 'jogador não pergunta quem é desenvolvedor');
   await expectError(`select public.mc2_start_duo($1, $2, '2027-01-10', 3)`, [A, B], /permission denied/, 'jogador não ativa duplas direto');
+
+  // A conta de desenvolvedor é uma só, e ninguém vira desenvolvedor pelo navegador.
+  await expectError('insert into public.mc2_dev (user_id) values ($1)', [A], /permission denied/, 'jogador não se torna desenvolvedor');
+  await db.exec('reset role');
+  const devs = async () => (await db.query('select public.mc2_is_dev($1) as a, public.mc2_is_dev($2) as b', [A, B])).rows[0];
+  assert.deepEqual(await devs(), { a: false, b: false });
+  await db.query('insert into public.mc2_dev (user_id) values ($1)', [A]);
+  assert.deepEqual(await devs(), { a: true, b: false });
+  await expectError('insert into public.mc2_dev (user_id) values ($1)', [B], /duplicate key/, 'não existe segunda conta de desenvolvedor');
 
   // ---- como jogador B ----
   await as('authenticated', B);
