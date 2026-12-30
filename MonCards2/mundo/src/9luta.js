@@ -69,7 +69,7 @@ class Luta3D {
   fechar() {
     this.fechada = true; this.plantar(); for (const n of this.saiu) n.g.visible = true; for (const q of fxs) q.t = q.dur; fxPasso(0); fxPasso(0); fxs = []; tremor = 0; for (const l of this.vis) for (const v of l) { cena.remove(v.m.g); if (v.casco) cena.remove(v.casco); } if (this.pedras) [...this.pedras, this.aro].forEach(some);
     if (this.rival) { const g = this.rival; if (this.convidado) { mundo.remove(g.g); gente.splice(gente.indexOf(g), 1); } else { g.g.position.copy(this.volta[0]); g.g.rotation.y = this.volta[1]; g.ry0 = this.volta[2]; } }
-    const a = this.antes; heroi.scale.setScalar(a.heroi); heroi.userData.festa = 0; gente.forEach(g => g.g.scale.setScalar(1.5)); Object.assign(estado, { u: a.u, d: a.d, r: a.r, v: 0 }); camera.near = a.near; camera.updateProjectionMatrix(); marcasEl.style.visibility = ''; verHeroi.value.w = 1; if (companheiro) { companheiro.g.visible = true; companheiro.lag = null; } heroi.rotation.y = lado(estado.u, 0, estado.r).frente; primeira = true; luta = null; soltarPeles();
+    const a = this.antes; heroi.scale.setScalar(a.heroi); heroi.userData.festa = 0; gente.forEach(g => g.g.scale.setScalar(1.5 * (g.esc || 1))); Object.assign(estado, { u: a.u, d: a.d, r: a.r, v: 0 }); camera.near = a.near; camera.updateProjectionMatrix(); marcasEl.style.visibility = ''; verHeroi.value.w = 1; if (companheiro) { companheiro.g.visible = true; companheiro.lag = null; } heroi.rotation.y = lado(estado.u, 0, estado.r).frente; primeira = true; luta = null; soltarPeles();
   }
 }
 /* depois da luta, só ficam na memória as esculturas que o mapa ainda mostra (a próxima luta aproveita até 6) */

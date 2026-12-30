@@ -58,16 +58,23 @@ async function crossTo(view) {
   cover.setAttribute('aria-hidden', 'true');
   const [before, after] = [photoOf(from), photoOf(view)];
   if (before) cover.append(before);
-  if (before || after) $('#app').before(cover);
   try {
     const awake = Boolean(worldReady(view));
+    if (before || after || !awake) $('#app').before(cover);
+    // Enquanto o outro lugar carrega, o nome dele e três pontos mostram que o jogo não travou (pedido do dono). Só `transform` e
+    // `opacity`: continuam andando mesmo com o aparelho ocupado em montar o 3D. Um quadro antes, para já estarem na tela.
+    if (!awake) {
+      cover.insertAdjacentHTML('beforeend', `<div class="world-going"><b>${MonCardsI18n.tr(WORLD_NAMES[view])}</b><span><i></i><i></i><i></i></span></div>`);
+      await new Promise(done => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 120); });
+    }
     App.view = view;
     painted = '';
     render();
     if (!awake && after) {
-      cover.append(after);
+      cover.prepend(after);
+      if (before) cover.prepend(before);
       if (!calm()) after.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
-    } else if (!awake) cover.append(Object.assign(document.createElement('b'), { textContent: MonCardsI18n.tr(WORLD_NAMES[view]) }));
+    }
     const limit = performance.now() + 15000;
     do await new Promise(done => { setTimeout(done, 40); }); while (App.view === view && !worldReady(view) && performance.now() < limit);
     if (App.view === view && !calm()) await cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished;

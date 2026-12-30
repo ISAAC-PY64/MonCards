@@ -85,6 +85,6 @@ function cuidarDasAves(dt, t) {
   const quer = 5 + san.lands.length * 2; while (passarinhos.length < quer) { const a = novaAve(passarinhos.length); passarinhos.push(a); sumir(a, .5 + passarinhos.length * 1.3); }
   /* na volta, quem perdeu o lugar (algo foi mudado ou guardado) ou estava no ar chega voando de novo */
   if (avesFora) { avesFora = false; for (const a of passarinhos) if (a.lugar && !a.voo && aindaServe(a.lugar) && sossego(a.x, a.z) >= 0) a.g.visible = true; else sumir(a, rr(.3, 6)); }
-  for (const a of passarinhos) { if (!a.voo && !a.lugar) { if ((a.longe -= dt) <= 0) chegar(a); continue; } if (a.voo) voando(a, dt, t); else pousado(a, dt, t); a.g.position.set(a.x, a.y, a.z); const f = 1 - a.abre; for (const o of a.asas) { const s = Math.sign(o.scale.x); o.rotation.set(-1.3 * f, s * f * 1.42, s * (a.asa * a.abre - f * .28)); o.scale.set(s * (1 - f * .12), 1, 1 - f * .3); } }
+  for (const a of passarinhos) { if (!a.voo && !a.lugar) { if ((a.longe -= dt) <= 0) chegar(a); if (!a.voo) continue; /* sem isto, ele aparecia por um instante no centro, em cima do herói */ } if (a.voo) voando(a, dt, t); else pousado(a, dt, t); a.g.position.set(a.x, a.y, a.z); const f = 1 - a.abre; for (const o of a.asas) { const s = Math.sign(o.scale.x); o.rotation.set(-1.3 * f, s * f * 1.42, s * (a.asa * a.abre - f * .28)); o.scale.set(s * (1 - f * .12), 1, 1 - f * .3); } }
 }
 aves = cuidarDasAves;

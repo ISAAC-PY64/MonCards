@@ -1,11 +1,11 @@
 /* ===== 8c. MORADORES: gente, crianças e bichos que vivem na vila e na cidade =====
    Cada morador é uma malha só (corpo, contorno e rosto), com ossos. Para acrescentar um, chame
    pess(...) dentro de VIDA_VILA, VIDA_CIDADE, VIDA_BOSQUE ou VIDA_MONTANHA. Medidas: u = distância na estrada, d = lado (+ direita). */
-let povoar, povoPasso, povo = [];
+let povoar, povoPasso, povo = [], maisGente = {};
 {
 const chaoEm = (u, d) => { const P = lado(u, d); return V3(P.x, Math.max(H(P.x, P.z), Math.abs(d) < 3.4 ? pisar(u) : -99) + .04, P.z); };
 /* objeto solto feito de peças; "junto" põe direto no cenário, sem custo por quadro */
-function coisa(u, d, rot, s, f) { const g = new THREE.Group(), l = new Lote(); l.semRegiao = 1; const em = l.em(null); LV = .5; f((mat, ...a) => em(mat === M.luz ? mat : M.liso, ...a)); LV = LV0; l.fechar(g, contNpc0); g.position.copy(chaoEm(u, d)); g.rotation.y = rot; g.scale.setScalar(s); mundo.add(g); return g; }
+function coisa(u, d, rot, s, f) { const aj = AJ.gente('bicho', u, d); u = aj.u; d = aj.d; rot += aj.giro; s *= aj.a?.fora ? 0 : AJ.novo?.esc || aj.esc; const g = new THREE.Group(), l = new Lote(); l.semRegiao = 1; const em = l.em(null); LV = .5; f((mat, ...a) => em(mat === M.luz ? mat : M.liso, ...a)); LV = LV0; l.fechar(g, contNpc0); g.position.copy(chaoEm(u, d)); g.rotation.y = rot; g.scale.setScalar(s); mundo.add(g); AJ.itens.push(Object.assign(aj, { g, gente: 'bicho', novo: AJ.novo })); return g; }
 const contNpc0 = matContorno(.017, '#2c1a28');
 const virar = (g, alvo, k) => { g.rotation.y += Math.atan2(Math.sin(alvo - g.rotation.y), Math.cos(alvo - g.rotation.y)) * k; };
 /* pess(nome, u, d, giro, opções): nome em GENTE3D; giro 0 olha para a câmera, PI olha para longe dela. Parada, a pessoa faz o próprio ofício
@@ -17,14 +17,16 @@ const virar = (g, alvo, k) => { g.rotation.y += Math.atan2(Math.sin(alvo - g.rot
    para alguém voltar, tire o nome daqui. Quem ficou é quem tem fala ou faz par com um objeto. */
 const EM_CASA = [['MeninoLoiro', 'MeninoAzul', 'MeninaAmarelo', 'Mae', 'MeninoPescador', 'RapazFlores', 'Senhora', 'Vizinha', 'Rapaz'], ['MoradoraColina', 'MeninoPescador', 'Avo', 'Rapaz', 'RapazFlores', 'Carregador', 'Mae', 'MeninoLoiro', 'Senhora', 'MeninaAmarelo'], ['MeninoLoiro'], ['CarregadorCristais', 'VarredoraMontanha', 'MeninoLoiro']];
 function pess(nome, u, d, giro, o = {}) {
-  if (EM_CASA[REGIOES.indexOf(RG)]?.includes(nome)) { gastar(2); return {}; } if (nome === 'MocaMorena') o.faz = null; /* sem a vizinha do lado, ela não fala sozinha */
-  const g = criarPessoa(nome, { leve: true, trabalha: true, banco: !o.senta, depois: true }), crianca = nome.startsWith('Menin'); g.scale.setScalar(1.5); if (o.caminho) { d += px(u, o.caminho) - rx(u); } g.position.copy(chaoEm(u, d)); g.rotation.y = giro; mundo.add(g); const n = Object.assign({ g, u, d, crianca, ry: giro, v: 0, i: 0, para: rnd() * 2, perto: 0, f: rnd() * 5 }, o); povo.push(n); return n;
+  const aj = AJ.gente('pessoa:' + nome, u, d, o.caminho);
+  if (!AJ.novo && !aj.a?.volta && EM_CASA[REGIOES.indexOf(RG)]?.includes(nome)) { gastar(2); AJ.emCasa.push(Object.assign(aj, { nome })); return {}; }
+  if (aj.du !== undefined) { u = aj.u; d = aj.d; giro += aj.giro; if (o.rota) o.rota = o.rota.map(([a, b]) => [a + aj.du, b + aj.dd]); } if (nome === 'MocaMorena') o.faz = null; /* sem a vizinha do lado, ela não fala sozinha */
+  const g = criarPessoa(nome, { leve: true, trabalha: true, banco: !o.senta, depois: true }), crianca = nome.startsWith('Menin'); g.scale.setScalar(1.5 * (AJ.novo?.esc || aj.esc)); if (o.caminho) { d += px(u, o.caminho) - rx(u); } g.position.copy(chaoEm(u, d)); g.rotation.y = giro; mundo.add(g); const n = Object.assign({ g, u, d, crianca, ry: giro, v: 0, i: 0, para: rnd() * 2, perto: 0, f: rnd() * 5, fora: aj.a?.fora }, o); povo.push(n); AJ.itens.push(Object.assign(aj, { g, n, nome, gente: 'pessoa', novo: AJ.novo })); return n;
 }
 const bicho4 = (g, u, d, tick, raio) => { povo.push({ g, u, d, bicho: tick, f: rnd() * 6, raio }); return g; };
 povoPasso = function (dt, t) {
-  const h = heroi.position, longe = LEVE ? 34 : 46;
+  const h = heroi.position, longe = (LEVE ? 34 : 46) * (AJ.longe || 1);
   for (const n of povo) {
-    const g = n.g, vis = Math.abs(n.u - estado.u - 5) < longe; g.visible = vis; if (!vis) continue; if (n.bicho) { n.bicho(g, t + n.f, dt, n); continue; }
+    const g = n.g, vis = !n.fora && Math.abs(n.u - estado.u - 5) < longe; g.visible = vis; if (!vis) continue; if (n.bicho) { n.bicho(g, t + n.f, dt, n); continue; }
     let av = 0; const dh = Math.hypot(g.position.x - h.x, g.position.z - h.z);
     if (n.rota) { const [ru, rd] = n.rota[n.i], A = chaoEm(ru, rd), dx = A.x - g.position.x, dz = A.z - g.position.z, q = Math.hypot(dx, dz); if (n.para > 0) { n.para -= dt; } else if (q < .25) { n.i = (n.i + 1) % n.rota.length; n.para = n.espera ? n.espera * rr(.6, 1.4) : 0; } else { const freia = !(n.vel > 3) && dh < 2.4 && (dx * (h.x - g.position.x) + dz * (h.z - g.position.z)) > 0; if (!freia) { const s = Math.min(q, (n.vel || 1.7) * dt); g.position.x += dx / q * s; g.position.z += dz / q * s; const uu = -g.position.z, y = Math.max(H(g.position.x, g.position.z), Math.abs(g.position.x - rx(uu)) < 3.4 ? pisar(uu) : -99) + .04; g.position.y += (y - g.position.y) * Math.min(1, dt * 12); n.u = uu; av = 1; } virar(g, Math.atan2(dx, dz), 1 - Math.exp(-dt * 8)); } }
     n.v += (av - n.v) * (1 - Math.exp(-dt * 8)); const falando = conversa.quem === n && n.v < .3 && !n.senta;
@@ -55,7 +57,7 @@ const VIDA_VILA = async () => {
   await folga(); // pega-pega, com o cachorro atrás
   const volta = [[181.5, -4.5], [183.4, -7], [181, -9.5], [178, -9], [176.4, -6], [178.2, -3.8]];
   [['MeninoRuivo', 0], ['MeninoAzul', 5], ['MeninaAmarelo', 4]].forEach(([nome, i]) => { pess(nome, ...volta[i], 0, { diz: i ? undefined : 'correndo', rota: volta, vel: 4.1, para: 0, i }); });
-  { const g = cao(178, -9, 0, '#c98a4a'); let i = 4; bicho4(g, 179, -6.5, (g, t, dt) => { const A = chaoEm(...volta[i]), dx = A.x - g.position.x, dz = A.z - g.position.z, q = Math.hypot(dx, dz); if (q < .4) i = (i + 1) % volta.length; g.position.x += dx / q * 4.1 * dt; g.position.z += dz / q * 4.1 * dt; g.position.y = A.y + Math.abs(Math.sin(t * 11)) * .22; g.rotation.x = Math.sin(t * 11) * .16; virar(g, Math.atan2(dx, dz), Math.min(1, dt * 9)); }); }
+  { const g = cao(178, -9, 0, '#c98a4a'); AJ.itens.at(-1).preso = 1; let i = 4; bicho4(g, 179, -6.5, (g, t, dt) => { const A = chaoEm(...volta[i]), dx = A.x - g.position.x, dz = A.z - g.position.z, q = Math.hypot(dx, dz); if (q < .4) i = (i + 1) % volta.length; g.position.x += dx / q * 4.1 * dt; g.position.z += dz / q * 4.1 * dt; g.position.y = A.y + Math.abs(Math.sin(t * 11)) * .22; g.rotation.x = Math.sin(t * 11) * .16; virar(g, Math.atan2(dx, dz), Math.min(1, dt * 9)); }); }
   await folga(); // feira
   pess('FeiranteChapeu', 189.6, 4.2, -1, { diz: 'feirante', acena: 1 });
   pess('Mae', 191.8, 3.8, 1.35); pess('MeninoPescador', 192.6, 2.7, 1.2, { acao: 'comemorar' });
@@ -129,7 +131,7 @@ const VIDA_MONTANHA = async () => {
   // vila dos mineiros: ferreiro, bola e a rua
   { const q = lado(1078, 11.2), faisca = () => { if (Math.abs(1078 - estado.u) < 26) jorro(V3(q.x, H(q.x, q.z) + 1.7, q.z), 7, ['#ffd23a', '#ff8a2e'], 3, { tam: .055, vida: .4 }); }; pess('Ferreiro', 1079.4, 11.4, PI + .9, { diz: 'ferreiro', faz: (t, n) => { const k = (n.g.userData.pessoa.tempo() * .78) % 1; if (k > .66 && n.k <= .66) faisca(); n.k = k; } }); }
   const a = pess('MeninoRuivo', 1086.5, -5.4, 0, { diz: 'bola', f: 0, faz: (t, n) => { n.acao = Math.sin(t) > .2 ? 'comemorar' : 'parado'; } }), b = pess('MeninaRosa', 1082.6, -5.8, PI, { f: 0, faz: (t, n) => { n.acao = Math.sin(t) < -.2 ? 'comemorar' : 'parado'; } });
-  bicho4(coisa(1084, -5.6, 0, 1.3, p => p(0, bola(.15, 12), 0, 0, 0, '#d9433c')), 1084, -5.6, (g, t) => { const w = Math.sin(t * 1), A = a.g.position, B = b.g.position, k = w * .5 + .5; g.position.set(mix(A.x, B.x, k), mix(A.y, B.y, k) + 1.3 + Math.cos(t * 1) ** 2 * 1.5, mix(A.z, B.z, k)); g.rotation.x = t * 5; }).f = 0; await folga();
+  bicho4(coisa(1084, -5.6, 0, 1.3, p => p(0, bola(.15, 12), 0, 0, 0, '#d9433c')), 1084, -5.6, (g, t) => { const w = Math.sin(t * 1), A = a.g.position, B = b.g.position, k = w * .5 + .5; g.position.set(mix(A.x, B.x, k), mix(A.y, B.y, k) + 1.3 + Math.cos(t * 1) ** 2 * 1.5, mix(A.z, B.z, k)); g.rotation.x = t * 5; }).f = 0; AJ.itens.at(-1).preso = 1; await folga();
   pess('VarredoraMontanha', 1067, 6.6, -1, { diz: 'moradora' });
   pess('CarregadorCristais', 1058, 2.5, 0, { rota: [[1096, 2.6], [1058, 2.5]], vel: 1.7, espera: 3 }); galinha(1070, 8.6); galinha(1071.4, 7.6, '#8a5a3c'); await folga();
   // mineiros na boca de cada mina
@@ -143,5 +145,6 @@ const VIDA_MONTANHA = async () => {
 };
 /* filho de mãos dadas: segue ao lado da mãe */
 const povoPasso0 = povoPasso; povoPasso = function (dt, t) { for (const n of povo) if (n.segue) { const q = n.segue.g, a = q.rotation.y, P = V3(q.position.x - Math.cos(a) * 1.25, q.position.y, q.position.z + Math.sin(a) * 1.25); n.g.position.lerp(P, Math.min(1, dt * 7)); n.u = n.segue.u; n.rota = null; n.v = n.segue.v; virar(n.g, a, Math.min(1, dt * 7)); } povoPasso0(dt, t); for (const n of povo) if (n.segue) n.v = n.segue.v; };
-povoar = async function (k) { povo = []; await [VIDA_VILA, VIDA_CIDADE, VIDA_BOSQUE, VIDA_MONTANHA][k](); }
+povoar = async function (k) { povo = []; await [VIDA_VILA, VIDA_CIDADE, VIDA_BOSQUE, VIDA_MONTANHA][k](); AJ.povoar(); }
+maisGente = { pess, galinha: (u, d) => galinha(u, d), gato: (u, d, g) => gato(u, d, g, '#e0a050'), coelho: (u, d) => coelho(u, d), veado: (u, d, g) => veado(u, d, g), cabra: (u, d, g) => cabra(u, d, g), pombo: (u, d) => pombo(u, d) };
 }

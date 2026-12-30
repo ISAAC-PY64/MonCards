@@ -17,7 +17,7 @@ function moinho(u, d, s = 1) {
   q.fechar(pas, contMundo); const h = new THREE.Group(); h.applyMatrix4(B.clone().multiply(base(0, 8.7, 2.85, 0))); h.add(pas); mundo.add(h); animar.push(t => pas.rotation.z = -t * .55);
 }
 function sinal(u, d, l, r) { const p = at(u, d, r); p(M.tabua, cil(.09, .12, 2.7, 8), 0, 1.3, 0, madeira); l.forEach((c, i) => { const s = i % 2 ? -1 : 1, f = new THREE.Shape(); f.moveTo(-.55, -.17); f.lineTo(.5, -.17); f.lineTo(.75, 0); f.lineTo(.5, .17); f.lineTo(-.55, .17); p(M.tabua, new THREE.ExtrudeGeometry(f, { depth: .08, bevelEnabled: false }), s * .2, 2.35 - i * .44, s > 0 ? .08 : .16, c, [0, s > 0 ? 0 : Math.PI, rr(-.06, .06)]); }); p(M.facetado, rocha(.3, u), .2, .05, .1); }
-const poste = (u, d, r) => { const p = at(u, d, r); p(M.tabua, cil(.08, .11, 3, 8), 0, 1.45, 0, madEsc); p(M.tabua, caixa(.1, .1, .7), 0, 2.85, .3, madEsc); lampada(p, 0, 2.5, .58, 1.4); };
+let poste = (u, d, r) => { const p = at(u, d, r); p(M.tabua, cil(.08, .11, 3, 8), 0, 1.45, 0, madEsc); p(M.tabua, caixa(.1, .1, .7), 0, 2.85, .3, madEsc); lampada(p, 0, 2.5, .58, 1.4); };
 function cogumelos(u, d, s) { const P = lado(u, d), p = L.em(base(P.x, H(P.x, P.z), P.z, rnd() * 6, s)); for (const [x, z, k] of [[0, 0, 1], [.5, .25, .6], [-.42, .3, .5], [.15, .5, .36]]) { p(M.liso, torno([[0, 0], [.17, 0], [.12, .3], [.13, .6], [0, .62]], 10), x, 0, z, '#fff4dc', null, k); p(M.liso, torno([[0, .98], [.22, .93], [.42, .76], [.5, .56], [.44, .5], [.12, .56]], 14), x, 0, z, '#e2352c', null, k); for (let i = 0; i < 8; i++) { const a = i * 2.4, r = i ? .2 + (i % 3) * .09 : 0; p(M.liso, bola(.062, 6), x + Math.cos(a) * r * k, (.95 - r * r * 1.5) * k, z + Math.sin(a) * r * k, '#fffaf0', null, [k, k * .6, k]); } } bloquear(P.x, P.z, .8 * s); }
 function cristal(p, x, y, z, s, c, r = [0, 0, 0]) { p(M.facetado, new THREE.ConeGeometry(.3, .7, 6), x, y + .85 * s, z, c, r, s); p(M.facetado, cil(.3, .22, 1, 6), x, y, z, c, r, s); }
 function cachoeira(X, Z, yb, lad = 1) {
@@ -84,15 +84,15 @@ await folga();
 /* vila */
 for (const [u, d, o] of [[160, 11, { h2: 2.5 }], [163, -11.5, { telha: '#c9552f', w: 6 }], [173, 11.4, { h2: 0, h1: 2.8, w: 6, rh: 3.2, telha: '#e88645' }], [177, 25, { giro: .3 }], [170, -25, { giro: -.2 }], [212, 11.5, { telha: '#d65f34', w: 5.6 }], [222, 12, { h2: 0, rh: 3.3, w: 6 }], [215, -11.6, { telha: '#e0703a' }], [226, -12, { h2: 0, rh: 3.1, w: 5.8, telha: '#e88645' }], [204, 27, { giro: -.3 }], [222, -27, {}], [156, -28, { h2: 0 }]]) { await folga(); casa(u, d, o); }
 await folga();
-{ // praça e fonte
+{ const F0 = lado(192, -10.5); peca('Fonte da praça', F0.x, F0.z, () => {
   const F = lado(192, -10.5); remendo(F.x, F.z, 21, 21, 0, matDecalque(txPraca), .055, 14, 14); bloquear(F.x, F.z, 9.5); const y = H(F.x, F.z), p = L.em(base(F.x, y, F.z));
   p(M.pedra, cil(3.1, 3.3, .35, 24), 0, .17, 0, '#dcd2c2'); p(M.pedra, torno([[2.3, .3], [2.9, .3], [2.95, .85], [2.75, .95], [2.5, .95], [2.45, .4]], 28), 0, 0, 0, '#e8dfcf'); p(M.pedra, torno([[0, .3], [.55, .3], [.4, .6], [.3, 1.3], [.36, 1.5], [1.4, 1.75], [1.5, 1.95], [1.35, 1.95], [.4, 1.7], [.25, 2.1], [.24, 2.5], [.7, 2.7], [.76, 2.85], [.62, 2.85], [.16, 2.7], [.1, 3.1], [0, 3.1]], 22), 0, 0, 0, '#ece3d3'); p(M.liso, bola(.22, 12), 0, 3.25, 0, '#f2bd45');
   const ag = (r, h) => { const g = new THREE.CircleGeometry(r, 28); g.rotateX(-Math.PI / 2); g.setAttribute('margem', new THREE.Float32BufferAttribute([1, ...Array(29).fill(.1)], 1)); const mt = matAgua('#37b9e8', '#7be6f2', [.3, .3]); aguas.push(mt); const m = new THREE.Mesh(g, mt); m.position.set(F.x, y + h, F.z); mundo.add(m); }; ag(2.55, .74); ag(1.42, 1.9); ag(.66, 2.8);
   const mj = new THREE.MeshBasicMaterial({ color: '#d5f7ff', transparent: true, opacity: .75 }), jato = []; for (let c = 0; c < 2; c++) for (let i = 0; i < (c ? 8 : 6); i++) { const a = i / (c ? 8 : 6) * 6.283, r = c ? 1.45 : .7, h = c ? 1.95 : 2.85, dr = c ? .75 : .55, m = new THREE.Mesh(tubo([[Math.cos(a) * r, h, Math.sin(a) * r], [Math.cos(a) * (r + dr * .6), h - .05, Math.sin(a) * (r + dr * .6)], [Math.cos(a) * (r + dr), c ? .74 : 1.9, Math.sin(a) * (r + dr)]], t => .035 + t * .035, 8, 6), mj); m.position.set(F.x, y, F.z); mundo.add(m); jato.push(m); } animar.push(t => mj.opacity = .7 + .14 * Math.sin(t * 9));
   for (let i = 0; i < 4; i++) { const a = .78 + i * 1.57, b = L.em(base(F.x + Math.cos(a) * 5.4, y, F.z + Math.sin(a) * 5.4, -a + Math.PI / 2 + Math.PI)); b(M.tabua, caixa(1.9, .1, .5), 0, .5, 0, '#c58c52'); for (const h of [.8, 1.05]) b(M.tabua, caixa(1.9, .17, .08), 0, h, -.27, '#b57f4c', [-.12, 0, 0]); for (const s of [-.7, .7]) { b(M.pedra, caixa(.22, .5, .45), s, .25, 0, cinza); b(M.tabua, caixa(.1, .75, .08), s, .8, -.31, madEsc, [-.12, 0, 0]); } }
-}
+}); }
 await folga();
-{ // igreja
+{ const I0 = lado(192, -29); peca('Igreja', I0.x, I0.z, () => {
   const P = lado(192, -29), a = olharEstrada(192, -29), y = H(P.x, P.z), B = base(P.x, y, P.z, a), p = L.em(B); bloquear(P.x, P.z, 11); bloquear(P.x, P.z + 2, 11);
   p(M.pedra, caixa(7, 6.4, 13), 0, 3, -2, '#f2e9d8'); const f = telhado(p, 7, 13, 4.4, 6.2, '#d65f34', .5, -2), sh = new THREE.Shape(); sh.moveTo(-3.5, 0); sh.lineTo(3.5, 0); for (let i = 6; i >= -6; i--) sh.lineTo(i / 6 * 3.5, Math.max(0, f(i / 6 * 3.5))); const eg = new THREE.ExtrudeGeometry(sh, { depth: 12.96, bevelEnabled: false }); p(M.pedra, eg, 0, 6.2, -8.48, '#f2e9d8');
   p(M.pedra, caixa(4.2, 13, 4.2), 0, 6.3, 5.4, '#f7eedd'); for (const h of [.4, 6.6, 12.6]) p(M.pedra, caixa(4.7, .4, 4.7), 0, h, 5.4, '#cfc4b2'); for (const s of [-1, 1]) for (const t of [-1, 1]) p(M.pedra, caixa(.7, 12.4, .7), s * 2.05, 6.2, 5.4 + t * 2.05, '#dfd4c1');
@@ -100,7 +100,7 @@ await folga();
   porta(p, 0, 7.5, 1.8, 3.2, '#8f5630'); { const g = new THREE.CircleGeometry(.95, 24); p(M.vidro, g, 0, 5.1, 7.58, '#bfe6ff'); p(M.liso, new THREE.TorusGeometry(.98, .13, 8, 24), 0, 5.1, 7.58, '#cfc4b2'); }
   for (const [x, z, r] of [[0, 7.53, 0], [2.13, 5.4, Math.PI / 2], [-2.13, 5.4, -Math.PI / 2]]) { p(M.liso, caixa(1.3, 2.4, .06), x, 10.2, z, '#54424f', [0, r, 0]); p(M.liso, new THREE.TorusGeometry(.65, .13, 6, 14, Math.PI), x, 11.2, z, '#cfc4b2', [0, r, 0]); } p(M.liso, torno([[0, .8], [.2, .78], [.3, .3], [.5, 0], [.44, -.02], [0, .1]], 14), 0, 9.7, 6.9, '#f2bd45');
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { janela(p, s * 3.52, 3.4, -7 + i * 2.8, s * Math.PI / 2, .9, 2.2, false, null); p(M.pedra, caixa(.7, 4.6, .6), s * 3.7, 2.3, -8.3 + i * 2.8, '#dccfbb'); }
-}
+}); }
 await folga();
 { // feira
   const listras = (c) => { const g = new THREE.PlaneGeometry(3.2, 2.3, 8, 4), p = g.attributes.position, k = []; for (let i = 0; i < p.count; i++) p.setZ(i, -Math.pow(Math.abs(p.getY(i)) / 1.15, 2) * .35); const h = g.toNonIndexed(), uv = h.attributes.uv; for (let i = 0; i < uv.count; i += 6) { const m = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2) + uv.getX(i + 3) + uv.getX(i + 4) + uv.getX(i + 5)) / 6, q = C(Math.floor(m * 8) % 2 ? '#fff6e6' : c); for (let j = 0; j < 6; j++) k.push(q.r, q.g, q.b); } h.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); h.computeVertexNormals(); return h; };
@@ -119,12 +119,12 @@ await folga();
 }
 await folga();
 /* bosque: acampamento, cogumelos */
-{
+{ const A0 = lado(338, -9); peca('Acampamento', A0.x, A0.z, () => {
   const P = lado(338, -9), y = H(P.x, P.z), p = L.em(base(P.x, y, P.z, .4)); bloquear(P.x, P.z, 5.5); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; p(M.facetado, rocha(.27, i * 3, '#b8b2a8'), Math.cos(a) * .85, .08, Math.sin(a) * .85); } for (let i = 0; i < 5; i++) p(M.tabua, cil(.09, .11, 1.3, 7), Math.cos(i * 1.257) * .25, .3, Math.sin(i * 1.257) * .25, '#7a4a2b', [Math.cos(i * 1.257 + 1.57) * -.0 + Math.sin(i * 1.257) * -.85, 0, Math.cos(i * 1.257) * .85]);
   for (const [a, l] of [[.6, 2], [2.7, 1.8]]) p(M.tabua, cil(.26, .28, l, 10), Math.cos(a) * 2.3, .25, Math.sin(a) * 2.3, '#8a5a38', [Math.PI / 2, 0, a]); const tenda = new THREE.BufferGeometry(); tenda.setAttribute('position', new THREE.Float32BufferAttribute([-1.6, 0, 1.6, 0, 2.2, 1.6, 0, 2.2, -1.6, -1.6, 0, 1.6, 0, 2.2, -1.6, -1.6, 0, -1.6, 1.6, 0, 1.6, 0, 2.2, -1.6, 0, 2.2, 1.6, 1.6, 0, 1.6, 1.6, 0, -1.6, 0, 2.2, -1.6, -1.6, 0, -1.6, 0, 2.2, -1.6, 1.6, 0, -1.6], 3)); tenda.computeVertexNormals(); p(M.pano, tenda, -3.6, 0, -1.8, '#e2c186', [0, .9, 0]); p(M.tabua, cil(.05, .05, 3.6, 6), -3.6, 2.22, -1.8, madeira, [Math.PI / 2, 0, -.9]);
   const mf = new THREE.MeshBasicMaterial({ map: tela(128, 192, (g, w, h) => { const l = [['#ff7a1f', 1], ['#ffb52e', .7], ['#fff3a8', .42]]; for (const [c, k] of l) { g.fillStyle = c; g.beginPath(); g.moveTo(64, 188 - 178 * k); g.bezierCurveTo(64 + 70 * k, 188 - 90 * k, 64 + 62 * k, 188, 64, 188); g.bezierCurveTo(64 - 62 * k, 188, 64 - 64 * k, 188 - 96 * k, 64, 188 - 178 * k); g.fill(); } }, false), transparent: true, depthWrite: false, side: THREE.DoubleSide }), fs = []; for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.5), mf); m.position.set(P.x, y + .95, P.z); m.rotation.y = i * 1.05; mundo.add(m); fs.push(m); } animar.push(t => fs.forEach((m, i) => { m.scale.set(1 + .12 * Math.sin(t * 9 + i * 2), 1 + .16 * Math.sin(t * 7 + i), 1); m.position.y = y + .3 + .68 * m.scale.y; }));
   const lz = new THREE.PointLight('#ffa24a', 14, 10, 1.6); lz.position.set(P.x, y + 1.2, P.z); mundo.add(lz); fumaca.push(V3(P.x, y + 1.8, P.z));
-}
+}); }
 
 for (const [u, d, s] of [[303, 4.4, 1], [312, -4.6, .8], [322, 4.8, 1.5], [329, -4.4, .7], [350, 4.2, 1], [358, -5, 1.4], [366, 4.6, .8], [374, -4.4, 1]]) cogumelos(u, d, s);
 /* ruínas, cachoeira e arco do cristal */

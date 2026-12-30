@@ -6,6 +6,7 @@
     "sync": "node scripts/sync-shared.mjs",
     "balance": "node scripts/balance.mjs",
     "mc2": "node scripts/mc2-dev.mjs",
+    "editor": "node scripts/editor/servidor.mjs --abrir",
     "mc2:balance": "node scripts/mc2-balance.mjs"
   },
   "devDependencies": {

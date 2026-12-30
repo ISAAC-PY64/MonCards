@@ -503,6 +503,7 @@ function setFocusMinutes(value) {
   $('#focusDialFill').style.strokeDashoffset = 100 - minutes / DIAL.max * 100;
   $('#focusDialValue').textContent = minutes;
   $('#focusMinutes').value = minutes;
+  $('#focusGain').innerHTML = focusGainHtml();
   $('#focusMinutes').setAttribute('aria-valuetext', formatDuration(minutes));
 }
 
@@ -517,10 +518,11 @@ function dragFocusDial(event, start = false) {
   setFocusMinutes(crossed ? (App.minutes > DIAL.max / 2 ? DIAL.max : DIAL.min) : position);
 }
 
-// Só o cronômetro e o botão (pedido do dono). O resto do dia fica atrás do botão do canto.
+// O cronômetro, o que o tempo escolhido dá e o botão (pedidos do dono). O resto do dia fica atrás do botão do canto.
 const startFocusHtml = () => `<section class="start-focus"><h1 class="sr-only">Focar</h1>
     <button class="today-button" type="button" data-go="hoje" aria-label="Hoje e missões">${icon('list')}</button>
     ${focusDialHtml()}
+    <p class="focus-gain" id="focusGain">${focusGainHtml()}</p>
     <button class="btn gold big" type="button" data-act="start-focus">Começar</button>${ended.saved ? `<p class="offline-note" role="status">Sem conexão: ${ended.saved.minutes} min de foco esperando para entrar.</p>` : ''}</section>`;
 
 function todaySheet() {
@@ -530,7 +532,6 @@ function todaySheet() {
   return `${closeButton}<header class="sheet-head"><h2>Hoje</h2></header><p><b>${formatDuration(today)}</b> de foco</p>${left > 0 ? `<p>Faltam ${left} min para a sequência de hoje.</p>` : ''}
     ${nextPrizeHtml()}
     ${missionsHtml()}
-    <h3>Um foco de ${formatDuration(App.minutes)} dá</h3><p class="focus-gain">${focusGainHtml()}</p>
     <p class="muted">Agora, cada ${N.energy.pointsPerEnergy / tier.points} minutos dão 1 de energia. Ela vem mais devagar conforme o foco do dia aumenta.</p>`;
 }
 

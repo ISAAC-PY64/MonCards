@@ -9,7 +9,7 @@ function criarPessoa(nome, op = {}) {
 }
 /* Quem mora longe (op.depois) ganha corpo aos poucos, o mais perto primeiro: a Jornada abre sem esperar por quem ainda não aparece.
    nascer(alcance) faz um só, se houver alguém a essa distância, e diz se fez; nascerPerto faz todos os que já vão aparecer */
-function nascer(alcance) { let q = null, md = alcance; for (const l of [gente, povo]) for (const n of l) if (n.g.userData.nasce && !n.g.userData.pessoa) { const d = Math.abs(n.u - estado.u - 5); if (d < md) { md = d; q = n; } } if (q) q.g.userData.nasce(); return !!q; }
+function nascer(alcance) { let q = null, md = alcance; for (const l of [gente, povo]) for (const n of l) if (!n.fora && n.g.userData.nasce && !n.g.userData.pessoa) { const d = Math.abs(n.u - estado.u - 5); if (d < md) { md = d; q = n; } } if (q) q.g.userData.nasce(); return !!q; }
 async function nascerPerto() { while (nascer(48)) await folga(); }
 /* anda, corre ou para, com o passo no ritmo do chão. v: metros por segundo. Devolve a passada (cada PI, um pé no chão) */
 function passada(g, dt, t, v) { g.userData.nasce?.(); const p = g.userData.pessoa, s = g.scale.x * (p.b.dimensao || 1), corre = v > 2.2 * s ? 1 : 0; p.vel = v / s; return g.userData.anim(dt, t, v < .3 ? 0 : Math.max(.6, v / ((corre ? 4 : 1.5) * s)), corre); }
