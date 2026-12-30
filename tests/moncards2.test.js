@@ -281,6 +281,84 @@ test('MonCards2, servidor: amigos do MonCards aparecem sozinhos; torcida e duelo
   assert.deepEqual(seen, { wins: result.score.losses, losses: result.score.wins }, 'o placar é o mesmo dos dois lados');
 });
 
+test('MonCards2, servidor: duelo ao vivo só entre amigos, com convite aceito, e placar só quando os dois concordam', async () => {
+  const w = world(['ana', 'bia', 'caio']);
+  w.friends('ana', 'bia');
+  for (const name of ['ana', 'bia', 'caio']) await w.begin(name);
+  const uuid = n => `00000000-0000-4000-8000-00000000000${n}`;
+  let next = 0; const sent = [];
+  const act = (who, action, payload) => Server.handleAction(w.store, who, action, payload, { now: w.now, data, uuid: () => uuid(++next), randomInt: () => 0, notify: event => sent.push([event.kind, event.userId]) });
+  const before = JSON.stringify(w.store.db.states);
+  await assert.rejects(act('ana', 'live.invite', { username: 'caio', mode: 'equipe' }), /precisam ser amigos/);
+  await assert.rejects(act('ana', 'live.invite', { username: 'bia', mode: 'outro' }), /Modo desconhecido/);
+  const { result: { id }, live } = await act('ana', 'live.invite', { username: 'bia', mode: 'cristais' });
+  assert.deepEqual(live.mine, { id }, 'esperando a resposta');
+  assert.deepEqual((await act('bia', 'live.check')).live.invites, [{ id, mode: 'cristais', friend: { username: 'ana', displayName: 'ANA' } }]);
+  assert.deepEqual((await act('caio', 'live.check')).live, { invites: [], mine: null }, 'quem está de fora não vê nada');
+  await assert.rejects(act('caio', 'live.answer', { id, accept: true }), /não vale mais/);
+  await assert.rejects(act('ana', 'live.answer', { id, accept: true }), /não vale mais/, 'ninguém aceita o próprio convite');
+  await assert.rejects(act('bia', 'live.invite', { username: 'ana', mode: 'equipe' }), /já chamou você/);
+  const { fight } = (await act('bia', 'live.answer', { id, accept: true })).result;
+  assert.deepEqual([fight.id, fight.host, fight.teams], [id, false, [['Ignis'], ['Ignis']]]);
+  assert.deepEqual((await act('bia', 'live.answer', { id, accept: true })).result.fight, fight, 'a resposta repetida devolve a mesma luta');
+  assert.equal((await act('ana', 'live.check')).live.mine.fight.host, true);
+  // O placar só muda quando os dois contam a mesma coisa, e uma vez por luta.
+  const end = async (who, round, won) => (await act(who, 'live.end', { id, round, won })).result.counted;
+  assert.deepEqual([await end('ana', 1, true), await end('bia', 1, true)], [false, false], 'os dois dizem que venceram: não conta');
+  assert.equal(await end('bia', 1, false), true);
+  assert.equal(await end('ana', 1, true), false, 'a mesma luta não conta de novo');
+  assert.equal(await end('caio', 2, true), false);
+  assert.deepEqual([await end('ana', 2, false), await end('bia', 2, true)], [false, true], 'a revanche conta');
+  assert.deepEqual((await act('ana', 'social')).social.duels.bia, { wins: 1, losses: 1 });
+  assert.equal(JSON.stringify(w.store.db.states), before, 'o duelo não muda o progresso de ninguém');
+  // Convite vencido, cancelado e recusado.
+  const again = (await act('ana', 'live.invite', { username: 'bia', mode: 'cadeia' })).result.id;
+  assert.deepEqual(sent, [['live', 'bia']], 'convidar de novo em seguida não manda outro aviso');
+  w.now += (N.live.waitSeconds + 1) * 1000;
+  assert.deepEqual((await act('bia', 'live.check')).live.invites, []);
+  await assert.rejects(act('bia', 'live.answer', { id: again, accept: true }), /não vale mais/);
+  const third = (await act('ana', 'live.invite', { username: 'bia', mode: 'cadeia' })).result.id;
+  await act('bia', 'live.cancel', { id: third });
+  assert.equal((await act('bia', 'live.check')).live.invites.length, 1, 'só quem convidou cancela');
+  await act('bia', 'live.answer', { id: third, accept: false });
+  assert.equal((await act('ana', 'live.check')).live.mine, null);
+  const solo = (await act('ana', 'live.solo', { username: 'bia', mode: 'equipe' })).result.fight;
+  assert.deepEqual([solo.id, solo.teams.map(team => team.length)], [null, [1, 1]]);
+  await assert.rejects(act('ana', 'live.solo', { username: 'caio', mode: 'equipe' }), /precisam ser amigos/);
+});
+
+test('MonCards2, servidor: as ferramentas de teste só valem na conta de desenvolvedor, e só para ela', async () => {
+  const w = world(['ana', 'bia']);
+  for (const name of ['ana', 'bia']) await w.begin(name);
+  w.store.db.devs = ['ana'];
+  const load = who => w.act(who, 'load', { timeZone: 'America/Sao_Paulo' });
+  assert.deepEqual([(await load('ana')).dev, 'dev' in await load('bia')], [true, false]);
+  const other = JSON.stringify(w.store.db.states.bia);
+  const { state } = await load('ana');
+  const saved = await w.act('ana', 'dev.put', { state: { ...state, gold: 999 } });
+  assert.equal(saved.state.gold, 999);
+  assert.equal((await load('ana')).state.gold, 999);
+  await assert.rejects(w.act('bia', 'dev.put', { state: { ...state, gold: 999 } }), /Ação desconhecida/);
+  assert.equal(JSON.stringify(w.store.db.states.bia), other);
+  await assert.rejects(w.act('ana', 'dev.put', { state: 'x' }), /Pedido inválido/);
+  // O e-mail do dono não pode ficar escrito no código, que é público.
+  const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20270105000000_moncards2_desenvolvedor.sql'), 'utf8');
+  assert.doesNotMatch(migration, /@\w+\.com/);
+});
+
+test('MonCards2, duelo: todo monstro tem status, golpe especial e poder próprios do duelo', () => {
+  const root = path.join(__dirname, '../MonCards2/mundo/src');
+  const [fighter, motor, modes] = ['d2lutador', 'd3motor', 'd4modos'].map(name => fs.readFileSync(path.join(root, `${name}.js`), 'utf8'));
+  for (const monster of data.monsters) {
+    const key = new RegExp(`(?<![\\p{L}])'?${monster.id}'?: `, 'u');
+    assert.match(fighter.slice(fighter.indexOf('BT.STATUS'), fighter.indexOf('BT.PAPEIS')), key, monster.id);
+    assert.match(motor.slice(motor.indexOf('BT.GOLPES'), motor.indexOf('BT.textoGolpe')), key, monster.id);
+    assert.ok(fighter.includes(`  ${monster.ability.type}: {`) || fighter.includes(` ${monster.ability.type}: {`), monster.ability.type);
+    assert.match(fighter.slice(fighter.indexOf('BT.PAPEIS')), new RegExp(`'?${monster.role}'?: '`), monster.role);
+  }
+  for (const mode of N.live.modes) assert.match(modes, new RegExp(`BT\\.modos\\.${mode} =`));
+});
+
 test('MonCards2, servidor: online só para amigos, e só com o jogo à vista', async () => {
   const w = world(['ana', 'bia', 'caio']);
   w.friends('ana', 'bia'); w.friends('ana', 'caio', 'pending');
@@ -594,7 +672,7 @@ test('MonCards2: a Jornada conhece todas as paradas e pessoas, e nada do mundo e
   // Página do mundo: todos os arquivos existem e têm a versão do jogo.
   const version = file('index.html').match(/js\/app\.js\?v=(\d+)/)[1];
   const page = file('mundo/index.html');
-  for (const name of ['index', 'santuario', 'escolha']) for (const [, source, number] of file(`mundo/${name}.html`).matchAll(/<script src="([^"?]+)\?v=(\d+)"/g)) {
+  for (const name of ['index', 'santuario', 'escolha', 'duelo']) for (const [, source, number] of file(`mundo/${name}.html`).matchAll(/<script src="([^"?]+)\?v=(\d+)"/g)) {
     assert.ok(fs.existsSync(path.join(root, 'mundo', source)), source);
     assert.equal(number, version, `${name}: ${source}`);
   }
@@ -639,7 +717,7 @@ test('MonCards2: todo texto tem tradução em inglês', () => {
   });
   const translated = text => ['1', 'Xy'].some(sample => { const i18n = load(); i18n.tr(text.replaceAll('{}', sample)); return [...i18n.missing].every(item => item === 'Xy'); });
   const ignored = new Set(JSON.parse(file('tests/fixtures/i18n-ignored-mc2.json')).texts);
-  const code = ['js/app', 'js/amigos', 'js/presenca', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'rules/rooms', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
+  const code = ['js/app', 'js/amigos', 'js/presenca', 'js/conquistas', 'js/avisos', 'js/arena', 'js/luta', 'js/luta3d', 'js/duelo', 'mundo/src/d2lutador', 'mundo/src/d3motor', 'mundo/src/d4modos', 'mundo/src/d5tela', 'js/atualiza', 'js/map', 'js/jornada', 'js/santuario', 'rules/rooms', 'js/heroi', 'js/treino', 'js/foco3d', 'js/som', 'rules/game', 'rules/sanctuary', 'rules/goals', 'rules/server', 'rules/numbers'].flatMap(name => [...fromCode(`MonCards2/${name}.js`)]);
   const speeches = [];
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (typeof value === 'string') speeches.push(value); else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'npc' && key !== 'needsFocus') walk(item); };
   walk(read('torneio'));

@@ -232,13 +232,6 @@ function faceOffHtml(person) {
   const side = (profile, looks, name) => `<figure><img class="${def(profile.monster).facing === looks ? '' : 'is-mirrored'}" src="${esc(art(profile.monster, profile.variant))}" alt=""><figcaption>${name}</figcaption></figure>`;
   return `<div class="face-off">${side(myProfile(), 'right', 'Você')}${side(person.profile, 'left', nameHtml(person))}</div>`;
 }
-function duelSheet({ name }) {
-  const person = personOf(name);
-  return `${closeButton}<header class="sheet-head"><h2>Duelo</h2></header>${faceOffHtml(person)}
-    <p>Grátis e sem prêmio. Todos lutam com a vida cheia.</p>
-    <h3>Sua equipe</h3>${teamOrderHtml({ duel: true })}<div class="sheet-foot"><button class="btn gold big" type="button" data-act="duel" data-name="${esc(name)}">Lutar</button></div>`;
-}
-
 // Conversa. Links ficam como texto simples, sem virar atalho.
 const chatDay = at => new Date(at).toLocaleDateString(MonCardsI18n.locale, { day: 'numeric', month: 'long' });
 function chatListHtml({ name, messages }) {
@@ -362,20 +355,6 @@ const friendHandlers = {
   'open-chat'(data) { openSheet('conversa', { name: data.name }); refreshChat(); },
   'ask-report'(data) { openSheet('denunciar', { name: data.name }); },
   async report(data) { if (await act('chat.report', { username: data.name })) { closeSheet(); toast('Denúncia enviada. Obrigado por avisar.'); } },
-  'open-duel'(data) { openSheet('duelo', { name: data.name }); },
   'ask-remove'(data) { openSheet('desfazer', { name: data.name }); },
-  async 'remove-friend'(data) { if (await friendAction('remove', { userId: personOf(data.name).userId }, 'Amizade desfeita.')) { App.people = []; App.person = null; closeSheet(); } },
-  async duel(data) {
-    const result = await act('friend.duel', { username: data.name, live: true });
-    if (!result) return;
-    social().duels[data.name] = result.score;
-    $('#sheet').close();
-    App.sheet = null;
-    openLive({
-      ...result.duel, commands: [], auto: [true, true], title: `Duelo · ${personOf(data.name).displayName}`,
-      resultHtml: `<div class="versus">${avatarHtml(myProfile())}<b>${result.score.wins}</b><span>×</span><b>${result.score.losses}</b>${avatarHtml(personOf(data.name).profile)}</div>`,
-      actionsHtml: `<button class="btn gold" type="button" data-act="rematch" data-name="${esc(data.name)}">Revanche</button><button class="btn alt" type="button" data-act="leave">Voltar</button>`
-    });
-  },
-  rematch(data) { App.pending.push(['duelo', { name: data.name }]); leaveBattle(); }
+  async 'remove-friend'(data) { if (await friendAction('remove', { userId: personOf(data.name).userId }, 'Amizade desfeita.')) { App.people = []; App.person = null; closeSheet(); } }
 };

@@ -83,3 +83,8 @@
 @media (max-width: 360px) { .mc2 .start-focus .focus-gain { flex-wrap: nowrap; gap: 9px; } .mc2 .start-focus .focus-gain b { font-size: 20px; } .mc2 .start-focus .focus-gain small { font-size: 14px; } }
 @media (min-width: 700px) and (min-height: 600px) { .mc2 .start-focus .dial-center small { font-size: 28px; } .mc2 .start-focus .focus-gain { gap: 6px 30px; } .mc2 .start-focus .focus-gain b { font-size: 30px; } .mc2 .start-focus .focus-gain small { font-size: 17px; } .mc2 .start-focus .focus-gain img { width: 28px; height: 28px; } }
 @media (min-height: 641px) { .focus.is-3d .focus-ring-text small { max-width: 9.5em; line-height: 1.15; } }
+/* duelo entre amigos (js/duelo.js) */
+.duel-box iframe { display: block; width: 100%; height: 100%; border: 0; background: #041a35; }
+.duel-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .duel-modes button { min-height: 58px; padding: 6px 4px; border: 0; background: #06284d; color: #cfe0f5; clip-path: var(--cut); font: italic 800 18px/1.05 var(--action); text-transform: uppercase; cursor: pointer; } .duel-modes [aria-pressed="true"] { background: #174b82; color: var(--gold-light); box-shadow: inset 0 -4px 0 var(--gold); }
+.duel-text { min-height: 2.8em; margin: 10px 0; } .duel-team { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; } .duel-team img { width: 58px; height: 58px; object-fit: contain; } .mc2 .duel-team .btn { width: auto; min-height: 44px; margin: 0 0 0 6px; padding: 0 14px; font-size: 17px; }
+[data-kind="duelo"] .face-off { padding-top: 0; } [data-kind="duelo"] .face-off img { max-height: 92px; } @media (max-height: 600px) { [data-kind="duelo"] .face-off img { max-height: 58px; } .duel-modes button { min-height: 50px; } }

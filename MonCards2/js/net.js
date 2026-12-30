@@ -13,6 +13,7 @@ const MC2Net = (() => {
   function online() {
     const backend = MonCardsBackend.create(null);
     if (!backend?.act2) return null;
+    let writing = Promise.resolve();
     return {
       mode: 'online',
       async start() {
@@ -23,7 +24,9 @@ const MC2Net = (() => {
         return true;
       },
       // Demora, repetição e pedido cuja resposta se perdeu são tratados no js/backend.js do MonCards.
-      act: (action, payload) => backend.act2(action, payload),
+      act: async (action, payload) => { await writing; return backend.act2(action, payload); },
+      // Só na conta de desenvolvedor, e o servidor confere. O próximo pedido espera a gravação terminar.
+      put(state) { writing = writing.then(() => backend.act2('dev.put', { state })).then(receive, error => toast(error.message)); return writing; },
       // Ações do MonCards usadas daqui (inscrição do aparelho nas notificações).
       game: (action, payload) => backend.act(action, payload).then(answer => answer.result || {}),
       friend: (action, payload) => backend.act(`friend.${action}`, payload).then(answer => answer.result || {}),
@@ -54,6 +57,9 @@ const MC2Net = (() => {
           await MC2Server.handleAction(store, invited, 'duo.start', { username: store.db.people[MC2Local.ME].username }, base);
           answer = { ...answer, social: (await MC2Server.handleAction(store, MC2Local.ME, 'social', {}, base)).social };
         }
+        // As pessoas de exemplo aceitam o duelo depois de 3 segundos.
+        const asked = action === 'live.check' && store.db.live.find(row => row.from_id === MC2Local.ME && !row.teams && now - Date.parse(row.created_at) > 3000);
+        if (asked) { await MC2Server.handleAction(store, asked.to_id, 'live.answer', { id: asked.id, accept: true }, base); answer = await MC2Server.handleAction(store, MC2Local.ME, action, payload, base); }
         net.persist();
         return answer;
       },

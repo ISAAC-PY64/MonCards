@@ -162,6 +162,26 @@ const store = {
   },
   async addReport({ from, about, messages, now }: { from: string; about: string; messages: unknown; now: number }) {
     check(await admin.from('mc2_reports').insert({ reporter_id: from, reported_id: about, messages, created_at: new Date(now).toISOString() }));
+  },
+  async isDev(userId: string) {
+    return check(await admin.rpc('mc2_is_dev', { p_user: userId })) === true;
+  },
+  async addLive({ id, from, to, mode, now }: { id: string; from: string; to: string; mode: string; now: number }) {
+    check(await admin.from('mc2_live').delete().or(`from_id.eq.${from},created_at.lt.${new Date(now - 86400000).toISOString()}`));
+    check(await admin.from('mc2_live').insert({ id, from_id: from, to_id: to, mode, created_at: new Date(now).toISOString() }));
+  },
+  async lives(userId: string, since: number) {
+    return check(await admin.from('mc2_live').select('id, from_id, to_id, mode, teams, created_at').or(`from_id.eq.${userId},to_id.eq.${userId}`)
+      .gte('created_at', new Date(since).toISOString()).order('created_at', { ascending: false }).limit(20)) || [];
+  },
+  async startLive(id: string, teams: unknown) {
+    return Boolean(check(await admin.from('mc2_live').update({ teams }).eq('id', id).is('teams', null).select('id'))?.length);
+  },
+  async dropLive(id: string) {
+    check(await admin.from('mc2_live').delete().eq('id', id));
+  },
+  async endLive({ id, userId, round, winner }: { id: string; userId: string; round: number; winner: string }) {
+    return check(await admin.rpc('mc2_live_end', { p_id: id, p_user: userId, p_round: round, p_winner: winner })) === true;
   }
 };
 

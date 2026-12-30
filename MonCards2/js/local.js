@@ -9,7 +9,7 @@
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict' });
 
   function createStore(saved) {
-    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], duos: [], messages: [], reports: [], presence: {} }, saved);
+    const db = Object.assign({ people: {}, states: {}, links: [], cheers: [], duels: [], duos: [], messages: [], reports: [], presence: {}, live: [] }, saved);
     const pair = (a, b) => (a < b ? [a, b] : [b, a]);
     return {
       db,
@@ -56,6 +56,21 @@
       async clearPresence(id, tab) { if (db.presence[id]?.tab === tab) delete db.presence[id]; },
       async online(ids, since) { return ids.filter(id => db.presence[id]?.seen >= since); },
       async addReport({ from, about, messages, now }) { db.reports.push({ reporter_id: from, reported_id: about, messages: clone(messages), created_at: new Date(now).toISOString() }); },
+      async isDev(id) { return Boolean(db.devs?.includes(id)); },
+      async addLive({ id, from, to, mode, now }) { db.live = db.live.filter(row => row.from_id !== from && Date.parse(row.created_at) > now - 86400000); db.live.unshift({ id, from_id: from, to_id: to, mode, teams: null, rounds: 0, says: {}, created_at: new Date(now).toISOString() }); },
+      async lives(id, since) { return clone(db.live.filter(row => [row.from_id, row.to_id].includes(id) && Date.parse(row.created_at) >= since)); },
+      async startLive(id, teams) { const row = db.live.find(item => item.id === id && !item.teams); if (row) row.teams = clone(teams); return Boolean(row); },
+      async dropLive(id) { db.live = db.live.filter(row => row.id !== id); },
+      async endLive({ id, userId, round, winner }) {
+        const row = db.live.find(item => item.id === id && item.teams);
+        if (!row || round <= row.rounds) return false;
+        if (row.says.round !== round) row.says = { round };
+        row.says[userId] = winner;
+        if (row.says[row.from_id] !== row.says[row.to_id]) return false;
+        row.rounds = round;
+        await this.addDuel(winner, winner === row.from_id ? row.to_id : row.from_id);
+        return true;
+      },
       // No site publicado, convites e amizades passam pelo servidor do MonCards.
       async friend(id, action, { username, userId }) {
         const other = userId || (await this.personByUsername(String(username || '').trim().replace(/^@/, '').toLowerCase()))?.userId;

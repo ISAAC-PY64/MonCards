@@ -24,6 +24,11 @@
 //   setPresence({ userId, tab, now }) -> void          clearPresence(userId, tab) -> void   (só se o último sinal é desta página)
 //   online(userIds, since) -> userId[]                 (quem deu sinal desde `since`)
 //   addReport({ from, about, messages, now }) -> void
+//   isDev(userId) -> true só na conta de desenvolvedor (o dono)
+//   addLive({ id, from, to, mode, now }) -> void       (apaga o convite anterior de quem convida)
+//   lives(userId, since) -> { id, from_id, to_id, mode, teams, created_at }[]     (as mais novas primeiro)
+//   startLive(id, teams) -> false se o convite não existe mais ou já foi aceito
+//   dropLive(id) -> void                               endLive({ id, userId, round, winner }) -> true se entrou no placar
 (function (root) {
   'use strict';
 
@@ -279,6 +284,79 @@
     }
   };
 
+  // Duelo ao vivo entre amigos: um convida, o outro aceita, e a luta acontece direto entre os dois aparelhos, no canal de
+  // nome sorteado (`id`). Aqui ficam só o convite, as equipes (só as espécies: nível e cartas não contam) e o placar.
+  const LIVE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const speciesOf = state => G.activeMonsters(state).map(monster => monster.id);
+  // As duas equipes lutam com o mesmo número de monstros.
+  function evenTeams(a, b) {
+    const size = Math.min(a.length, b.length);
+    if (!size) fail('É preciso ter pelo menos um monstro na equipe.');
+    return [a.slice(0, size), b.slice(0, size)];
+  }
+  async function liveView(store, userId, now) {
+    const rows = await store.lives(userId, now - N.live.resultMinutes * 60000);
+    const names = new Map((rows.length ? await store.people([...new Set(rows.flatMap(row => [row.from_id, row.to_id]))]) : []).map(row => [row.userId, row]));
+    const friends = rows.length ? friendIds(await store.friendships(userId), userId) : [];
+    const waits = row => !row.teams && Date.parse(row.created_at) >= now - N.live.waitSeconds * 1000;
+    const person = id => ({ username: names.get(id)?.username, displayName: names.get(id)?.displayName });
+    const mine = rows.find(row => row.from_id === userId);
+    return {
+      invites: rows.filter(row => row.to_id === userId && waits(row) && friends.includes(row.from_id) && names.has(row.from_id)).map(row => ({ id: row.id, mode: row.mode, friend: person(row.from_id) })),
+      mine: !mine ? null : mine.teams ? { id: mine.id, fight: { id: mine.id, mode: mine.mode, host: true, teams: mine.teams, friend: person(mine.to_id) } } : waits(mine) ? { id: mine.id } : null
+    };
+  }
+  const liveActions = {
+    async 'live.check'() { return {}; },
+    async 'live.invite'(store, userId, { username, mode }, base) {
+      if (!N.live.modes.includes(mode)) fail('Modo desconhecido.');
+      const other = await findFriend(store, userId, username);
+      const [me] = await store.people([userId]);
+      if (!me?.state?.starter) fail('Comece o jogo antes de duelar.');
+      const now = await liveView(store, userId, base.now);
+      if (now.invites.some(item => item.friend.username === other.username)) fail('Esta pessoa já chamou você para lutar. Aceite o convite dela.');
+      // Trocar de modo ou tentar de novo em seguida não manda outro aviso ao aparelho do amigo.
+      const again = (await store.lives(userId, base.now - 60000)).some(row => row.from_id === userId && row.to_id === other.userId);
+      const id = base.uuid();
+      await store.addLive({ id, from: userId, to: other.userId, mode, now: base.now });
+      if (!again) await notifyFriend(store, base, userId, other.userId, { kind: 'live' });
+      return { id };
+    },
+    async 'live.answer'(store, userId, { id, accept }, base) {
+      const row = (await store.lives(userId, base.now - N.live.waitSeconds * 1000)).find(item => item.id === id && item.to_id === userId);
+      if (accept !== true) { if (row && !row.teams) await store.dropLive(row.id); return {}; }
+      const gone = 'Este convite não vale mais.';
+      if (!row || !friendIds(await store.friendships(userId), userId).includes(row.from_id)) fail(gone, 'gone');
+      const people = await store.people([row.from_id, userId]);
+      const [from, me] = [row.from_id, userId].map(one => people.find(person => person.userId === one));
+      if (!from?.state?.starter || !me?.state?.starter) fail(gone, 'gone');
+      // A resposta se perdeu e o pedido veio de novo: a luta é a mesma.
+      const teams = row.teams || evenTeams(speciesOf(G.upgradeState(from.state, base.data)), speciesOf(G.upgradeState(me.state, base.data)));
+      if (!row.teams && !await store.startLive(row.id, teams)) fail(gone, 'gone');
+      return { fight: { id: row.id, mode: row.mode, host: false, teams: [teams[1], teams[0]], friend: { username: from.username, displayName: from.displayName } } };
+    },
+    async 'live.cancel'(store, userId, { id }, base) {
+      const row = (await store.lives(userId, base.now - N.live.resultMinutes * 60000)).find(item => item.id === id && item.from_id === userId);
+      if (row && !row.teams) await store.dropLive(row.id);
+      return {};
+    },
+    // Sem esperar: a equipe do amigo é comandada pelo jogo. Não conta no placar.
+    async 'live.solo'(store, userId, { username, mode }, base) {
+      if (!N.live.modes.includes(mode)) fail('Modo desconhecido.');
+      const other = await findFriend(store, userId, username);
+      const [me] = await store.people([userId]);
+      if (!me?.state?.starter) fail('Comece o jogo antes de duelar.');
+      return { fight: { id: null, mode, host: true, teams: evenTeams(speciesOf(G.upgradeState(me.state, base.data)), speciesOf(G.upgradeState(other.state, base.data))), friend: { username: other.username, displayName: other.displayName } } };
+    },
+    async 'live.end'(store, userId, { id, round, won }, base) {
+      if (!LIVE_ID.test(id) || !Number.isSafeInteger(round) || round < 1 || round > 50 || typeof won !== 'boolean') fail('Pedido inválido.');
+      const row = (await store.lives(userId, base.now - N.live.resultMinutes * 60000)).find(item => item.id === id && item.teams);
+      if (!row) return { counted: false };
+      const other = row.from_id === userId ? row.to_id : row.from_id;
+      return { counted: await store.endLive({ id, userId, round, winner: won ? userId : other }) };
+    }
+  };
+
   // Pedido repetido porque a resposta se perdeu (mesmo base.requestId): devolve o resultado guardado no estado, sem
   // fazer nem cobrar de novo. Da luta ficam só as equipes e a semente, que a refazem igual.
   function remember(state, base, result) {
@@ -325,9 +403,20 @@
         }
         player.state = state;
       }
-      return { state: player.state, version: player.version, social };
+      // Se a consulta falhar, o jogo abre do mesmo jeito, sem as ferramentas.
+      const dev = await store.isDev(userId).catch(() => false);
+      return { state: player.state, version: player.version, social, ...(dev ? { dev: true } : {}) };
     }
     if (!player) fail('Abra o MonCards de novo para começar.', 'no_state');
+    // Ferramentas de teste do dono: grava o progresso da própria conta, e só dela.
+    if (action === 'dev.put') {
+      if (!await store.isDev(userId)) fail('Ação desconhecida.');
+      const { state } = payload;
+      if (!state || typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 500000) fail('Pedido inválido.');
+      const next = G.upgradeState(state, base.data);
+      await store.saveState(userId, next, player.version);
+      return { state: next, version: player.version + 1, result: {} };
+    }
     player.state = G.upgradeState(player.state, base.data);
     const ctx = makeContext(base, player.state.timeZone);
     if (base.requestId && player.state.lastRequest?.id === base.requestId) return answerAgain(player, base);
@@ -355,6 +444,8 @@
     if (typeof action !== 'string' || action.length > 40) fail('Ação desconhecida.');
     const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
     if (action === 'presence') return { ...await presence(store, userId, data, base.now), now: base.now };
+    // Não leem nem mudam o progresso de ninguém: respondem só com os convites.
+    if (Object.hasOwn(liveActions, action)) { const result = await liveActions[action](store, userId, data, base); return { result, live: await liveView(store, userId, base.now), now: base.now }; }
     for (let round = 1; ; round++) {
       try {
         return { ...await attempt(store, userId, action, data, base), now: base.now };

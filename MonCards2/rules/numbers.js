@@ -87,6 +87,8 @@
     // Sequência em dupla: quantos amigos cada pessoa pode ter com a sequência ativa ao mesmo tempo (pedido do dono).
     duo: Object.freeze({ max: 3 }),
     // Torcida: frases prontas, uma por amigo por dia.
+    // Duelos ao vivo entre amigos: modos, quanto o convite espera e por quanto tempo o resultado ainda entra no placar.
+    live: Object.freeze({ modes: Object.freeze(['equipe', 'cristais', 'cadeia']), waitSeconds: 180, resultMinutes: 180 }),
     cheers: Object.freeze([
       Object.freeze({ id: 'foco', text: 'Bora focar!', en: 'Let’s focus!' }), Object.freeze({ id: 'forca', text: 'Força nos estudos!', en: 'Keep studying strong!' }),
       Object.freeze({ id: 'sequencia', text: 'Que sequência!', en: 'What a streak!' }), Object.freeze({ id: 'parabens', text: 'Parabéns!', en: 'Congratulations!' })

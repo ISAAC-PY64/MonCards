@@ -196,6 +196,23 @@
     "moldura-{}",
     "aria-current=\"true\"",
     "class=\"is-cover\"",
-    "data-act=\"my-page\""
+    "data-act=\"my-page\"",
+    "scene-box duel-box",
+    "../MonCards2/mundo/duelo.html?v={}{}",
+    "duelo:{}",
+    "CHANNEL_ERROR",
+    "TIMED_OUT",
+    "CLOSED",
+    "lugar inválido",
+    "monstro inválido",
+    "dado inválido",
+    "ouro grande",
+    "azul grande",
+    "translate({}px,{}px) translate(-50%,-100%)",
+    "scaleX({})",
+    "scaleY({})",
+    "sinal {}",
+    "(pointer: fine)",
+    "fim {}"
   ]
 }

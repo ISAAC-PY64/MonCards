@@ -199,12 +199,14 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   r = await db.query('select player from public.push_players($1)', [A]);
   ok(r.rows[0].player.otherApp === true, 'quem usou o MonCards2 por último não recebe também o lembrete do MonCards');
   await as('authenticated', A);
-  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence', 'mc2_duos']) {
+  for (const table of ['mc2_state', 'mc2_cheers', 'mc2_duels', 'mc2_messages', 'mc2_reports', 'mc2_presence', 'mc2_duos', 'mc2_live']) {
     await expectError(`select * from public.${table}`, [], /permission denied/, `jogador não lê ${table}`);
     await expectError(`delete from public.${table}`, [], /permission denied/, `jogador não altera ${table}`);
   }
   await expectError('select * from public.mc2_push_players()', [], /permission denied/, 'jogador não lê os avisos dos outros');
   await expectError(`select public.mc2_add_duel($1, $2)`, [A, B], /permission denied/, 'jogador não mexe no placar');
+  await expectError(`select public.mc2_live_end($1, $1, 1, $1)`, [A], /permission denied/, 'jogador não mexe no resultado do duelo');
+  await expectError(`select public.mc2_is_dev($1)`, [A], /permission denied/, 'jogador não pergunta quem é desenvolvedor');
   await expectError(`select public.mc2_start_duo($1, $2, '2027-01-10', 3)`, [A, B], /permission denied/, 'jogador não ativa duplas direto');
 
   // ---- como jogador B ----
@@ -229,7 +231,7 @@ test('banco: RLS, privilégios e commit atômico', async t => {
   ok(r.rows[0].n === 0, 'excluir a conta apaga os dados do jogador');
   r = await db.query(`select (select count(*) from public.ranking where user_id = '${A}')::int + (select count(*) from public.push_subscriptions where user_id = '${A}')::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta tira o jogador do ranking e apaga os aparelhos');
-  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int + (select count(*) from public.mc2_presence)::int + (select count(*) from public.mc2_duos)::int as n`);
+  r = await db.query(`select (select count(*) from public.mc2_state where user_id = '${A}')::int + (select count(*) from public.mc2_cheers)::int + (select count(*) from public.mc2_duels)::int + (select count(*) from public.mc2_messages)::int + (select count(*) from public.mc2_reports)::int + (select count(*) from public.mc2_presence)::int + (select count(*) from public.mc2_duos)::int + (select count(*) from public.mc2_live)::int as n`);
   ok(r.rows[0].n === 0, 'excluir a conta apaga também o MonCards2');
   await db.close();
 });

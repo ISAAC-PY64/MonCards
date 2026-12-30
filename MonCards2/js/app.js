@@ -148,6 +148,7 @@ function receive(answer) {
   if (answer?.state && !(answer.version < App.version)) { App.state = G.upgradeState(answer.state, C); App.version = answer.version; }
   if (ended.saved && App.state?.focus?.startedAt === ended.saved.startedAt) App.state.focus = null;
   if (answer?.social) App.social = answer.social;
+  if (answer?.dev) App.dev = true;
   // O tema escolhido em outro aparelho.
   if (answer?.state?.settings?.theme && App.sheet?.kind !== 'conta') MC2Tema.apply(answer.state.settings.theme);
 }
@@ -335,8 +336,9 @@ function teamFace() {
 const tabsHtml = () => [['focar', 'Focar'], [App.world, WORLD_NAMES[App.world]], ['monstros', 'Monstros'], ['amigos', 'Amigos'], ['loja', 'Loja']]
   .map(([view, label]) => `<button type="button" data-view="${view}" class="${App.view === view ? 'active' : ''}" ${App.view === view ? 'aria-current="page"' : ''}>${tabPic(view)}<span>${label}</span>${view === 'amigos' ? countBadge(unreadTotal()) : ''}</button>`).join('');
 
-// Atalhos da versão de teste, ao lado do que faz esperar. No site publicado, não aparecem (e `devAction` não faz nada).
-const devSkips = (...buttons) => (Net.mode === 'local' ? `<div class="dev-inline"><small>Só na versão de teste:</small>${buttons.map(([name, label, id = '']) => `<button type="button" data-dev="${name}" data-id="${id}">${label}</button>`).join('')}</div>` : '');
+// Ferramentas de teste: no computador do dono e, no site publicado, só na conta de desenvolvedor (o servidor confere).
+const devOn = () => Net.mode === 'local' || App.dev === true;
+const devSkips = (...buttons) => (devOn() ? `<div class="dev-inline"><small>Só na versão de teste:</small>${buttons.map(([name, label, id = '']) => `<button type="button" data-dev="${name}" data-id="${id}">${label}</button>`).join('')}</div>` : '');
 const SKIP_START = ['start', 'Pular todo o começo'];
 
 // ---------- começo ----------
@@ -408,7 +410,7 @@ function focusHtml() {
     <p id="focusPhase" class="focus-phase" aria-live="polite"></p>
     ${clock.demo ? devSkips(['demo-end', 'Pular os 10 segundos'], SKIP_START) : `<button class="btn alt focus-stop" type="button" data-act="stop-focus">Encerrar foco</button>
     <p class="focus-note">Você pode fechar o site: o tempo continua contando.</p>
-    ${Net.mode === 'local' ? '<div class="dev-inline"><small>Só na versão de teste:</small><button type="button" data-skip="6">+6 min</button><button type="button" data-skip="30">+30 min</button><button type="button" data-dev="focus-end">Terminar agora</button></div>' : ''}`}
+    ${devOn() ? '<div class="dev-inline"><small>Só na versão de teste:</small><button type="button" data-skip="6">+6 min</button><button type="button" data-skip="30">+30 min</button><button type="button" data-dev="focus-end">Terminar agora</button></div>' : ''}`}
   </section>`;
 }
 
@@ -603,7 +605,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { obrigado: thanksSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { obrigado: thanksSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, espera: waitSheet, desafio: challengeSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -1215,7 +1217,7 @@ function accountSheet() {
     ${noticesHtml()}`,
     ajuda: () => `<button class="btn alt" type="button" data-go="ajuda">Como funciona</button>
     <a class="btn alt" href="../MonCards/privacidade${MonCardsI18n.lang === 'en' ? '-en' : ''}.html" target="_blank" rel="noopener">Política de Privacidade</a>
-    ${local ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : ''}`
+    ${devOn() ? '<button class="btn alt" type="button" data-go="testes">Testes</button>' : ''}`
   };
   return `${closeButton}<header class="sheet-head"><h2>Conta</h2>${me.username ? `<small translate="no">${esc(me.displayName)} · @${esc(me.username)}</small>` : ''}</header>
     <div class="segmented" role="group" aria-label="Partes da Conta">${[['perfil', 'Perfil'], ['jogo', 'Jogo'], ['ajuda', 'Ajuda']].map(([id, label]) => `<button type="button" data-act="account-part" data-part="${id}" aria-pressed="${part === id}">${label}</button>`).join('')}</div>
@@ -1254,7 +1256,7 @@ function devSheet() {
     <div class="dev"><h3>Ganhar</h3><button class="btn" type="button" data-dev="energy">+10 de energia</button><button class="btn" type="button" data-dev="xp">+60 XP para a equipe</button><button class="btn" type="button" data-dev="gold">+150 de ouro</button><button class="btn" type="button" data-dev="brilhos">+20 Brilhos</button><button class="btn" type="button" data-dev="santuario">Santuário completo</button><button class="btn" type="button" data-dev="capa">Uma capa surpresa</button><button class="btn" type="button" data-dev="card">Uma carta de efeito</button><button class="btn" type="button" data-dev="hurt">Machucar a equipe</button>
     <h3>Mundo em 3D</h3><button class="btn" type="button" data-dev="sharp">${SHARP[sharpness()]}</button>
     <h3>Pular</h3><button class="btn" type="button" data-dev="start" ${state.demoDone ? 'disabled' : ''}>Pular todo o começo</button>${state.demoDone ? '<p class="muted">Você já passou do começo. Para ver de novo, recomece.</p>' : ''}<button class="btn" type="button" data-dev="talks">Não mostrar mais conversas</button>
-    <h3>Tempo</h3><button class="btn" type="button" data-dev="day">Avançar 1 dia</button><button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
+    <h3>Tempo</h3>${Net.mode === 'local' ? '<button class="btn" type="button" data-dev="day">Avançar 1 dia</button>' : ''}<button class="btn" type="button" data-dev="focus">Fazer 20 minutos de foco</button>
     <h3>Ir para uma parada</h3><p class="muted">Monta uma equipe parecida com a de quem chega lá focando 45 minutos por dia. Troca o seu progresso atual.</p>
     <select id="devStop" aria-label="Parada">${C.region.stops.map(stop => `<option value="${stop.id}">${stop.id ? `Parada ${stop.id} · ` : ''}${KIND_NAMES[stop.kind]}${ROUTE_NAMES[stop.route] ? ` (${ROUTE_NAMES[stop.route].toLowerCase()})` : ''}</option>`).join('')}</select><button class="btn" type="button" data-dev="jump">Ir</button>
     <h3>Recomeçar</h3><button class="btn alt" type="button" data-dev="restart">Apagar tudo e recomeçar</button></div>`;
@@ -1263,7 +1265,7 @@ const restartSheet = () => `<header class="sheet-head"><h2>Recomeçar do zero?</
   <div class="row"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn alt" type="button" data-dev="restart-yes">Recomeçar</button></div>`;
 
 async function devAction(name, id) {
-  if (Net.mode !== 'local' || App.busy) return;
+  if (!devOn() || App.busy) return;
   const state = App.state;
   if (name === 'energy') state.energyPoints += 10 * N.energy.pointsPerEnergy;
   if (name === 'gold') state.gold += 150;
@@ -1293,7 +1295,7 @@ async function devAction(name, id) {
   }
   if (name === 'win') { passStop(state, G.stopById(C.region, id)); save(); App.pending = []; closeSheet(); render(); toast('Pronto.'); return walkOn(); }
   if (name === 'restart') return openSheet('recomecar');
-  if (name === 'restart-yes') { App.state = G.createState(context()); Jornada.here = null; Object.assign(App, { view: 'focar', world: 'santuario', shop: null }); App.person = null; }
+  if (name === 'restart-yes') { const { timeZone, timeZoneChangedAt, settings, gifts } = App.state; App.state = Object.assign(G.createState(context()), { timeZone, timeZoneChangedAt, settings, gifts }); Jornada.here = null; Object.assign(App, { view: 'focar', world: 'santuario', shop: null }); App.person = null; }
   if (name === 'jump') jumpTo(Number($('#devStop').value));
   save();
   if (name === 'restart-yes' || name === 'jump') { App.pending = []; closeSheet(); if (name === 'jump') scrollToCurrent(false); else { heardNow.clear(); Hero.asked = false; tellStory(); } } else { render(); if (name !== 'day') toast('Pronto.'); }
@@ -1341,9 +1343,9 @@ function passStop(state, stop) {
 function jumpTo(id) {
   const rules = (action, payload) => { App.state = G.applyAction(App.state, action, payload, { ...context(), data: C, uuid: () => crypto.randomUUID(), randomInt: max => Math.floor(Math.random() * max) }).state; };
   const starter = App.state.starter || N.starters[0];
-  const { sanctuary, hero } = App.state;
+  const { sanctuary, hero, timeZone, timeZoneChangedAt, settings, gifts } = App.state;
   App.state = G.createState(context());
-  Object.assign(App.state, { hero, sanctuary: { ...sanctuary, mood: {} } });
+  Object.assign(App.state, { timeZone, timeZoneChangedAt, settings, gifts, hero, sanctuary: { ...sanctuary, mood: {} } });
   rules('starter.choose', { id: starter });
   App.state.demoDone = true;
   const target = G.stopById(C.region, id);
@@ -1377,6 +1379,7 @@ const handlers = {
   close: closeSheet,
   'skip-map'() { scrollToCurrent(false); $('.node.is-current')?.focus({ preventScroll: true }); },
   ...friendHandlers,
+  ...duelHandlers,
   ...noticeHandlers,
   ...goalHandlers,
   ...journeyHandlers,
@@ -1519,7 +1522,9 @@ document.addEventListener('click', async event => {
   if (data.starter) { if (await act('starter.choose', { id: data.starter })) { render(); tellStory(); } return; }
   if (data.stop) return openStopSheet(Number(data.stop));
   if (data.walk) { if (App.sheet) closeSheet(); return App.sheet || visitStop(Number(data.walk)); }
-  if (data.skip && Net.mode === 'local') { Net.offset += Number(data.skip) * 60000; App.clockOffset = Net.offset; Net.persist(); return updateFocus(); }
+  // Na conta de desenvolvedor, o relógio do servidor não muda: quem anda para trás é o começo do foco.
+  if (data.skip && Net.mode !== 'local') { if (devOn() && App.state.focus) { App.state.focus.startedAt -= Number(data.skip) * 60000; save(); updateFocus(); } return; }
+  if (data.skip) { Net.offset += Number(data.skip) * 60000; App.clockOffset = Net.offset; Net.persist(); return updateFocus(); }
   if (data.go) return openSheet(data.go);
   if (data.dev) return devAction(data.dev, Number(data.id));
   if (data.monsterSelect) return openSheet('monstro', { id: data.monsterSelect });
