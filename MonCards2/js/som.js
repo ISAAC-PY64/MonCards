@@ -32,14 +32,17 @@ const Som = {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     // Um eco curto e leve, para os sons não ficarem secos.
     const room = ctx.createBuffer(2, Math.floor(rate * 1.1), rate);
-    for (let side = 0; side < 2; side++) { const wall = room.getChannelData(side); for (let i = 0; i < wall.length; i++) wall[i] = (Math.random() * 2 - 1) * (1 - i / wall.length) ** 3.4; }
+    // Cada volta do eco perde os agudos, como num lugar de verdade: sem isso, sobra um chiado.
+    for (let side = 0; side < 2; side++) { const wall = room.getChannelData(side); let soft = 0; for (let i = 0; i < wall.length; i++) { const left = 1 - i / wall.length; soft += ((Math.random() * 2 - 1) - soft) * (.12 + .5 * left); wall[i] = soft * 1.6 * left ** 3.4; } }
+    const air = ctx.createBiquadFilter();
+    air.type = 'highshelf'; air.frequency.value = 5200; air.gain.value = -5;
     const out = ctx.createGain(), limit = ctx.createDynamicsCompressor(), echo = ctx.createConvolver(), wet = ctx.createGain();
     echo.buffer = room;
     wet.gain.value = .22;
     out.gain.value = SOUND_LEVELS[soundChoice()];
     limit.threshold.value = -14; limit.ratio.value = 6; limit.attack.value = .003; limit.release.value = .16;
     echo.connect(wet).connect(out);
-    out.connect(limit).connect(ctx.destination);
+    out.connect(air).connect(limit).connect(ctx.destination);
     Object.assign(Som, { ctx, out, echo, hiss: noise, wind: null });
   },
   volume() {
@@ -119,7 +122,7 @@ const Som = {
         gain.gain.setTargetAtTime(.0001, Som.ctx.currentTime, .25);
         for (const node of stop) node.stop(Som.ctx.currentTime + 1.5);
       }
-      if (here && performance.now() > Som.bird) { if (Som.bird) Som.play('bird'); Som.bird = performance.now() + 3500 + Math.random() * 8000; }
+      if (here && performance.now() > Som.bird) { if (Som.bird) Som.play('bird'); Som.bird = performance.now() + 6000 + Math.random() * 14000; }
     } catch (error) { console.error(error); }
   }
 };
@@ -135,16 +138,26 @@ const ELEMENT_SOUNDS = {
   Normal: () => {}
 };
 const elementSound = (element, k) => (ELEMENT_SOUNDS[element] || ELEMENT_SOUNDS.Normal)(k);
+// Nada na natureza soa duas vezes igual: um pouco para cima ou para baixo.
+const vary = (amount = .08) => 1 + (Math.random() * 2 - 1) * amount;
+// O passo em cada chão: o peso do pé, grave e curto, e o que ele amassa ou raspa. Tudo baixo, por baixo dos outros sons.
+const STEPS = {
+  grama: (k, v) => { Som.tone({ f: 88 * k, to: 58, d: .07, v: .03 * v, a: .01 }); Som.puff({ f: 1250 * k, to: 480, d: .12, v: .055 * v, a: .028, type: 'lowpass', q: .3 }); },
+  terra: (k, v) => { Som.tone({ f: 96 * k, to: 60, d: .07, v: .045 * v, a: .007 }); Som.puff({ f: 880 * k, to: 320, d: .09, v: .1 * v, a: .014, type: 'lowpass', q: .3 }); },
+  pedra: (k, v) => { Som.tone({ f: 210 * k, to: 130, d: .05, v: .05 * v, a: .004 }); Som.puff({ f: 1150 * k, to: 520, d: .06, v: .1 * v, a: .006, type: 'lowpass', q: .4 }); },
+  madeira: (k, v) => { Som.tone({ f: 168 * k, to: 112, d: .09, v: .06 * v, a: .005, type: 'triangle', echo: .15 }); Som.puff({ f: 800 * k, to: 340, d: .05, v: .08 * v, a: .006, type: 'lowpass', q: .3 }); }
+};
 const C5 = 523.25, note = steps => C5 * 2 ** (steps / 12);
 
 const SOUNDS = {
   // telas
-  tap() { Som.wood(note(4), 0, .17, .16); },
+  tap() { Som.wood(note(4) * vary(.012), 0, .12, .15); },
   main() { Som.wood(note(0), 0, .15, .2); Som.wood(note(7), .06, .13, .26); },
   close() { Som.wood(note(0), 0, .1, .16); Som.wood(note(-5), .05, .08, .18); },
-  tab() { Som.wood(note(7), 0, .15, .14); },
+  tab() { Som.wood(note(7) * vary(.012), 0, .11, .14); },
   portal() { Som.puff({ f: 260, to: 2600, d: .75, v: .2, a: .3, q: 2.2, echo: .7 }); [0, 7, 12, 19].forEach((step, i) => Som.tone({ f: note(step - 12), to: note(step - 5), t: i * .07, d: .7, v: .06, a: .15, echo: .8 })); },
-  step() { Som.foot ^= 1; Som.puff({ f: Som.foot ? 520 : 430, to: 200, d: .09, v: .4, q: .7 }); },
+  step(ground) { Som.foot ^= 1; (STEPS[ground] || STEPS.grama)((Som.foot ? 1.05 : .95) * vary(.07), vary(.22)); },
+  door(shut) { Som.puff({ f: 380, to: 620, d: .2, v: .05, a: .09, q: 2.4 }); Som.tone({ f: shut ? 150 : 185, to: shut ? 88 : 130, t: .17, d: .13, v: shut ? .17 : .1, a: .004, type: 'triangle', echo: .3 }); },
   pet() { [[12, 0], [16, .09], [19, .18]].forEach(([step, t]) => Som.tone({ f: note(step), to: note(step + 2), t, d: .13, v: .09, echo: .5 })); },
   bird() { const base = 2300 + Math.random() * 1500, count = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < count; i++) Som.tone({ f: base * (1 + Math.random() * .18), to: base * (.82 + Math.random() * .5), t: i * (.11 + Math.random() * .05), d: .09, v: .016 + Math.random() * .012, a: .015, echo: 1.6 }); },
   // luta
@@ -154,9 +167,10 @@ const SOUNDS = {
     (chief ? [-24, -17, -12, -11] : [-12, -5, 0]).forEach(step => Som.tone({ f: note(step), t: .34, d: chief ? 1.3 : .8, v: .085, a: .04, type: 'sawtooth', cut: chief ? 900 : 1500, echo: .7 }));
   },
   hit(element, strong) {
-    const k = strong ? 1.35 : 1;
-    Som.tone({ f: strong ? 210 : 175, to: 52, d: strong ? .24 : .16, v: .4 * k });
-    Som.puff({ f: strong ? 1500 : 1900, to: 420, d: strong ? .13 : .08, v: .28 * k });
+    // O corpo do golpe é o grave; o estalo é curto e abafado.
+    const k = strong ? 1.35 : 1, turn = vary();
+    Som.tone({ f: (strong ? 210 : 175) * turn, to: 52, d: strong ? .26 : .18, v: .4 * k });
+    Som.puff({ f: (strong ? 1300 : 1500) * turn, to: 340, d: strong ? .14 : .09, v: .2 * k, type: 'lowpass', q: .4 });
     if (strong) Som.bell(note(9), .01, .07, .5);
     elementSound(element, k * .9);
   },
@@ -181,8 +195,8 @@ const SOUNDS = {
   coin() { Som.tone({ f: note(23), d: .07, v: .07, type: 'triangle' }); Som.tone({ f: note(28), t: .07, d: .34, v: .08, type: 'triangle', echo: .4 }); },
   prize() { [0, 4, 7, 11, 14].forEach((step, i) => Som.wood(note(step + 5), i * .075, .13, .4)); Som.bell(note(24), .42, .05, .9); },
   level() { [0, 5, 9, 12, 17].forEach((step, i) => Som.tone({ f: note(step), t: i * .085, d: i === 4 ? .9 : .2, v: .11, type: 'triangle', echo: .6 })); Som.bell(note(29), .4, .04, .9); },
-  crack(turn = 1) { Som.puff({ f: 2400, to: 900, d: .07, v: .5, q: 1.5 }); Som.puff({ f: 3200, to: 1400, t: .05, d: .04, v: .2, q: 2 }); Som.wood(note(turn * 2), 0, .1, .14); },
-  hatch() { Som.puff({ f: 1800, to: 500, d: .16, v: .34 }); [0, 4, 7, 12, 16, 19].forEach((step, i) => Som.bell(note(step), .12 + i * .07, .075, .9)); },
+  crack(turn = 1) { Som.puff({ f: 2400, to: 900, d: .07, v: .32, q: 1.5 }); Som.puff({ f: 3000, to: 1400, t: .05, d: .04, v: .13, q: 2 }); Som.wood(note(turn * 2), 0, .1, .14); },
+  hatch() { Som.puff({ f: 1800, to: 500, d: .16, v: .24, a: .01 }); [0, 4, 7, 12, 16, 19].forEach((step, i) => Som.bell(note(step), .12 + i * .07, .075, .9)); },
   // foco
   focus() { Som.bell(note(-5), 0, .11, 1.8); Som.bell(note(2), .22, .08, 1.8); },
   done() { [[0, 0], [4, .28], [7, .56]].forEach(([step, t]) => Som.bell(note(step), t, .15, 2.2)); }

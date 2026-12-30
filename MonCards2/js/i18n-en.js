@@ -661,5 +661,10 @@ const MC2English = Object.freeze({
   'Escolha o tema': 'Choose a theme',
   'Dá para trocar depois, na Conta.': 'You can change it later, in Account.',
   'Usar este tema': 'Use this theme',
-  'Tema não encontrado.': 'Theme not found.'
+  'Tema não encontrado.': 'Theme not found.',
+  'Câmera 360': '360 camera',
+  'Arraste para girar, clique para andar. A rodinha dá zoom.': 'Drag to turn, click to walk. Scroll to zoom.',
+  'Arraste para girar, toque para andar. Dois dedos dão zoom.': 'Drag to turn, tap to walk. Pinch to zoom.',
+  'Câmera fixa. A rodinha dá zoom.': 'Fixed camera. Scroll to zoom.',
+  'Câmera fixa. Dois dedos dão zoom.': 'Fixed camera. Pinch to zoom.'
 });

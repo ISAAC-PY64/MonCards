@@ -111,10 +111,13 @@ function sanctuaryHtml() {
   if (!groveOn()) return lostHtml();
   if (tour) return `<h1 class="sr-only">Santuário</h1>${portalButton('mapa')}${tourHtml()}`;
   if (roomNow() && !Grove.arrange) return `<h1 class="sr-only">Santuário</h1>${roomHtml(roomNow())}`;
-  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<div class="world-tools">${arrangeButton()}</div>`}`;
+  return `<h1 class="sr-only">Santuário</h1>${Grove.arrange ? arrangeHtml() : `${portalButton('mapa')}<div class="world-tools">${cameraButton()}${arrangeButton()}</div>`}`;
 }
 // O lugar fica à vista: só dois botões pequenos nos cantos de baixo (pedido do dono).
 const arrangeButton = () => `<button class="world-tool" type="button" data-act="haven-arrange">${icon('move')}<span>Arrumar</span></button>`;
+// A câmera do Santuário: fixa, como sempre, ou 360, que gira em volta do herói. A escolha fica no aparelho.
+const freeCamera = () => { if (Grove.free === undefined) try { Grove.free = localStorage.getItem('moncards2-camera') === 'livre'; } catch { Grove.free = false; } return Grove.free; };
+const cameraButton = () => `<button class="world-tool" type="button" data-act="haven-camera" aria-pressed="${freeCamera()}" aria-label="Câmera 360">${icon('orbit')}<span>360°</span></button>`;
 const roomHtml = room => `<div class="world-tools" role="group" aria-label="${esc(room.name)}"><button class="world-tool" type="button" data-act="room-leave">${icon('door')}<span>Sair</span></button>${arrangeButton()}<button class="sr-only" type="button" data-act="room-door">${App.state.sanctuary.shut.includes(room.id) ? 'Abrir a porta' : 'Fechar a porta'}</button></div>`;
 
 // Estradas: a pessoa escolhe o tipo e passa o dedo no chão. A mão só move a vista.
@@ -283,7 +286,7 @@ function groveState() {
 }
 
 window.MC2Santuario = {
-  pronto(api) { clearTimeout(Grove.timer); Object.assign(Grove, { api, sent: '', size: '' }); if (Grove.place) api.voltar(Grove.place); Grove.place = null; syncGrove(); const { arrange } = Grove; if (arrange) Grove.ready.then(() => { api.arrumar(true); if (arrange.id) api.pegar(arrange.id); if (arrange.kind) api.experimentar(heldThing()); if (arrange.road) useRoadTool(arrange.road); }); },
+  pronto(api) { clearTimeout(Grove.timer); Object.assign(Grove, { api, sent: '', size: '' }); api.camera(freeCamera()); if (Grove.place) api.voltar(Grove.place); Grove.place = null; syncGrove(); const { arrange } = Grove; if (arrange) Grove.ready.then(() => { api.arrumar(true); if (arrange.id) api.pegar(arrange.id); if (arrange.kind) api.experimentar(heldThing()); if (arrange.road) useRoadTool(arrange.road); }); },
   tocou({ portal, terra }) {
     if (App.sheet || Battle.stage || App.busy || App.view !== 'santuario') return;
     if (portal) crossTo('mapa');
@@ -292,7 +295,7 @@ window.MC2Santuario = {
   // O portal do mundo já aparece, com o nome: o botão que faz o mesmo só volta quando ele sai da tela.
   portalNaTela(seen) { document.body.classList.toggle('portal-seen', seen); },
   carinho(id) { Som.play('pet'); petMonster(id); },
-  passo: () => Som.play('step'),
+  passo: chao => Som.play('step', chao),
   saiu() { if (App.view === 'santuario' && !App.sheet && !Grove.arrange) leaveRoom(); },
   // Passou pela porta de uma construção: entra.
   entrar(kind) { if (!App.sheet && !Battle.stage && !App.busy && App.view === 'santuario' && !Grove.arrange && !touring() && Rooms.isOpen(App.state.sanctuary, kind)) enterRoom(kind); },
@@ -377,7 +380,7 @@ async function settleHeld() {
 function goPlace(what) { Grove.room = null; App.view = 'santuario'; if (App.sheet) closeSheet(); painted = ''; startArrange(what); }
 function enterRoom(id) { if (Grove.arrange) leaveArrange(); Grove.room = id; App.view = 'santuario'; closeSheet(); painted = ''; render(); }
 function leaveRoom() { Grove.room = null; painted = ''; render(); }
-async function toggleDoor() { const room = Grove.room; const shut = !App.state.sanctuary.shut.includes(room); if (await act('room.door', { room, shut })) { Som.play('step'); render(); } }
+async function toggleDoor() { const room = Grove.room; const shut = !App.state.sanctuary.shut.includes(room); if (await act('room.door', { room, shut })) { Som.play('door', shut); render(); } }
 function leaveArrange() { saveRoads(); Grove.arrange = null; Grove.ready.then(() => Grove.api?.arrumar(false)); }
 
 // ---------- carinho ----------
@@ -396,6 +399,15 @@ const havenHandlers = {
   'tour-end': endTour,
   async 'tour-go'() { await endTour(); crossTo('mapa'); },
   'haven-arrange': () => startArrange(),
+  'haven-camera'() {
+    const free = !freeCamera();
+    Grove.free = free;
+    try { localStorage.setItem('moncards2-camera', free ? 'livre' : 'fixa'); } catch { /* navegação privada: vale só agora */ }
+    Grove.api?.camera(free);
+    render();
+    const mouse = matchMedia('(pointer: fine)').matches;
+    toast(free ? (mouse ? 'Arraste para girar, clique para andar. A rodinha dá zoom.' : 'Arraste para girar, toque para andar. Dois dedos dão zoom.') : (mouse ? 'Câmera fixa. A rodinha dá zoom.' : 'Câmera fixa. Dois dedos dão zoom.'));
+  },
   async 'haven-done'() { await settleHeld(); if (Grove.arrange) leaveArrange(); render(); },
   'haven-pick': data => holdItem(Number(data.id)),
   'haven-drop': dropItem,

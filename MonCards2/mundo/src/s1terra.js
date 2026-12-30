@@ -35,7 +35,7 @@ function corChao(x, z, out = new THREE.Color()) {
 }
 function terra() {
   const eixo = (a, b, m) => { const l = []; let v = -44; while (v <= 44) { l.push(v); v += Math.abs(v) < 20 ? .7 : 1.4; } let p = 2; v = 44; while (v < Math.max(-a, b)) { v += p; p *= 1.28; l.push(v); l.unshift(-v); } return l.filter(q => q >= a - m && q <= b + m); };
-  const X = eixo(-120, 120, 24), Z = eixo(-130, 62, 14), nc = X.length, pos = [], nor = [], uv = [], col = [], idx = [], c = new THREE.Color();
+  const X = eixo(-120, 120, 24), Z = eixo(-130, 130, 14), nc = X.length, pos = [], nor = [], uv = [], col = [], idx = [], c = new THREE.Color();
   for (const z of Z) for (const x of X) { pos.push(x, H(x, z), z); uv.push(x / TILE, -z / TILE); corChao(x, z, c); const n = _v.set(H(x - .5, z) - H(x + .5, z), 1, H(x, z - .5) - H(x, z + .5)).normalize(); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); }
   for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); for (const [k, a, t] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, t)); g.setIndex(idx); const m = new THREE.Mesh(g, matGramado); m.receiveShadow = true; mundo.add(m);
@@ -43,11 +43,24 @@ function terra() {
 }
 /* --- plantas --- */
 const _v = V3(), _w = V3(); let troncos = [];
+/* na câmera livre, as árvores entre a câmera e o herói se recolhem para o chão, inteiras: nada de folha transparente.
+   "corte": x e z do herói e da câmera; "corteK": quanto vale (0 na câmera fixa) e a inclinação da vista */
+const corte = { value: new THREE.Vector4() }, corteK = { value: new THREE.Vector2() };
+function podavel(m) {
+  const n = m.clone(), antes = m.onBeforeCompile, chave = m.customProgramCacheKey(); n.onBeforeCompile = (s, r) => {
+    antes.call(m, s, r); s.uniforms.corte = corte; s.uniforms.corteK = corteK; s.vertexShader = 'uniform vec4 corte;uniform vec2 corteK;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      if(corteK.x>0.){vec2 cd=corte.zw-corte.xy,cq=instanceMatrix[3].xz-corte.xy;float cl=max(length(cd),.01),ct=dot(cq,cd)/cl,ca=abs(cq.x*cd.y-cq.y*cd.x)/cl,cw=3.4+max(ct,0.)*.34;
+      transformed*=1.-corteK.x*(1.-smoothstep(cw,cw+1.6,ca))*smoothstep(.8,2.8,ct)*(1.-smoothstep(cl+3.,cl+7.,ct))*(1.-smoothstep(15.,19.,1.+ct*corteK.y-instanceMatrix[3].y));}
+      #endif`);
+  }; n.customProgramCacheKey = () => chave + 'poda'; return n;
+}
+const troncoPoda = podavel(M.tronco), matArv = {}; for (const t in ESP) matArv[t] = t === 'arbusto' ? ESP[t].m : podavel(ESP[t].m);
 /* planta uma lista { tipo: [[x, y, z, tamanho, giro, cor]] }; "longe" usa menos folhas */
 function plantarTudo(lista, pai, longe = () => false) {
   for (const tipo in lista) for (const l of [lista[tipo].filter(t => !longe(t)), lista[tipo].filter(longe)]) {
     if (!l.length) continue; const e = ESP[tipo], fim = longe(l[0]); let g = e.g; if (fim || LEVE) { g = new THREE.BufferGeometry(); for (const k in e.g.attributes) g.setAttribute(k, e.g.attributes[k]); g.setDrawRange(0, Math.floor(e.g.attributes.position.count / 6 * (fim ? .42 : .72)) * 6); g.userData.fixa = true; }
-    const a = new THREE.InstancedMesh(g, e.m, l.length), b = new THREE.InstancedMesh(fim || LEVE ? e.t.userData.longe : e.t, M.tronco, l.length);
+    const a = new THREE.InstancedMesh(g, matArv[tipo], l.length), b = new THREE.InstancedMesh(fim || LEVE ? e.t.userData.longe : e.t, tipo === 'arbusto' ? M.tronco : troncoPoda, l.length);
     l.forEach((t, i) => { _o.position.set(t[0], t[1], t[2]); _o.rotation.set(0, t[4], 0); _o.scale.setScalar(t[3]); _o.updateMatrix(); a.setMatrixAt(i, _o.matrix); b.setMatrixAt(i, _o.matrix); a.setColorAt(i, _c.set(t[5])); });
     a.castShadow = b.castShadow = !LEVE && !fim; b.receiveShadow = true; if (LEVE && !fim) sombraPintada(tipo, l, pai); a.computeBoundingSphere(); b.computeBoundingSphere(); pai.add(a, b);
   }
@@ -56,22 +69,41 @@ function sombraPintada(tipo, l, pai) { const m = new THREE.InstancedMesh(geoManc
 const nova = () => Object.fromEntries(Object.keys(ESP).map(t => [t, []])), por = (l, tipo, x, z, s, cor) => l[tipo].push([x, H(x, z) - .08, z, s, rnd() * 6.283, cor || pick(ESP[tipo].c)]);
 /* a câmera é fixa: árvore alta ao sul de um terreno aberto taparia o herói, então ali só cresce arbusto */
 function tapaTerreno(tipo, x, z, s) { if (tipo === 'arbusto') return false; const alto = ({ pinheiro: 9.6, alta: 10.6, carvalho: 7.8, cerejeira: 6.4 }[tipo]) * s; for (let k = 1; k < alto / .66; k += 1) if (dentro(x, z - k) > -1.6) return true; return false; }
+/* a borda de onde se anda é sempre alguma coisa que se vê (pedido do dono: nada de parede invisível): arbustos, pedras e
+   troncos caídos, encostados uns nos outros, por fora da linha em que o corpo para (folgaDoLugar, em s3caminho.js) */
+function cercar(lista, ocup) {
+  const postas = [], trocas = { inicio: [.7, .93], campo: [.74, .97], bosque: [.62, .78], cachoeira: [.3, 1], jardim: [.88, 1] };
+  for (const l of S.openLands(san.lands)) {
+    const n = Math.ceil(6.2832 * l.r / .55), [ateArb, atePed] = trocas[l.id];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.2832, d = l.r + .32 + rr(-.08, .14), x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d; if (dentro(x, z) > -.16 || S.WATERS.some(w => aguaE(w, x, z) < 1.15)) continue;
+      if (postas.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2])) continue; const k = rnd(); let passo1 = 1.12;
+      if (k < ateArb) por(lista, 'arbusto', x, z, rr(.86, 1.12));
+      else if (k < atePed) { const r = rr(.62, .86); L.em(null)(M.facetado, rocha(1, i * 3.1 + l.r), x, H(x, z) + r * .2, z, '#fff', [0, i, 0], [r * 1.12, r, r]); }
+      else { /* o tronco acompanha a beirada */ const p = L.em(base(x, H(x, z), z, -a + Math.PI / 2)); p(M.tabua, cil(.36, .42, 2, 12), 0, .32, 0, '#7b5138', [0, 0, Math.PI / 2]); for (const s of [-1, 1]) p(M.liso, cil(.33, .33, .03, 12), s * 1.01, .32, 0, '#e0b883', [0, 0, Math.PI / 2]); passo1 = 1.55; }
+      if (passo1 > 1.5) for (let j = postas.length - 1; j >= 0 && j > postas.length - 2; j--) postas[j][2] = Math.max(postas[j][2], 1.1);
+      postas.push([x, z, passo1]); ocup.push([x, z, .5]);
+    }
+  }
+}
 function mata() {
   const lista = nova(), ocup = [], cabe = (x, z, r) => ocup.every(o => (x - o[0]) ** 2 + (z - o[1]) ** 2 > (r + o[2]) ** 2);
   const zona = (x, z) => z > 13 && Math.abs(x) < 22 ? 'jardim' : x < -13 ? 'bosque' : z < -16 ? 'serra' : 'campo';
   const tipos = { jardim: ['cerejeira', 'cerejeira', 'carvalho'], bosque: ['pinheiro', 'alta', 'alta'], serra: ['pinheiro', 'pinheiro', 'alta'], campo: ['carvalho', 'carvalho', 'alta', 'cerejeira'] };
-  for (const f of trancados()) ocup.push([f.x, f.z, 2.2]); ocup.push([0, -45, 13]);
+  for (const f of trancados()) ocup.push([f.x, f.z, 2.2]); ocup.push([0, -45, 13]); cercar(lista, ocup);
   const tenta = (tipo, x, z, s) => { const r = ESP[tipo].r * s; if (dentro(x, z) > -(tipo === 'arbusto' ? .5 : 1.3)) return; for (const w of S.WATERS) if (aguaE(w, x, z) < 1.45) return; if (tapaTerreno(tipo, x, z, s)) return tipo === 'arbusto' ? 0 : tenta('arbusto', x, z, rr(.7, 1.3)); if (!cabe(x, z, r * (tipo === 'arbusto' ? .7 : 1.05))) return; por(lista, tipo, x, z, s); ocup.push([x, z, r]); };
   /* a borda dos terrenos abertos: cheia, para o mato parecer mato */
-  for (const l of S.openLands(san.lands)) for (let i = 0; i < 74; i++) { const a = rnd() * 6.283, d = l.r + rr(.6, 7), x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d; tenta(rnd() < .5 ? 'arbusto' : pick(tipos[zona(x, z)]), x, z, rr(.75, 1.25)); }
+  for (const l of S.openLands(san.lands)) for (let i = 0; i < 44; i++) { const a = rnd() * 6.283, d = l.r + rr(1.2, 7), x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d; tenta(rnd() < .5 ? 'arbusto' : pick(tipos[zona(x, z)]), x, z, rr(.75, 1.25)); }
   for (let i = 0; i < (LEVE ? 900 : 1700); i++) { const x = rr(-78, 78), z = rr(-86, 46); if (longeDe(x, z) > 34 && rnd() < .45) continue; const t = rnd() < .16 ? 'arbusto' : pick(tipos[zona(x, z)]); tenta(t, x, z, rr(.95, 1.5)); }
+  /* o sul só aparece com a câmera livre */
+  for (let i = 0; i < (LEVE ? 110 : 220); i++) { const x = rr(-80, 80), z = rr(46, 92); tenta(pick(tipos[zona(x, z)]), x, z, rr(1, 1.5)); }
   plantarTudo(lista, mundo, t => -dentro(t[0], t[2]) > (LEVE ? 9 : 17));
 }
 /* o que já vem com cada terreno, sempre na beirada, para sobrar espaço no meio */
 function natureza() {
   const lista = nova(), flores = [[], [], [], []], tem = id => san.lands.includes(id), l = id => S.LANDS.find(q => q.id === id); troncos = [];
-  const beira = (id, tipo, n, s0, s1, de, ate) => { for (let i = 0; i < n; i++) { const L0 = l(id), a = de + (i + rr(.25, .75)) / n * (ate - de), d = L0.r - rr(.2, 1), x = L0.x + Math.cos(a) * d, z = L0.z + Math.sin(a) * d; if (dentro(x, z) > 1.4 || S.inWater(x, z, 1.4) || Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) < 4.5) continue; const s = rr(s0, s1), t = tapaTerreno(tipo, x, z + 1.7, s) && z > L0.z + 3 ? 'arbusto' : tipo; por(lista, t, x, z, s); troncos.push([x, z, t === 'arbusto' ? .75 : .6]); } };
-  if (tem('bosque')) { beira('bosque', 'pinheiro', 9, .8, 1.05, 2.2, 5.9); for (let i = 0; i < 4; i++) { const a = 2.4 + i * .95, x = l('bosque').x + Math.cos(a) * 10.4, z = l('bosque').z + Math.sin(a) * 10.4; cogumelo(L.em(base(x, H(x, z), z, i, .8)), i); troncos.push([x, z, .9]); } }
+  const beira = (id, tipo, n, s0, s1, de, ate) => { for (let i = 0; i < n; i++) { const L0 = l(id), a = de + (i + rr(.25, .75)) / n * (ate - de), d = L0.r - rr(.2, 1), x = L0.x + Math.cos(a) * d, z = L0.z + Math.sin(a) * d; if (dentro(x, z) > 1.4 || S.inWater(x, z, 1.4) || Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) < 4.5) continue; const s = rr(s0, s1), t = tapaTerreno(tipo, x, z + 1.7, s) && z > L0.z + 3 ? 'arbusto' : tipo; por(lista, t, x, z, s); troncos.push([x, z, t === 'arbusto' ? .7 : .42]); } };
+  if (tem('bosque')) { beira('bosque', 'pinheiro', 9, .8, 1.05, 2.2, 5.9); for (let i = 0; i < 4; i++) { const a = 2.4 + i * .95, x = l('bosque').x + Math.cos(a) * 10.4, z = l('bosque').z + Math.sin(a) * 10.4; cogumelo(L.em(base(x, H(x, z), z, i, .8)), i); troncos.push([x, z, .7]); } }
   if (tem('jardim')) beira('jardim', 'cerejeira', 9, .85, 1.1, -.9, Math.PI + .9);
   if (tem('campo')) beira('campo', 'carvalho', 4, .85, 1, -1.9, .4);
   if (tem('cachoeira')) for (let i = 0; i < 9; i++) { const a = Math.PI + .35 + i / 8 * (Math.PI - .7), r = rr(.6, 1.4), x = Math.cos(a) * 12.2, z = -25 + Math.sin(a) * 12.2; if (S.inWater(x, z, .6)) continue; L.em(null)(M.facetado, rocha(1, i * 7.7), x, H(x, z) + r * .15, z, '#fff', [0, i, 0], [r * 1.2, r, r]); troncos.push([x, z, r]); }
@@ -104,7 +136,7 @@ function porPortal() {
   p(M.pedra, cil(3.1, 3.35, .3, 26), 0, .1, 0, '#e4dac8'); p(M.calcada, cil(2.6, 2.75, .24, 26), 0, .3, 0, '#fff2dc'); p(M.pedra, caixa(2.6, .2, .9), 0, .06, 3.2, '#d8cdb9');
   const q = L.em(base(x, y + .36, z, .12)); arco(q, s); q(M.liso, new THREE.TorusGeometry(.62, .1, 6, 4), 0, 6, .05, '#f2bd45', null, [.9, 1.4, 1]); q(M.liso, new THREE.OctahedronGeometry(.5), 0, 6, .05, '#2fb4ff', null, [.95, 1.5, .8]);
   for (const k of [-1, 1]) { const e = 2.75 * k; p(M.pedra, caixa(.7, .5, .7), e, .5, 1.9, p2c); cristal(p, e, 1.1, 1.9, .55, '#6fe0ff'); BRILHO.push([V3(x + e, y + 1.4, z + 1.9), 2]); }
-  const m = discoPortal(), d = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), m); aguas.push(m); d.position.set(x, y + 2.95, z); d.scale.set(1.02, 1.22, 1); d.rotation.y = .12; mundo.add(d); BRILHO.push([V3(x, y + 6.4, z), 3.6]); portalEm = V3(x, y + 3, z);
+  const m = discoPortal(), d = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), m); m.side = THREE.DoubleSide; aguas.push(m); d.position.set(x, y + 2.95, z); d.scale.set(1.02, 1.22, 1); d.rotation.y = .12; mundo.add(d); BRILHO.push([V3(x, y + 6.4, z), 3.6]); portalEm = V3(x, y + 3, z);
   for (const [a, b] of [[-2.2, -.2], [2.2, -.2], [0, -.6]]) troncos.push([x + a, z + b, 1.15]);
 }
 /* a cachoeira, no fundo do vale: já se vê de longe */

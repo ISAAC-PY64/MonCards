@@ -12,7 +12,7 @@ const PISO_OBRA = {
   casa: [[[.15,.05,2.08],[-.65,.05,2.08],[1.35,1.55,.84],[1.55,-1.35,.68],[-1.65,1.85,.58],[-1.85,-1.65,.38],[1.65,2.15,.44],[-2.25,.75,.58],[.25,.05,2.08]], [[.15,.05,2.39],[-.55,-.25,2.14],[1.25,1.65,1.18],[-1.85,2.05,.65],[1.55,-1.55,.88],[2.45,2.55,.49],[-2.55,2.55,.49],[-1.85,-1.85,.58],[-2.85,-.35,.38],[-.75,.75,1.68],[.95,1.95,.93]], [[.15,.15,2.52],[1.15,.95,2.27],[-.75,.05,2.48],[-2.35,2.75,.88],[.85,2.95,.88],[1.55,-1.55,.88],[2.65,.65,1.14],[-1.95,1.55,1.28],[-1.55,-.85,1.57],[2.55,2.55,.48]]],
   moinho: [[[.05,.05,2],[1.35,2.15,.44],[-1.95,.45,.53],[.05,.45,1.78],[-.05,-.05,1.98],[-2.55,.65,.22]], [[.05,.05,2.41],[1.55,2.35,.72],[-1.35,2.25,.53],[-2.45,.55,.44],[-.15,-.05,2.33],[-.05,.45,2.18],[-1.55,2.45,.44]], [[-.05,.15,2.81],[1.25,1.15,1.85],[-1.45,1.65,1.47],[.05,-.15,2.68],[-2.95,.75,.5],[1.65,2.95,.53],[2.55,1.25,.93],[-2.65,2.25,.49]]]
 };
-const PISO = { cerca: [[-.8, 0, .3], [-.4, 0, .3], [0, 0, .3], [.4, 0, .3], [.8, 0, .3]], flores: [], poste: [[0, 0, .3]], bandeira: [[0, 0, .35]], banco: [[-.5, 0, .45], [.5, 0, .45]], carvalho: [[0, 0, .6]], cerejeira: [[0, 0, .55]], pinheiro: [[0, 0, .5]] };
+const PISO = { cerca: [[-.8, 0, .3], [-.4, 0, .3], [0, 0, .3], [.4, 0, .3], [.8, 0, .3]], flores: [], poste: [[0, 0, .22]], bandeira: [[0, 0, .25]], banco: [[-.5, 0, .45], [.5, 0, .45]], carvalho: [[0, 0, .42]], cerejeira: [[0, 0, .36]], pinheiro: [[0, 0, .34]] };
 let obst = [];
 /* o cômodo em que o herói está ({ id, w, d, coisas, estilo }), ou null no Santuário (s6comodos.js) */
 let comodo = null;
@@ -24,7 +24,7 @@ const FOLGA = 2.2, CEL = .4, MX = -38, MZ = -39, MC = 191, ML = 196;
 function folgaDoLugar(x, z, nada) {
   if (comodo) return Math.min(FOLGA, comodo.w / 2 - Math.abs(x), comodo.d / 2 - Math.abs(z));
   let m = Math.min(FOLGA, (dentro(x, z) - .55) / .4);
-  if (!nada) for (const w of S.WATERS) if (Math.abs(x - w.x) < w.a + 3 && Math.abs(z - w.z) < w.b + 3) m = Math.min(m, (aguaE(w, x, z) - 1.16) / .1);
+  if (!nada) for (const w of S.WATERS) if (Math.abs(x - w.x) < w.a + 3 && Math.abs(z - w.z) < w.b + 3) m = Math.min(m, (aguaE(w, x, z) - 1.09) / .1);
   return m;
 }
 function espacoEm(x, z, nada) { let m = folgaDoLugar(x, z, nada); for (const [a, b, r] of obst) { const dx = x - a, dz = z - b, k = r + m; if (k > 0 && dx * dx + dz * dz < k * k) m = Math.hypot(dx, dz) - r; } return m; }
@@ -90,7 +90,7 @@ function empurrar(q, raio, nada) {
     let bateu = false;
     for (const [x, z, r] of obst) { const dx = q.x - x, dz = q.z - z, m = r + raio; if (dx * dx + dz * dz >= m * m - 1e-6) continue; const d = Math.hypot(dx, dz); sai(d ? dx / d : 1, d ? dz / d : 0, m - d); bateu = true; }
     if (comodo) { const a = comodo.w / 2 - raio, b = comodo.d / 2 - raio; if (Math.abs(q.x) > a + 1e-6 || Math.abs(q.z) > b + 1e-6) { q.x = clamp(q.x, -a, a); q.z = clamp(q.z, -b, b); bateu = true; } if (!bateu) return; continue; }
-    if (!nada) for (const w of S.WATERS) { const k = aguaE(w, q.x, q.z), lim = 1.16 + raio * .1; if (k < lim) { const dx = (q.x - w.x) / w.a, dz = (q.z - w.z) / w.b, d = Math.hypot(dx, dz) || 1; sai(dx / d, dz / d, (lim - k) * Math.min(w.a, w.b)); bateu = true; } }
+    if (!nada) for (const w of S.WATERS) { const k = aguaE(w, q.x, q.z), lim = 1.09 + raio * .1; if (k < lim) { const dx = (q.x - w.x) / w.a, dz = (q.z - w.z) / w.b, d = Math.hypot(dx, dz) || 1; sai(dx / d, dz / d, (lim - k) * Math.min(w.a, w.b)); bateu = true; } }
     const m = .55 + raio * .4, d = dentro(q.x, q.z); if (d < m) { const l = S.openLands(san.lands).reduce((a, b) => b.r - Math.hypot(q.x - b.x, q.z - b.z) > a.r - Math.hypot(q.x - a.x, q.z - a.z) ? b : a), e = Math.hypot(q.x - l.x, q.z - l.z) || 1; sai((l.x - q.x) / e, (l.z - q.z) / e, m - d); bateu = true; }
     if (!bateu) return;
   }

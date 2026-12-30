@@ -129,7 +129,7 @@ function worldState() {
 window.MC2Mundo = {
   pronto(api) { clearTimeout(Jornada.timer); Jornada.api = api; Jornada.sent = ''; Jornada.size = ''; syncWorld(Boolean(Battle.stage)); },
   chegou: arrived,
-  passo: () => Som.play('step'),
+  passo: () => Som.play('step', 'terra'),
   tocou({ parada, portal }) {
     if (App.sheet || Battle.stage || App.busy) return;
     if (Jornada.going !== null) return Jornada.api.correr();

@@ -48,9 +48,11 @@ function andar(dt) {
   e.v += (quer - e.v) * (1 - Math.exp(-dt * (quer > e.v ? 6 : 12))); if (e.v < .05) e.v = 0; if (quer) { const x0 = e.x, z0 = e.z, f = caminhar(e, dx, dz, e.v * dt, .5); e.parado = e.alvo && f < e.v * dt * .3 ? e.parado + dt : 0; if (f > .004) e.rumo = Math.atan2(e.x - x0, e.z - z0); if (f < e.v * dt * .2) e.v *= .8; }
   if (e.olhar && !quer) e.rumo = Math.atan2(e.olhar.x - e.x, e.olhar.z - e.z); if (quer) e.olhar = null; virarPara(heroi, e.rumo ?? .35, 1 - Math.exp(-dt * 11));
   heroi.position.set(e.x, chaoEm(e.x, e.z) + .03, e.z); heroPos.value.copy(heroi.position); const va = clamp(e.v / 3.3), f = passada(heroi, dt, e.t, e.v), pe = Math.floor(f / Math.PI);
-  if (va > .4 && pe !== ultPasso) { ultPasso = pe; avisar('passo'); const q = pos[iPo++ % pos.length]; q.v = 0; q.s.position.copy(heroi.position).add(_v.set(rr(-.1, .1), .06, 0)); } for (const q of pos) { q.v = Math.min(1, q.v + dt * 1.7); q.s.visible = q.v < 1; q.s.material.opacity = .4 * (1 - q.v); q.s.scale.setScalar(.18 + q.v * .55); q.s.position.y += dt * .22; }
+  if (va > .4 && pe !== ultPasso) { ultPasso = pe; avisar('passo', pisoEm(e.x, e.z)); const q = pos[iPo++ % pos.length]; q.v = 0; q.s.position.copy(heroi.position).add(_v.set(rr(-.1, .1), .06, 0)); } for (const q of pos) { q.v = Math.min(1, q.v + dt * 1.7); q.s.visible = q.v < 1; q.s.material.opacity = .4 * (1 - q.v); q.s.scale.setScalar(.18 + q.v * .55); q.s.position.y += dt * .22; }
 }
 /* o piso de pedra do portal e do centro de treinamento é mais alto que a grama */
+/* o que o herói pisa, para o som do passo */
+function pisoEm(x, z) { return comodo ? 'madeira' : san.roads[Math.floor(x) + ',' + Math.floor(z)] || Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) < 3.3 ? 'pedra' : 'grama'; }
 function chaoEm(x, z) { if (comodo) return 0; let y = H(x, z); const d = Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z); if (d < 3.3) y += d < 2.7 ? .42 : .25; else if (san.roads[Math.floor(x) + ',' + Math.floor(z)]) y += .1; for (const i of san.items) if (i.placed && i.kind === 'treino' && i.id !== mao?.id) { const k = Math.hypot(x - i.x, z - i.z); if (k < 3.6) y = H(i.x, i.z) + (i.look.level > 2 ? .36 : .05); } return y; }
 
 /* --- monstros: passeiam, visitam as construções, chegam perto de quem gostam --- */
@@ -113,11 +115,26 @@ function acariciar(b) { if (!b?.g || comodo && (!b.entrou || b.passa)) return; b
   if (b.nada && espacoEm(b.x, b.z, false) < b.raio) { const c = celulaPerto(b.x + (estado.x - b.x) * .3, b.z + (estado.z - b.z) * .3, b.raio, false, ilhasDe(b.raio, false).maior), r = c < 0 ? null : caminhoAte(b, celX(c), celZ(c), .1, b.raio, true); if (r) { b.rota = r.pontos; b.vem = true; b.menor = undefined; b.preso = 0; p = { x: celX(c), z: celZ(c) }; } }
   irAte(p.x, p.z, b.raio + 1.15, () => { b.chamado = false; estado.olhar = b; b.carinho = b.vem ? 4 : 2.6; b.m.acao?.('vencer', 2.2); soltarCoracoes(b); heroi.userData.gesto = 1.6; estado.nome = { b, ate: estado.t + 5 }; avisar('carinho', b.id); }); }
 
-/* --- câmera: a mesma da Jornada, fixa, que só acompanha --- */
+/* --- câmera: fixa, como a da Jornada, ou livre, que gira em volta do herói (a pessoa escolhe). O zoom vale nas duas --- */
+/* "giro" e "inc": para onde a pessoa levou a câmera livre; "g", "i" e "z": onde a vista está agora, atrás delas com suavidade */
+const cam = { livre: false, giro: 0, inc: 34, zoom: 1, vel: 0, g: 0, i: 0, z: 1, perto: 1 }, ZOOM = [.5, 1.45], INCLINA = [24, 66], GRAU = Math.PI / 180;
+const girando = () => cam.livre && !comodo && !arrumando;
+function girarCamera(dx, dy) { cam.giro -= dx * .0062; cam.inc = clamp(cam.inc + dy * .16, ...INCLINA); }
+function darZoom(k) { cam.zoom = clamp(cam.zoom * k, ...ZOOM); }
+/* até onde a câmera livre pode se afastar sem entrar num morro, na cachoeira ou numa construção (1: a distância toda) */
+function recuo(D, a) {
+  const px = Math.sin(cam.g) * Math.cos(a), pz = Math.cos(cam.g) * Math.cos(a), py = Math.sin(a), bate = k => { const x = cAlvo.x + px * D * k, y = cAlvo.y + py * D * k, z = cAlvo.z + pz * D * k; return y < H(x, z) + 1.4 || z < -36.5 && Math.abs(x) < 15 && y < 15 || san.items.some(i => i.placed && i.look && y < (ALTURA[i.kind] || 3) + 1.5 && Math.hypot(x - i.x, z - i.z) < S.defOf(i.kind).r + .6 && k > .5); };
+  let k = 1; for (let q = .25; q <= 1.001; q += .05) if (bate(q)) { k = q - .05; break; } return Math.max(.25, k);
+}
 const camera = new THREE.PerspectiveCamera(52, 1, 1, 400), espaco = { cima: 58, baixo: 64, lado: 0 }, cAlvo = V3(), VISTA = { pe: { fov: 44, inc: 35, dist: 36 }, deitada: { fov: 36, inc: 36, dist: 33 }, frente: 3.4 }; let sobeTela = 0, afasta = 1;
 function posicionarCamera(dt) {
   if (comodo) return camaraDoComodo(dt);
-  const V = camera.aspect < .8 ? VISTA.pe : VISTA.deitada, a = V.inc * Math.PI / 180, P = estado; afasta += ((arrumando ? 1.18 : MENOR) - afasta) * (primeira ? 1 : 1 - Math.exp(-dt * 5)); const D = V.dist * afasta; cAlvo.lerp(_w.set(P.x, 1 + H(P.x, P.z) * .5, P.z - VISTA.frente * Math.min(1, afasta)), primeira ? 1 : 1 - Math.exp(-dt * 6)); camera.fov = V.fov; camera.position.set(cAlvo.x, cAlvo.y + Math.sin(a) * D, cAlvo.z + Math.cos(a) * D); camera.lookAt(cAlvo);
+  const V = camera.aspect < .8 ? VISTA.pe : VISTA.deitada, P = estado, livre1 = girando(), ir = k => (primeira ? 1 : 1 - Math.exp(-dt * k)); afasta += ((arrumando ? 1.18 : MENOR) - afasta) * ir(5);
+  if (livre1 && !dedo && cam.vel) { cam.giro += cam.vel * dt; cam.vel *= Math.exp(-dt * 5); if (Math.abs(cam.vel) < .02 || semMovimento) cam.vel = 0; }
+  /* de volta à câmera fixa, a vista gira pelo lado mais curto */
+  if (!livre1) { const v = Math.round(cam.g / (Math.PI * 2)) * Math.PI * 2; cam.g -= v; cam.giro = Math.atan2(Math.sin(cam.giro), Math.cos(cam.giro)); if (!cam.livre) { cam.giro = 0; cam.inc = V.inc; } cam.vel = 0; } cam.g += ((livre1 ? cam.giro : 0) - cam.g) * ir(livre1 ? 18 : 6); cam.i += ((livre1 ? cam.inc : V.inc) - cam.i) * ir(livre1 ? 14 : 6); cam.z += (cam.zoom - cam.z) * ir(12);
+  const inc = cam.i * GRAU, sg = Math.sin(cam.g), cg = Math.cos(cam.g), fr = VISTA.frente * Math.min(1, afasta * cam.z) * (livre1 ? .5 : 1); let D = V.dist * afasta * cam.z; cAlvo.lerp(_w.set(P.x - sg * fr, 1 + H(P.x, P.z) * .5, P.z - cg * fr), ir(6)); if (livre1) { const k = recuo(D, inc); cam.perto += (k - cam.perto) * ir(k < cam.perto ? 14 : 3); } else cam.perto += (1 - cam.perto) * ir(6); D *= cam.perto;
+  camera.fov = V.fov; camera.position.set(cAlvo.x + sg * Math.cos(inc) * D, cAlvo.y + Math.sin(inc) * D, cAlvo.z + cg * Math.cos(inc) * D); camera.lookAt(cAlvo); corte.value.set(P.x, P.z, camera.position.x, camera.position.z); corteK.value.set(corteK.value.x + ((livre1 ? 1 : 0) - corteK.value.x) * ir(6), Math.tan(inc)); if (corteK.value.x < .01) corteK.value.x = 0;
   const al = clamp((espaco.baixo - espaco.cima) / 2 / innerHeight, 0, .24); sobeTela += (al - sobeTela) * (primeira ? 1 : 1 - Math.exp(-dt * 5)); camera.setViewOffset(innerWidth, innerHeight, -espaco.lado / 2, innerHeight * sobeTela, innerWidth, innerHeight); primeira = false; camera.updateMatrixWorld();
   _w.copy(heroi.position); _w.y += 1.5; _w.applyMatrix4(camera.matrixWorldInverse); verHeroi.value.set(_w.x, _w.y, _w.z, arrumando ? 0 : 1);
 }
@@ -127,7 +144,7 @@ function passo(dt) {
   if (heroi.userData.gesto > 0) { heroi.userData.gesto -= dt; const { J } = heroi.userData.pessoa, w = Math.min(1, heroi.userData.gesto * 3); J.bracoD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-1.25 + Math.sin(t * 9) * .16, 0, 0)), w); J.anteD.quaternion.slerp(_mao.setFromEuler(_dobra.set(-.25, 0, 0)), w); J.tronco.rotation.x += .16 * w; }
   for (const c of coracoes) { if (c.v >= 1) { c.s.visible = false; continue; } c.v += dt * .62; c.s.visible = c.v > 0; if (c.v > 0) { c.s.position.set(c.p.x + Math.sin(t * 3 + c.k) * .18, c.p.y + c.v * 1.7, c.p.z); c.s.scale.setScalar(.62 * Math.min(1, c.v * 6)); c.s.material.opacity = 1 - smooth(.6, 1, c.v); } }
   if (mao) { moverMao(dt); mostrarMao(dt); } posicionarCamera(dt); rotulos(); particulas.passo(dt);
-  const c = _w.set(cAlvo.x, 0, cAlvo.z - (LEVE ? 3 : 6)), g = sombraMeia() * 2 / sombraPx() * 4; c.set(Math.round(c.x / g) * g, 0, Math.round(c.z / g) * g); sol.target.position.copy(c); sol.position.copy(c).addScaledVector(SOLDIR, 95);
+  const adiante = comodo ? 0 : cam.g, c = _w.set(cAlvo.x - Math.sin(adiante) * (LEVE ? 3 : 6), 0, cAlvo.z - Math.cos(adiante) * (LEVE ? 3 : 6)), g = sombraMeia() * 2 / sombraPx() * 4; c.set(Math.round(c.x / g) * g, 0, Math.round(c.z / g) * g); sol.target.position.copy(c); sol.position.copy(c).addScaledVector(SOLDIR, 95);
 }
 
 /* --- arrumar: o que está na mão segue o dedo, com um círculo verde (cabe) ou vermelho (não cabe) --- */

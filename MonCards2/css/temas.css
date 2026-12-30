@@ -451,6 +451,7 @@ button.haven-pic:focus-visible { outline: 3px solid var(--t65); outline-offset: 
 .tile-note { color: var(--muted); }
 .mc2 .world-tool { border: 0; background: var(--t53); box-shadow: none; color: var(--cream); }
 .world-tool .icon { color: var(--gold); }
+.mc2 .world-tool[aria-pressed="true"] { background: var(--t19); color: var(--gold-light); }
 .world-going { background: var(--t24); color: var(--t6); }
 .world-going i { background: currentColor; }
 .trained b { color: var(--cream); }
