@@ -5,6 +5,7 @@
 // O mesmo arquivo mostra os replays e os duelos entre amigos, em que os toques já estão gravados.
 
 const HIT_MS = 490; // tempo entre dois golpes
+const HIT_3D_MS = 560, AIR_MS = 950; // na luta em 3D, os monstros se movimentam: golpe mais espaçado e um respiro depois de cada troca de golpes
 const Live = {
   KEY: 'moncards2-luta', AUTO: 'moncards2-auto', fight: null, commands: null, running: 0, jitter: 0, left: 0, broken: 0,
   get auto() { try { return localStorage.getItem(this.AUTO) === '1'; } catch { return false; } },
@@ -106,16 +107,20 @@ async function runLive(token) {
   Live.running = token;
   drawBar();
   const { fight } = Live;
+  const moving = () => Luta3d.on && !Anim.reduced();
   while (token === Battle.playback && fight.state.winner === undefined) {
     await shown();
     if (token !== Battle.playback) return;
     while (Live.commands?.length && Live.commands[0][0] <= fight.state.step) showSafely(fight.command(Live.commands.shift()[1]));
+    if (moving() && !fight.state.order.length) await sleep(AIR_MS * (0.75 + Math.random() * 0.5));
+    await shown();
+    if (token !== Battle.playback) return;
     const events = fight.step();
     showSafely(events);
     Luta3d.states();
     drawBar();
     if (events.some(item => item.kind !== 'attack')) Live.save();
-    await sleep(HIT_MS + (events.some(item => item.kind === 'defeat') ? 450 : 0));
+    await sleep((moving() ? HIT_3D_MS : HIT_MS) + (events.some(item => item.kind === 'defeat') ? 450 : 0));
   }
   if (token !== Battle.playback) return;
   // O servidor confere enquanto a vitória aparece.

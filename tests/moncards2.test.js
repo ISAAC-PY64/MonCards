@@ -1561,6 +1561,15 @@ test('Santuário: humor, quem mora lá e contas antigas', () => {
   for (const { id } of Haven.LANDS.slice(1)) art(`terra-${id}`);
 });
 
+test('Luta dinâmica: só o desenho muda, e toda espécie tem um jeito de se mover', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  assert.match(read('mundo/index.html'), /src\/9luta\.js[\s\S]*src\/9dinamica\.js[\s\S]*src\/9tela\.js/);
+  const roles = read('mundo/src/9dinamica.js').match(/const DIN_PAPEL = \{([^}]+)\}/)[1];
+  for (const { id, role } of JSON.parse(read('data/monsters.json')).monsters) assert.ok(new RegExp(`(^|[ ,'])${id}'?: '${role}'`).test(roles), `${id}: ${role}`);
+  // Quem pede movimento reduzido vê a luta parada, sem a pausa a mais.
+  assert.match(read('js/luta.js'), /moving = \(\) => Luta3d\.on && !Anim\.reduced\(\)/);
+});
+
 test('Luta em 3D: nada invade a arena, e o Santuário só tem a versão em 3D', () => {
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   const fight = read('mundo/src/9luta.js');
