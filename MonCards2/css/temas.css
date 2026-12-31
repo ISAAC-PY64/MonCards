@@ -407,7 +407,7 @@ button.haven-pic:focus-visible { outline: 3px solid var(--t65); outline-offset: 
 .scene-box::backdrop { background: none; }
 .drill-foot { background: linear-gradient(var(--t111), var(--t24) 34%); }
 .walk-more { background: var(--t11); }
-.portal-pic i { background: url("../art/icones/portal-giro.webp?v=1") center / contain no-repeat; }
+.portal-pic i::before { background: url("../art/icones/portal-disco.webp?v=1") center / 119% no-repeat; }
 .mc2 .btn.buy { background: var(--t19); color: var(--cream); }
 .mc2 .btn.buy:hover:not(:disabled) { background: var(--t112); }
 .mc2 .btn.buy:disabled { background: var(--t113); color: var(--t21); }

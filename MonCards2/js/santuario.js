@@ -27,8 +27,8 @@ const moodFor = monster => { const value = Haven.moodOf(App.state.sanctuary, mon
 
 // ---------- passar de um mundo para o outro ----------
 
-const PORTAL_TURN = 9000; // uma volta do redemoinho, igual no CSS; a tela refeita continua do mesmo ponto
-const portalButton = to => `<button class="portal-button" type="button" data-cross="${to}" aria-label="${to === 'mapa' ? 'Ir para a Jornada' : 'Ir para o Santuário'}"><span class="portal-pic">${symbolPic('portal')}<i style="animation-delay:-${Date.now() % PORTAL_TURN}ms"></i></span><span class="portal-word" aria-hidden="true">${WORLD_NAMES[to]}</span></button>`;
+const PORTAL_TURN = 15000; // uma volta do redemoinho, igual no CSS; a tela refeita continua do mesmo ponto
+const portalButton = to => `<button class="portal-button" type="button" data-cross="${to}" aria-label="${to === 'mapa' ? 'Ir para a Jornada' : 'Ir para o Santuário'}"><span class="portal-pic">${symbolPic('portal-santuario')}<i style="animation-delay:-${Date.now() % PORTAL_TURN}ms"></i></span><span class="portal-word" aria-hidden="true">${WORLD_NAMES[to]}</span></button>`;
 
 // Passar de um mundo para o outro, sem animação de portal (pedido do dono, 29/12/2026): só o mundo muda, de leve, e o resto da tela fica.
 // Ao sair, guarda o que se vê. Quem volta vê na hora a última imagem de lá, que ganha vida quando o 3D termina de montar.
