@@ -1283,7 +1283,7 @@ test('MonCards2: missões iguais no servidor e na tela, justas com o prazo e pag
   assert.deepEqual(again.missions, p.state.missions);
   for (const [period, days] of [['week', 7], ['month', 31]]) assert.ok(Goals.MISSIONS[period].every(item => item.days <= days));
   const seen = new Set();
-  for (let account = 0; account < 300; account++) for (const today of ['2027-01-04', '2027-01-10', '2027-01-31']) {
+  for (let account = 0; account < 300; account++) for (const today of ['2027-02-01', '2027-02-07', '2027-02-28']) {
     const state = Goals.refreshMissions({ ...structuredClone(p.state), createdAt: account * 977, missions: {} }, today, data, false);
     for (const period of Goals.PERIODS) {
       const { id } = state.missions[period];
@@ -1607,6 +1607,48 @@ test('MonCards2: o presente de agradecimento sai uma vez, só para quem já joga
   assert.equal(G.hasThanks({ ...p.state, gifts: [], createdAt: N.thanks.before }), false, 'conta nova');
 });
 
+test('Ano Novo: o presente sai uma vez por conta, só em janeiro', () => {
+  const p = player().start();
+  p.state.demoDone = true;
+  const { from, until, gold, brilhos } = N.newYear;
+  assert.deepEqual([from, gold, brilhos], ['2027-01-01', 100, 10]);
+  assert.deepEqual(['2026-12-31', from, until, '2027-02-01'].map(day => G.hasNewYear(p.state, day)), [false, true, true, false]);
+  assert.equal(G.hasNewYear({ ...p.state, gifts: [N.newYear.id] }, from), false);
+  const act = today => G.applyAction(p.state, 'gift.newyear', {}, { ...p.ctx(), today });
+  assert.throws(() => act('2026-12-31'), /não está disponível/);
+  const { state } = act(from);
+  assert.deepEqual([state.gold - p.state.gold, state.brilhos - p.state.brilhos], [100, 10]);
+  p.state = state;
+  assert.throws(() => act(from), /já foi recebido/);
+});
+
+test('Ovo especial: no 5º dia de sequência, uma vez por conta, sem dizer quem vem nele', () => {
+  assert.equal(Goals.streakPrize(4, true), null);
+  assert.deepEqual(Goals.streakPrize(5, true), { special: true });
+  assert.equal(Goals.streakPrize(5), null, 'quem já ganhou não ganha outro');
+  assert.equal(Goals.streakPrize(7, true).brilhos, 20, 'quem já passou do 5º dia recebe no próximo, junto do prêmio do dia');
+  assert.deepEqual(Goals.nextPrizes(0, 3, true).map(item => [item.days, Boolean(item.prize.special)]), [[3, false], [5, true], [7, false]]);
+  const p = player().start();
+  assert.throws(() => p.act('egg.special'), /não tem um ovo especial/);
+  p.state.specialEgg = 'fechado';
+  assert.equal(p.act('egg.special').monster.id, 'Costantheon');
+  assert.throws(() => p.act('egg.special'), /não tem um ovo especial/);
+  const old = structuredClone(p.state);
+  delete old.specialEgg;
+  assert.equal(G.upgradeState(old, data).specialEgg, null);
+});
+
+test('Missões com data marcada: iguais para todos, e quem não pode cumprir recebe outra', () => {
+  const p = player().start();
+  for (const period of Goals.PERIODS) for (const [key, id] of Object.entries(Goals.CALENDAR[period])) {
+    assert.ok(Goals.missionById(period, id), id);
+    assert.equal(Goals.periodKey(period, key), key, 'a semana começa na segunda-feira');
+    const drawn = friends => Goals.refreshMissions({ ...structuredClone(p.state), demoDone: true, stats: { friends }, missions: {} }, key, data, false).missions[period].id;
+    assert.equal(drawn(1), id);
+    if (id === 'd-torcida') assert.notEqual(drawn(0), id);
+  }
+});
+
 test('Temas: a escolha fica na conta, e as cores acompanham o visual claro', () => {
   const p = player().start();
   assert.throws(() => p.act('settings.theme', { theme: 'rosa' }), /não encontrado/);
@@ -1614,4 +1656,22 @@ test('Temas: a escolha fica na conta, e as cores acompanham o visual claro', () 
   const root = path.join(__dirname, '..');
   require('node:child_process').execFileSync(process.execPath, ['scripts/temas.mjs', '--conferir'], { cwd: root });
   for (const file of ['css/temas.css', 'css/temas-extra.css']) for (const [, art] of fs.readFileSync(path.join(root, 'MonCards2', file), 'utf8').matchAll(/url\("\.\.\/(art\/[^"?]+)/g)) assert.ok(fs.existsSync(path.join(root, 'MonCards2', art)), art);
+});
+
+test('Cada escultura tem o próprio golpe, a própria marca e o próprio poder, e as páginas em 3D não repetem nomes', () => {
+  const world = path.join(__dirname, '../MonCards2/mundo'), read = name => fs.readFileSync(path.join(world, name), 'utf8');
+  const blows = read('src/8golpes.js'), table = name => blows.slice(blows.indexOf(`const ${name} = {`), blows.indexOf('\n};', blows.indexOf(`const ${name} = {`)));
+  const sculptures = [...read('src/8bichos.js').match(/EM_3D = (\{[^}]+\})/)[1].matchAll(/: '(\w+)'/g)].map(([, name]) => name);
+  assert.ok(sculptures.length >= 15);
+  for (const name of ['GOLPE3D', 'PODER3D', 'MARCA3D']) for (const sculpture of sculptures) assert.match(table(name), new RegExp(`^  ${sculpture}\\(`, 'm'), `${name}: ${sculpture}`);
+  // Um const repetido em dois arquivos da mesma página impede a página de abrir; função repetida só é aceita entre as antigas.
+  for (const page of fs.readdirSync(world).filter(name => name.endsWith('.html'))) {
+    const names = new Map();
+    for (const [, source] of read(page).matchAll(/<script[^>]*src="(src\/[^"?]+)/g)) for (const [, kind, name] of read(source).matchAll(/^(const|let|class|function) ([\w$]+)/gm)) {
+      const before = names.get(name);
+      const both = before && (kind !== 'function' || before[0] !== 'function' || [source, before[1]].includes('src/8golpes.js'));
+      assert.ok(!both, `${page}: ${name} está em ${before?.[1]} e em ${source}`);
+      names.set(name, [kind, source]);
+    }
+  }
 });

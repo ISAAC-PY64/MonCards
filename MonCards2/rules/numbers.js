@@ -54,6 +54,10 @@
     shopEgg: Object.freeze({ price: 100 }),
     // Repetidos, como no MonCards: vender rende ouro; usar como XP dá `baseXp` e parte do XP que a carta usada já tinha.
     // Agradecimento do dono a quem já jogava na mudança de visual de 29/12/2026: uma vez por conta criada antes de `before`.
+    // Presente de Ano Novo do dono, uma vez por conta, do primeiro ao último dia no calendário de cada pessoa.
+    newYear: Object.freeze({ id: 'ano-novo-2027', gold: 100, brilhos: 10, from: '2027-01-01', until: '2027-01-31' }),
+    // Ovo especial: uma vez por conta, no primeiro dia em que a sequência estiver em `streak` ou mais. A tela não diz quem vem nele.
+    specialEgg: Object.freeze({ streak: 5, monster: 'Costantheon' }),
     thanks: Object.freeze({ id: 'obrigado-2026-12', gold: 50, before: Date.UTC(2026, 11, 31) }),
     themes: Object.freeze(['azul', 'claro2', 'cinza']),
     repeated: Object.freeze({ gold: 50, baseXp: 400, refundShare: .5 }),

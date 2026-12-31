@@ -30,7 +30,7 @@
   function createState(ctx) {
     return {
       schema: SCHEMA, createdAt: ctx.now, hero: null, starter: null, demoStartedAt: null, demoDone: false,
-      monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
+      monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, specialEgg: null, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
       brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, coverGift: [], gifts: [], freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
@@ -43,7 +43,7 @@
     // Quem já jogava antes de a vida continuar entre as lutas recebe o mesmo kit de cura do começo, uma vez.
     const items = { ...state.items };
     if (!state.kit) for (const [id, count] of Object.entries(N.startKit)) items[id] = (items[id] || 0) + count;
-    const next = giveLevelGift({ ...state, hero: HEROES.includes(state.hero) ? state.hero : null, items, kit: true, freeEggs: state.freeEggs || 0, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
+    const next = giveLevelGift({ ...state, hero: HEROES.includes(state.hero) ? state.hero : null, items, kit: true, freeEggs: state.freeEggs || 0, specialEgg: state.specialEgg || null, levelGift: Boolean(state.levelGift), profile: state.profile || null, timeZone: state.timeZone || 'UTC', settings: state.settings || {}, talks: state.talks || [],
       brilhos: state.brilhos || 0, winRest: state.winRest || 0, freezes: state.freezes ?? N.freeze.start, frames: state.frames || [],
       covers: state.covers ? { owned: [...state.covers.owned], open: [...state.covers.open] } : oldCovers(state),
       stats: state.stats ? { ...state.stats } : oldStats(state, data), badges: { ...state.badges }, missions: clone(state.missions || {}), inbox: (state.inbox || []).slice(-80), fight: state.fight || null, sanctuary: state.sanctuary ? Sanctuary.settle(clone(state.sanctuary)) : Sanctuary.create() });
@@ -56,6 +56,8 @@
   }
   // A pessoa ainda tem o presente de agradecimento para receber?
   const hasThanks = state => Boolean(state.demoDone && (state.createdAt || 0) < N.thanks.before && !(state.gifts || []).includes(N.thanks.id));
+  // O presente de Ano Novo (`N.newYear`): `today` é o dia da pessoa.
+  const hasNewYear = (state, today) => Boolean(state.demoDone && today >= N.newYear.from && today <= N.newYear.until && !(state.gifts || []).includes(N.newYear.id));
   // Até 28/12/2026, a capa surpresa só era liberada para compra, mas a tela dizia "Você ganhou". Quem não a comprou recebe de
   // graça, uma vez por conta: são as abertas que não vêm de nenhum monstro da pessoa. `coverGift` fica até ela ver a mensagem.
   function giveOldSurprises({ covers, monsters }) {
@@ -263,6 +265,7 @@
     state.brilhos += given.brilhos;
     if (prize.item) { giveItem(state, prize.item); given.item = prize.item; }
     if (prize.egg) { state.freeEggs++; given.egg = true; }
+    if (prize.special) { state.specialEgg = 'fechado'; given.special = true; }
     if (prize.chest) given.chest = openChest(state, ctx, bestLevel(state, ctx));
     if (prize.frame && !state.frames.includes(prize.frame)) { state.frames.push(prize.frame); given.frame = prize.frame; }
     return given;
@@ -650,7 +653,7 @@
         streakGrew = true;
         best(state, 'bestStreak', state.streak.count);
         if (state.streak.count === 7 && state.stats.lostStreak) state.stats.comeback = 1;
-        const prize = Goals.streakPrize(state.streak.count);
+        const prize = Goals.streakPrize(state.streak.count, !state.specialEgg);
         if (prize) state.inbox.push({ id: `streak:${state.day.date}`, days: state.streak.count, prize: givePrize(state, ctx, prize) });
       }
       best(state, 'maxDay', state.day.minutes);
@@ -721,6 +724,13 @@
       state.gold += N.thanks.gold;
       return { gold: N.thanks.gold };
     },
+    'gift.newyear'(state, _, ctx) {
+      if (!hasNewYear(state, ctx.today)) fail(state.gifts.includes(N.newYear.id) ? 'Este presente já foi recebido.' : 'Este presente não está disponível hoje.');
+      state.gifts.push(N.newYear.id);
+      state.gold += N.newYear.gold;
+      state.brilhos += N.newYear.brilhos;
+      return { gold: N.newYear.gold, brilhos: N.newYear.brilhos };
+    },
     // O tema das telas. Vai com a conta para os outros aparelhos (js/tema.js).
     'settings.theme'(state, { theme }) {
       if (!N.themes.includes(theme)) fail('Tema não encontrado.');
@@ -779,6 +789,14 @@
       count(state, 'eggs');
       const species = eggSpecies(ctx);
       return { monster: addMonster(state, ctx, species[ctx.randomInt(species.length)], bornLevel(ctx, { level })) };
+    },
+
+    // O ovo especial da sequência (`N.specialEgg`).
+    'egg.special'(state, _, ctx) {
+      if (state.specialEgg !== 'fechado') fail('Você não tem um ovo especial para abrir.');
+      state.specialEgg = 'aberto';
+      count(state, 'eggs');
+      return { monster: addMonster(state, ctx, N.specialEgg.monster, bornLevel(ctx, { level: bestLevel(state, ctx) })) };
     },
 
     // Usa uma carta repetida para dar XP a outra igual. A usada some.
@@ -926,7 +944,7 @@
   const api = {
     SCHEMA, HEROES, TALKS, GameError, coveredStreak, focusBrilhos, count, best, advance, coverOf, award: Goals.award, createState, applyAction, energyOf, stopById, progressOf, playerLevel, unlocked, teamSlots, cardSlots,
     upgradeState, daysIn, profileOf, duoStreak, duoStart, duoBroken, duel, minutesThisWeek, weekStart,
-    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, hasThanks, replayOf, fightTeams, DURING_FIGHT
+    isOpen, missingSpecies, activeMonsters, minutesToday, streakNow, fightsOf, fightCost, pointsFor, itemById, lifeOf, newDay, restPlan, tiredTeam, focusCoins, feedXpOf, hasReplay, hasThanks, hasNewYear, replayOf, fightTeams, DURING_FIGHT
   };
   root.MC2Game = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

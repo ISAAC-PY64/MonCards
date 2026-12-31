@@ -74,8 +74,16 @@
     week: Object.freeze([mission('w-dias5', 'days', 5, 5), mission('w-foco180', 'minutes', 180, 4), mission('w-foco240', 'minutes', 240, 5), mission('w-lutas5', 'wins', 5, 3)]),
     month: Object.freeze([mission('m-foco900', 'minutes', 900, 15), mission('m-dias15', 'days', 15, 20), mission('m-lutas15', 'wins', 15, 15)])
   });
+  // Missões com data marcada (MISSOES.md): iguais para todos, no lugar do sorteio. A semana vale pela segunda-feira. Se a missão não
+  // servir para a pessoa (sem amigos, mapa vencido), vale o sorteio. As de `DATED` só saem aqui.
+  const DATED = Object.freeze({ day: Object.freeze([mission('d-foco20', 'minutes', 20), mission('d-luta2', 'wins', 2)]), week: Object.freeze([]), month: Object.freeze([]) });
+  const CALENDAR = Object.freeze({
+    day: Object.freeze({ '2027-01-01': 'd-foco20', '2027-01-02': 'd-luta1', '2027-01-03': 'd-foco30', '2027-01-04': 'd-focos2', '2027-01-05': 'd-torcida', '2027-01-06': 'd-luta2', '2027-01-07': 'd-foco45' }),
+    week: Object.freeze({ '2027-01-04': 'w-dias5' }),
+    month: Object.freeze({})
+  });
   const PERIODS = Object.freeze(Object.keys(MISSIONS));
-  const missionById = (period, id) => MISSIONS[period].find(item => item.id === id);
+  const missionById = (period, id) => [...MISSIONS[period], ...DATED[period]].find(item => item.id === id);
 
   function weekStart(date) {
     const day = new Date(`${date}T12:00:00Z`);
@@ -110,9 +118,10 @@
       const old = state.missions[period];
       if (old && old.key >= key) continue;
       const left = daysLeft(period, today);
-      const pool = MISSIONS[period].filter(item => item.days <= left && item.id !== old?.id
-        && (item.metric !== 'wins' || fightsLeft(state, data, platinum) >= item.target) && (item.metric !== 'cheers' || stat(state, 'friends') > 0));
-      const chosen = pool.length ? pool[draw(`${state.createdAt}|${key}`, pool.length)] : null;
+      const fits = item => item.days <= left && (item.metric !== 'wins' || fightsLeft(state, data, platinum) >= item.target) && (item.metric !== 'cheers' || stat(state, 'friends') > 0);
+      const pool = MISSIONS[period].filter(item => item.id !== old?.id && fits(item));
+      const dated = missionById(period, CALENDAR[period][key]);
+      const chosen = dated && fits(dated) ? dated : pool.length ? pool[draw(`${state.createdAt}|${key}`, pool.length)] : null;
       state.missions[period] = { key, id: chosen?.id || null, value: 0, done: false };
     }
     return state;
@@ -134,21 +143,22 @@
 
   // ---------- sequência ----------
 
-  // Prêmio de chegar a `days` dias, ou null.
-  function streakPrize(days) {
+  // Prêmio de chegar a `days` dias, ou null. `special`: a pessoa ainda não ganhou o ovo especial.
+  function streakPrize(days, special = false) {
+    if (special === true && days >= N.specialEgg.streak) return { ...streakPrize(days), special: true };
     const { milestones, after } = N.streak;
     if (milestones[days]) return milestones[days];
     const last = Math.max(...Object.keys(milestones).map(Number));
     return days > last && (days - last) % after.every === 0 ? after.prize : null;
   }
   // Próximos prêmios depois de `count` dias: [{ days, prize }].
-  function nextPrizes(count, size = 1) {
+  function nextPrizes(count, size = 1, special = false) {
     const list = [];
-    for (let days = count + 1; list.length < size; days++) { const prize = streakPrize(days); if (prize) list.push({ days, prize }); }
+    for (let days = count + 1; list.length < size; days++) { const prize = streakPrize(days, special); if (prize) list.push({ days, prize }); if (prize?.special) special = false; }
     return list;
   }
 
-  const api = { BADGES, badgeById, award, MISSIONS, PERIODS, missionById, refreshMissions, advance, daysLeft, periodKey, streakPrize, nextPrizes };
+  const api = { BADGES, badgeById, award, MISSIONS, CALENDAR, PERIODS, missionById, refreshMissions, advance, daysLeft, periodKey, streakPrize, nextPrizes };
   root.MC2Goals = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

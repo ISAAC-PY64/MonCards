@@ -605,7 +605,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { obrigado: thanksSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, espera: waitSheet, desafio: challengeSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { obrigado: thanksSheet, anonovo: newYearSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, espera: waitSheet, desafio: challengeSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -685,7 +685,7 @@ function shopHtml() {
   if (shopPart() === 'capas') return page(coversHtml(open));
   if (shopPart() === 'repetidas') return page(`<button class="friends-back" type="button" data-act="shop-part" data-part="itens">${icon('back')} Voltar</button>${repeatedHtml(open)}`);
   return page(`
-    <div class="shop-top" id="ovo"><div><div class="shop"><article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Um monstro sorteado, que pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
+    <div class="shop-top" id="ovo"><div><div class="shop">${state.specialEgg === 'fechado' ? '<article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/costantheon.webp" alt=""><div><b>Ovo especial</b><small>Prêmio da sua sequência</small></div><button class="btn gold" type="button" data-act="special-egg" aria-label="Abrir ovo especial">Abrir</button></article>' : ''}<article class="shop-item"><img class="shop-egg" src="./Assets/Eggs/basico.webp" alt=""><div><b>Ovo</b><small>Um monstro sorteado, que pode vir repetido</small>${state.freeEggs > 0 ? '' : missing(N.shopEgg.price)}</div>
       ${state.freeEggs > 0 ? `<button class="btn gold" type="button" data-act="buy-egg" aria-label="Abrir ovo grátis">${state.freeEggs > 1 ? `Grátis ×${state.freeEggs}` : 'Grátis'}</button>` : `<button class="btn buy" type="button" data-act="buy-egg" ${open && state.gold >= N.shopEgg.price ? '' : 'disabled'} aria-label="Comprar Ovo por ${N.shopEgg.price} de ouro">${COIN}${N.shopEgg.price}</button>`}</article></div></div>
     <div>${freezeHtml(open, missing)}</div></div>
     <h2 id="cura">Cura</h2>${rows(N.care)}
@@ -1009,12 +1009,12 @@ const cardSlotNote = () => (App.state.monsters.some(monster => G.cardSlots(monst
 
 // O ovo abre com toques, como no MonCards.
 const EGG_TAPS = 4;
-function eggSheet({ monster, taps = 0, open = false }) {
+function eggSheet({ monster, taps = 0, open = false, special = false }) {
   if (open) {
     return `<header class="sheet-head"><small>${App.state.monsters.some(item => item.id === monster.id && item.instanceId !== monster.instanceId) ? 'Mais um deste monstro' : 'Monstro novo'}</small><h2>${esc(def(monster.id).name)}</h2></header><div class="reveal-card">${monsterCard(monster, 'medium')}</div>
       <p>${App.state.team.includes(monster.instanceId) ? 'Ele já entrou na sua equipe.' : 'Ele está na reserva.'}</p><div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
   }
-  return `<header class="sheet-head"><h2>Toque para abrir!</h2></header><button class="egg-tap" type="button" data-act="tap-egg" data-taps="${taps}" aria-label="Tocar no ovo"><img src="./Assets/Eggs/basico.webp" alt=""></button>`;
+  return `<header class="sheet-head"><h2>Toque para abrir!</h2></header><button class="egg-tap" type="button" data-act="tap-egg" data-taps="${taps}" aria-label="Tocar no ovo"><img src="./Assets/Eggs/${special ? 'costantheon' : 'basico'}.webp" alt=""></button>`;
 }
 
 // ---------- monstros ----------
@@ -1201,6 +1201,13 @@ const thanksSheet = () => `<header class="sheet-head"><h2>Obrigado por estar aqu
   <p>Para agradecer a sua ajuda, separei um presente para você.</p></div>
   <div class="sheet-foot"><button class="btn gold big" type="button" data-act="take-thanks">${`Receber ${N.thanks.gold} de ouro`} ${COIN}</button></div>`;
 
+// O presente de Ano Novo (N.newYear).
+const newYearSheet = () => `<header class="sheet-head"><h2>Feliz Ano Novo!</h2></header><div class="thanks">
+  <p>Que 2027 seja um ano de muito foco e de grandes vitórias.</p>
+  <p>Para começar bem, aqui está um presente para você.</p></div>
+  <ul class="given"><li>${COIN}<b>+${N.newYear.gold}</b><span>de ouro</span></li><li>${BRILHO}<b>+${N.newYear.brilhos}</b><span>Brilhos</span></li></ul>
+  <div class="sheet-foot"><button class="btn gold big" type="button" data-act="take-newyear">Receber presente</button></div>`;
+
 function accountSheet() {
   const me = App.social?.me || {};
   const local = Net.mode === 'local';
@@ -1373,6 +1380,7 @@ const handlers = {
   // Na Conta, a escolha já fica guardada; na pergunta, só ao confirmar.
   async theme({ theme }) { MC2Tema.apply(theme); drawSheet(); if (App.sheet?.kind === 'conta') await act('settings.theme', { theme }); },
   async 'theme-done'() { if (await act('settings.theme', { theme: MC2Tema.now })) closeSheet(); },
+  async 'take-newyear'() { if (await act('gift.newyear')) { Som.play('coin'); closeSheet(); } },
   async 'take-thanks'() { if (await act('gift.thanks')) { Som.play('coin'); closeSheet(); } },
   'account-part'(data) { App.accountPart = data.part; drawSheet(); },
   'jump-to'(data) { document.getElementById(data.part)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
@@ -1434,6 +1442,7 @@ const handlers = {
     });
   },
   'go-team'() { App.view = 'monstros'; App.pending = []; closeSheet(); },
+  async 'special-egg'() { const result = await act('egg.special'); if (result) { render(); openSheet('ovo', { monster: result.monster, special: true }); } },
   async 'buy-egg'() { const result = await act('shop.egg'); if (result) { render(); openSheet('ovo', { monster: result.monster }); } },
   'stop-focus'() { openSheet('encerrar'); },
   'confirm-stop'() { App.sheet = null; $('#sheet').close(); finishFocus(); },

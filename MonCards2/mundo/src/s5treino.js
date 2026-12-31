@@ -41,7 +41,7 @@ function arrumarCena() {
 const ponto = (v, k) => v.base.clone().addScaledVector(DIR, VAO * k).setY(H(v.base.x + DIR.x * VAO * k, v.base.z + DIR.z * VAO * k)), cores = v => CORES_ELEMENTO[v.o.elemento] || CORES_ELEMENTO.Normal;
 const refDe = (m, pe, dir) => ({ pe, meio: pe.clone().setY(pe.y + m.altura * .5), alt: m.altura, dir });
 function acertar(v, forte) {
-  const p = ponto(v, 1).addScaledVector(DIR, -.35), cs = cores(v); p.y += 1.25; v.boneco.acao('golpe'); v.vGiro -= forte ? 5 : 3.4; estrela(p, cs[0], forte ? 2.2 : 1.45); jato(p, forte ? 20 : 10, cs, forte ? 5.5 : 4, { tam: .075 }); jato(p, 4, ['#e8c98a', '#c99a55'], 2.6, { tam: .06, g: -7 });
+  const p = ponto(v, 1).addScaledVector(DIR, -.35), cs = cores(v); p.y += 1.25; v.boneco.acao('golpe'); v.vGiro -= forte ? 5 : 3.4; marcarGolpe(v.m.especie, p, { pe: v.boneco.g.position, alt: v.boneco.altura * .8 }, DIR, forte); estrela(p, cs[0], forte ? 1.7 : 1.1); jato(p, forte ? 20 : 10, cs, forte ? 5.5 : 4, { tam: .075 }); jato(p, 4, ['#e8c98a', '#c99a55'], 2.6, { tam: .06, g: -7 });
 }
 function treinar(v, dt) {
   const d = _v.copy(v.casa).sub(v.base), s = d.length(); v.m.v = 0; if (s > .03) { v.base.addScaledVector(d, Math.min(1, dt * 4 / Math.max(.45, s))); v.m.v = Math.min(1, s); }

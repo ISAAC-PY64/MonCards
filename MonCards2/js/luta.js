@@ -5,7 +5,7 @@
 // O mesmo arquivo mostra os replays e os duelos entre amigos, em que os toques já estão gravados.
 
 const HIT_MS = 490; // tempo entre dois golpes
-const HIT_3D_MS = 560, AIR_MS = 950; // na luta em 3D, os monstros se movimentam: golpe mais espaçado e um respiro depois de cada troca de golpes
+const HIT_3D_MS = 680, AIR_MS = 950; // na luta em 3D, os monstros se movimentam: golpe mais espaçado e um respiro depois de cada troca de golpes
 const Live = {
   KEY: 'moncards2-luta', AUTO: 'moncards2-auto', fight: null, commands: null, running: 0, jitter: 0, left: 0, broken: 0,
   get auto() { try { return localStorage.getItem(this.AUTO) === '1'; } catch { return false; } },
@@ -237,7 +237,7 @@ function strike(item) {
   const { stage } = Battle;
   const actor = unitAt(item.side, item.index);
   const target = unitAt(1 - item.side, item.target);
-  const duration = 540;
+  const duration = Luta3d.on ? 660 : 540; // em 3D, tempo para ver o golpe de cada um
   const { element } = actor.monster;
   if (Luta3d.on) {
     Luta3d.call('golpe', { lado: item.side, i: item.index, alvo: item.target, ms: duration });

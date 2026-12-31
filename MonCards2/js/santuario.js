@@ -238,7 +238,7 @@ function moodRow(monster) {
 
 // ---------- Loja ----------
 
-const shopPart = () => (App.shop === 'repetidas' && !hasRepeated() ? 'itens' : App.shop) || (G.unlocked(App.state, 'shop') ? 'itens' : 'santuario');
+const shopPart = () => (App.shop === 'repetidas' && !hasRepeated() ? 'itens' : App.shop) || (G.unlocked(App.state, 'shop') || App.state.specialEgg === 'fechado' ? 'itens' : 'santuario');
 const shopTabsHtml = () => `<div class="segmented" role="group" aria-label="Partes da Loja">${[['itens', 'Itens'], ['capas', 'Capas'], ['santuario', 'Santuário']].map(([part, label]) => `<button type="button" data-act="shop-part" data-part="${part}" aria-pressed="${shopPart() === part || part === 'itens' && shopPart() === 'repetidas'}">${label}</button>`).join('')}</div>`;
 // Preço no botão: tocar compra. Construções e terrenos: a peça inteira é o botão e abre a janela, que mostra tudo antes de pagar.
 function havenShopHtml() {

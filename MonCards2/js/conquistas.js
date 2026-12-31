@@ -18,16 +18,16 @@ const coverParts = cover => { const [monster, variant] = cover.split(':'); retur
 
 // Um prêmio em palavras: "20 Brilhos + 50 de ouro".
 function prizeText(prize) {
-  return [prize.brilhos && brilhosText(prize.brilhos), prize.gold && `${prize.gold} de ouro`, prize.item && `1 ${G.itemById(prize.item).name}`, prize.egg && '1 ovo', prize.chest && '1 baú',
+  return [prize.brilhos && brilhosText(prize.brilhos), prize.gold && `${prize.gold} de ouro`, prize.item && `1 ${G.itemById(prize.item).name}`, prize.special && '1 ovo especial', prize.egg && '1 ovo', prize.chest && '1 baú',
     prize.frame && !App.state.frames.includes(prize.frame) && (prize.frame === 'ouro' ? 'moldura de ouro' : 'moldura de prata')].filter(Boolean).map(text => MonCardsI18n.tr(text)).join(' + ');
 }
 // O mesmo prêmio em figuras.
-const prizePics = prize => `<span class="prize-pics" aria-hidden="true">${[prize.egg && '<img src="./Assets/Eggs/basico.webp" alt="">', prize.chest && '<img src="./Assets/Chests/basico.webp" alt="">', prize.item && symbolPic(prize.item), prize.frame && !App.state.frames.includes(prize.frame) && symbolPic(`moldura-${prize.frame}`), prize.brilhos && BRILHO, prize.gold && COIN].filter(Boolean).slice(0, 2).join('')}</span>`;
+const prizePics = prize => `<span class="prize-pics" aria-hidden="true">${[prize.special && '<img src="./Assets/Eggs/costantheon.webp" alt="">', prize.egg && '<img src="./Assets/Eggs/basico.webp" alt="">', prize.chest && '<img src="./Assets/Chests/basico.webp" alt="">', prize.item && symbolPic(prize.item), prize.frame && !App.state.frames.includes(prize.frame) && symbolPic(`moldura-${prize.frame}`), prize.brilhos && BRILHO, prize.gold && COIN].filter(Boolean).slice(0, 2).join('')}</span>`;
 // O que saiu, com desenhos.
 function givenHtml(prize) {
   const chest = prize.chest || {};
   const item = id => `<li>${itemIcon(id)}<span>+1 <b>${esc(G.itemById(id).name)}</b></span></li>`;
-  return `<ul class="given">${prize.brilhos ? `<li>${BRILHO}<b>+${prize.brilhos}</b><span>${prize.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${prize.gold ? `<li>${COIN}<b>+${prize.gold}</b><span>de ouro</span></li>` : ''}${prize.item ? item(prize.item) : ''}${prize.egg ? '<li><img src="./Assets/Eggs/basico.webp" alt=""><span>1 ovo grátis, esperando na Loja</span></li>' : ''}${prize.chest ? `<li><img src="./Assets/Chests/basico.webp" alt=""><span>Baú: +${chest.gold} de ouro</span></li>${(chest.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}${chest.item ? item(chest.item) : ''}${chest.monster ? `<li><img src="${esc(art(chest.monster.id, chest.monster.variant))}" alt=""><span><b>${esc(def(chest.monster.id).name)}</b> entrou na sua coleção</span></li>` : ''}` : ''}${prize.frame ? `<li>${avatarHtml({ ...G.profileOf(App.state), frame: prize.frame })}<span>${prize.frame === 'ouro' ? 'Moldura de ouro no seu perfil' : 'Moldura de prata no seu perfil'}</span></li>` : ''}</ul>`;
+  return `<ul class="given">${prize.brilhos ? `<li>${BRILHO}<b>+${prize.brilhos}</b><span>${prize.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${prize.gold ? `<li>${COIN}<b>+${prize.gold}</b><span>de ouro</span></li>` : ''}${prize.item ? item(prize.item) : ''}${prize.special ? '<li><img src="./Assets/Eggs/costantheon.webp" alt=""><span>1 ovo especial, esperando na Loja</span></li>' : ''}${prize.egg ? '<li><img src="./Assets/Eggs/basico.webp" alt=""><span>1 ovo grátis, esperando na Loja</span></li>' : ''}${prize.chest ? `<li><img src="./Assets/Chests/basico.webp" alt=""><span>Baú: +${chest.gold} de ouro</span></li>${(chest.cards || []).map(id => `<li><img src="./Assets/${esc(cardDef(id).image)}" alt=""><span>${esc(cardDef(id).name)}</span></li>`).join('')}${chest.item ? item(chest.item) : ''}${chest.monster ? `<li><img src="${esc(art(chest.monster.id, chest.monster.variant))}" alt=""><span><b>${esc(def(chest.monster.id).name)}</b> entrou na sua coleção</span></li>` : ''}` : ''}${prize.frame ? `<li>${avatarHtml({ ...G.profileOf(App.state), frame: prize.frame })}<span>${prize.frame === 'ouro' ? 'Moldura de ouro no seu perfil' : 'Moldura de prata no seu perfil'}</span></li>` : ''}</ul>`;
 }
 
 // ---------- missões ----------
@@ -60,7 +60,7 @@ function missionsHtml() {
 const streakLeftText = days => (days === 1 ? 'Falta 1 dia' : `Faltam ${days} dias`);
 function nextPrizeHtml() {
   const count = G.streakNow(App.state, context());
-  const [{ days, prize }] = MC2Goals.nextPrizes(count);
+  const [{ days, prize }] = MC2Goals.nextPrizes(count, 1, !App.state.specialEgg);
   return `<button class="next-prize" type="button" data-go="sequencia">${GIFT}<span><b>${streakLeftText(days - count)}</b> <span>para ganhar ${prizeText(prize)}</span></span></button>`;
 }
 function streakSheet() {
@@ -69,8 +69,8 @@ function streakSheet() {
   const done = state.streak.lastDate === context().today;
   return `${closeButton}<header class="sheet-head"><h2>Sequência</h2></header><p class="big-gain streak-big">${FLAME}<b>${count}</b><span>${count === 1 ? 'dia' : 'dias'}</span></p>
     ${done ? '' : `<p>Foque ${N.focus.streakMinutes} min num dia para ele contar.</p>`}
-    <h3>Próximos prêmios</h3><ol class="streak-prizes">${MC2Goals.nextPrizes(count, 5).map(({ days, prize }) => `<li><b>${days}</b>${prizePics(prize)}<span><b>${prizeText(prize)}</b><small>${streakLeftText(days - count)}</small></span></li>`).join('')}</ol>
-    <p class="muted">Se a sequência acabar, dá para ganhar os prêmios de novo. As molduras saem uma vez só.</p>`;
+    <h3>Próximos prêmios</h3><ol class="streak-prizes">${MC2Goals.nextPrizes(count, 5, !state.specialEgg).map(({ days, prize }) => `<li><b>${days}</b>${prizePics(prize)}<span><b>${prizeText(prize)}</b><small>${streakLeftText(days - count)}</small></span></li>`).join('')}</ol>
+    <p class="muted">Se a sequência acabar, dá para ganhar os prêmios de novo. As molduras e o ovo especial saem uma vez só.</p>`;
 }
 
 // ---------- avisos (o que aconteceu desde a última vez) ----------
@@ -84,6 +84,7 @@ function showNews() {
   if (!state?.demoDone || state.focus || App.sheet || App.scene || touring() || App.busy || Battle.stage || App.pending.length || document.hidden || Date.now() < quietUntil) return false;
   if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return false;
   if (G.hasThanks(state) && !shownNews.has('obrigado')) { shownNews.add('obrigado'); openSheet('obrigado'); return true; }
+  if (G.hasNewYear(state, context().today) && !shownNews.has('anonovo')) { shownNews.add('anonovo'); openSheet('anonovo'); return true; }
   if (!state.settings.theme && !shownNews.has('tema')) { shownNews.add('tema'); openSheet('tema'); return true; }
   if (state.coverGift.length && !shownNews.has('capas')) { shownNews.add('capas'); openSheet('capas', { covers: state.coverGift }); return true; }
   const news = freshNews();
@@ -122,13 +123,14 @@ function gainsSheet({ news }) {
   const streak = news.filter(item => item.days);
   const missions = news.filter(item => item.mission);
   const badges = news.filter(item => item.badge);
-  const egg = news.some(item => item.prize?.egg) && App.state.freeEggs > 0;
+  const special = news.some(item => item.prize?.special) && App.state.specialEgg === 'fechado';
+  const egg = special || (news.some(item => item.prize?.egg) && App.state.freeEggs > 0);
   const title = streak.length ? `${streak.at(-1).days} dias seguidos!` : missions.length ? (missions.length === 1 ? 'Missão cumprida!' : 'Missões cumpridas!') : badges.length === 1 ? 'Nova conquista!' : 'Novas conquistas!';
   return `<header class="sheet-head"><h2>${title}</h2></header>
     ${streak.map(item => `<section class="gain-block">${FLAME}<h3>Prêmio da sequência</h3>${givenHtml(item.prize)}</section>`).join('')}
     ${missions.map(item => `<section class="gain-block"><h3>${MISSION_PERIODS[item.period]}</h3><p>${missionText(MC2Goals.missionById(item.period, item.mission))}</p>${givenHtml(item.prize)}</section>`).join('')}
     ${badges.length ? `<ul class="badge-grid is-news${badges.length === 1 ? ' is-one' : ''}">${badges.map(item => badgeTile(item.badge, item.tier)).join('')}</ul>` : ''}
-    <div class="sheet-foot">${egg ? '<button class="btn gold big" type="button" data-act="open-egg">Abrir o ovo agora</button><button class="btn alt" type="button" data-act="close">Depois</button>' : `<button class="btn gold big" type="button" data-act="close">${streak.length || missions.length ? 'Guardar prêmio' : 'Continuar'}</button>`}</div>`;
+    <div class="sheet-foot">${egg ? `<button class="btn gold big" type="button" data-act="${special ? 'open-special' : 'open-egg'}">Abrir o ovo agora</button><button class="btn alt" type="button" data-act="close">Depois</button>` : `<button class="btn gold big" type="button" data-act="close">${streak.length || missions.length ? 'Guardar prêmio' : 'Continuar'}</button>`}</div>`;
 }
 
 // ---------- conquistas ----------
@@ -211,6 +213,7 @@ const goalHandlers = {
   'all-covers'() { App.allCovers = !App.allCovers; render(); },
   'open-gift'() { App.sheet.open = true; drawSheet(); $('#sheet').scrollTop = 0; },
   'to-shop'(data) { quietUntil = Date.now() + 6000; App.view = 'loja'; App.shop = data.part === 'capas' ? 'capas' : 'itens'; App.pending = []; App.people = []; App.person = null; closeSheet(); document.getElementById(data.part)?.scrollIntoView({ block: 'start' }); },
+  'open-special'() { $('#sheet').close(); App.sheet = null; handlers['special-egg'](); },
   'open-egg'() { $('#sheet').close(); App.sheet = null; handlers['buy-egg'](); },
   async 'buy-freeze'() { if (await act('shop.freeze')) { Som.play('coin'); render(); toast('Você comprou: Protetor de Sequência.'); } },
   'buy-cover'(data) {
