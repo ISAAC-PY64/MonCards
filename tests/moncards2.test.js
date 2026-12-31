@@ -195,6 +195,23 @@ test('MonCards2: mapa gravado é coerente, com caminho até o fim', () => {
   assert.equal(reached.size, stops.length);
 });
 
+test('MonCards2: com dois monstros iguais na equipe, o resumo do foco diz qual descansou, treinou e subiu de nível', () => {
+  const p = player().start();
+  const [first] = p.state.monsters;
+  p.state.xp = N.player.levels[2];
+  Object.assign(first, { level: 1, xp: engine.xpForNext(1) - 5, life: .5 });
+  p.state.monsters.push({ instanceId: 'igual', id: first.id, level: 1, xp: 0, variant: first.variant, equipment: [] });
+  p.state.team = [first.instanceId, 'igual'];
+  const result = p.focus(30);
+  assert.equal(result.trained, 1);
+  assert.deepEqual(result.rested.map(item => item.instanceId), [first.instanceId]);
+  assert.ok(result.levelUps.some(item => item.instanceId === first.instanceId), 'quem descansou também sobe de nível');
+  assert.equal(p.state.monsters[1].xp, 30);
+  // A tela separa os dois pelo exemplar, nunca pela espécie.
+  const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
+  assert.match(app, /rested\.some\(item => item\.instanceId === monster\.instanceId\)/);
+});
+
 test('MonCards2: torneio tem cinco lutas contra cinco pessoas, e o prêmio sai só na final', () => {
   const { npcs } = read('npcs');
   const talk = read('torneio');

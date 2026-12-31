@@ -643,7 +643,7 @@
         const levelUp = after ? addMonsterXp(monster, after) : null;
         if (levelUp) levelUps.push(levelUp);
         if (lifeOf(monster) > from) count(state, 'cared');
-        return { id: monster.id, from, to: lifeOf(monster), xp: after };
+        return { instanceId: monster.instanceId, id: monster.id, from, to: lifeOf(monster), xp: after };
       });
       let streakGrew = false;
       if (state.day.minutes >= N.focus.streakMinutes && state.streak.lastDate !== state.day.date) {

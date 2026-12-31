@@ -489,7 +489,7 @@ function focusGainHtml() {
   const gain = (pic, value, label, sign = '+') => `<span>${pic}<b>${sign}${value}</b><small>${label}</small></span>`;
   // Quem está machucado recupera a vida primeiro e só depois treina: quando o XP não é igual para todos, vale o "até".
   const tired = G.restPlan(G.activeMonsters(App.state).filter(monster => G.lifeOf(monster) < 1), App.minutes);
-  const xps = App.state.team.map(id => Math.floor(App.minutes - (tired.find(entry => entry.instanceId === id)?.rested || 0) + 1e-6) * N.focus.xpPerMinute);
+  const xps = G.activeMonsters(App.state).filter(monster => monster.level < N.maxMonsterLevel).map(({ instanceId: id }) => Math.floor(App.minutes - (tired.find(entry => entry.instanceId === id)?.rested || 0) + 1e-6) * N.focus.xpPerMinute);
   const xp = Math.max(...xps);
   return `${gain(BOLT, energy, 'energia')}${xp > 0 ? gain('', `${xp} XP`, 'para cada monstro', Math.min(...xps) < xp ? 'até ' : '+') : ''}${gold ? gain(COIN, gold, 'ouro') : ''}${brilhos ? gain(BRILHO, brilhos, brilhos === 1 ? 'Brilho' : 'Brilhos') : ''}`;
 }
@@ -897,6 +897,7 @@ function tournamentSheet(stop, progress) {
   const fight = stop.fights[index];
   const seen = progress.seen.includes(index);
   return `${head}${cupArt(npcOf(fight.npc))}<p class="cup-round"><b>${esc(fight.round)}</b> contra <b>${esc(npcOf(fight.npc).name)}</b></p>
+    <p>Ao vencer a final: ${stop.reward.xp} XP de jogador, ${stop.reward.gold} de ouro, ${stop.reward.brilhos} Brilhos e uma carta ${stop.reward.card}.</p>
     <div class="foes">${fight.foes.map(foe => foeHtml(foe, seen)).join('')}</div>
     <h3>Sua equipe</h3>${teamOrderHtml()}${itemPickerHtml()}
     ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`)}`;
@@ -927,15 +928,15 @@ function portalSheet() {
 
 // Quem treinou, na própria carta, com a barra de XP indo de onde estava até onde chegou.
 function trainedHtml(gain, levelUps, rested = []) {
-  const team = G.activeMonsters(App.state).filter(monster => !rested.some(item => item.id === monster.id && item.to === G.lifeOf(monster)));
+  const team = G.activeMonsters(App.state).filter(monster => !rested.some(item => item.instanceId === monster.instanceId));
   if (!gain || !team.length) return '';
   return `<ul class="trained">${team.map(monster => {
     const need = MC2Engine.xpForNext(monster.level);
     const max = monster.level >= N.maxMonsterLevel;
-    const up = levelUps?.find(item => item.id === monster.id && item.to === monster.level);
+    const up = levelUps?.find(item => item.instanceId === monster.instanceId);
     const now = max ? 100 : 100 * monster.xp / need;
     return `<li class="${up ? 'is-up' : ''}"><span class="trained-art"><img src="./Assets/${esc(cardArt({ monster: monster.id, variant: monster.variant }).replace(/^\.\/Assets\//, ''))}" alt=""><i>N${monster.level}</i></span><b>${esc(def(monster.id).name)}</b>
-      <span class="trained-xp"><i style="--from:${up ? 0 : Math.max(0, 100 * (monster.xp - gain) / need)}%;width:${now}%"></i></span><small>+${gain} XP</small>${up ? '<small>Subiu de nível</small>' : ''}</li>`;
+      <span class="trained-xp"><i style="--from:${up ? 0 : Math.max(0, 100 * (monster.xp - gain) / need)}%;width:${now}%"></i></span>${max && !up ? '<small>Nível máximo</small>' : `<small>+${gain} XP</small>`}${up ? '<small>Subiu de nível</small>' : ''}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -943,8 +944,8 @@ function focusSheet(data) {
   return `<header class="sheet-head"><h2>${data.demo ? 'Muito bem!' : data.complete ? 'Foco concluído!' : 'Foco encerrado'}</h2></header>
     <p class="big-gain">${BOLT}<b>+${data.energy}</b><span>de energia</span></p>
     ${data.gold ? `<p class="focus-gold">${COIN}<b>+${data.gold}</b> <span>de ouro</span>${data.brilhos ? `${BRILHO}<b>+${data.brilhos}</b> <span>${data.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span>` : ''}</p>` : ''}
-    ${data.demo ? '' : `<p>${formatDuration(data.minutes)} de foco.</p>`}${data.trained === 0 ? levelUpsHtml(data.levelUps) : trainedHtml(data.xp, data.levelUps, data.rested)}
-    ${data.rested?.length ? `<div class="heal-now is-summary">${data.rested.map(item => { const monster = App.state.monsters.find(own => own.id === item.id && G.lifeOf(own) === item.to) || { id: item.id }; return `<figure>${healCard(monster, item.to < 1 ? 'rest' : 'full', item.to, item.from)}<figcaption><b>${esc(def(item.id).name)}</b><small>HP ${Math.round(item.from * 100)}% → ${Math.round(item.to * 100)}%</small>${item.xp ? `<small class="rest-xp">+${item.xp} XP</small>` : ''}</figcaption></figure>`; }).join('')}</div>` : ''}
+    ${data.demo ? '' : `<p>${formatDuration(data.minutes)} de foco.</p>`}${trainedHtml(data.xp, data.levelUps, data.rested)}
+    ${data.rested?.length ? `<div class="heal-now is-summary">${data.rested.map(item => { const monster = App.state.monsters.find(own => own.instanceId === item.instanceId) || { id: item.id }; const up = data.levelUps?.some(level => level.instanceId === item.instanceId); return `<figure>${healCard(monster, item.to < 1 ? 'rest' : 'full', item.to, item.from)}<figcaption><b>${esc(def(item.id).name)}</b><small>HP ${Math.round(item.from * 100)}% → ${Math.round(item.to * 100)}%</small>${item.xp && (up || monster.level < N.maxMonsterLevel) ? `<small class="rest-xp">+${item.xp} XP</small>` : ''}</figcaption></figure>`; }).join('')}</div>` : ''}${levelUpsHtml(data.levelUps?.filter(item => data.rested?.some(tired => tired.instanceId === item.instanceId)))}
     ${data.streakGrew ? `<p class="streak-line">${FLAME} Sequência: <b>${data.streak} ${data.streak === 1 ? 'dia' : 'dias'}</b></p>` : ''}
     ${data.duos?.length ? `<ul class="duo-gains">${data.duos.slice(0, 4).map(duo => `<li>${avatarHtml(duo.person.profile)}<span>Em dupla com ${nameHtml(duo.person)}</span>${DUO_FLAME}<b>${daysText(duo.count)}</b></li>`).join('')}</ul>` : ''}
     <div class="sheet-foot">${data.demo ? '<button class="btn gold big" type="button" data-act="to-haven">Ir para o Santuário</button>' : `<div class="foot-pair">${[App.world, App.world === 'mapa' ? 'santuario' : 'mapa'].map((view, index) => `<button class="btn ${index ? 'alt' : 'gold'}" type="button" data-act="${view === 'mapa' ? 'to-map' : 'to-haven'}">${icon(view === 'mapa' ? 'map' : 'grove')}<span>${WORLD_NAMES[view]}</span></button>`).join('')}</div>`}${data.demo || (social()?.friends.length || 0) > 2 ? '' : `<button class="btn alt" type="button" data-act="share-link">${icon('friends')} Convide alguém para focar com você</button>`}</div>`;
@@ -968,7 +969,7 @@ function myLevelSheet() {
   const coming = Object.entries(N.player.unlocks).filter(([, at]) => at > level).sort((a, b) => a[1] - b[1]);
   return `${closeButton}<header class="sheet-head"><h2>Nível ${level}</h2></header>
     <div class="xp"><span class="hud-bar"><i style="width:${next ? 100 * (xp - base) / (next - base) : 100}%"></i></span></div>
-    <p>${next ? `${xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}</p><p class="muted">Você ganha XP de jogador vencendo lutas.</p>
+    <p>${next ? `${xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}</p><p class="muted">Você ganha XP de jogador vencendo lutas. No torneio, ele vem ao vencer a final.</p>
     ${coming.length ? `<h3>O que vem depois</h3><ul class="unlocks">${coming.map(([name, at]) => `<li><b>Nível ${at}</b><span>${UNLOCK_TEXT[name]}</span></li>`).join('')}</ul>` : ''}`;
 }
 
@@ -1149,7 +1150,7 @@ function fightResult(stop, cup, platinum, result) {
   if (rewards?.cover) App.pending.push(['capa', { cover: rewards.cover }]);
   const cupLine = cup ? `<div class="npc-line">${npcFace(npcOf(cup.npc))}<p><b>${esc(npcOf(cup.npc).name)}:</b> ${esc(fillText(pickText(won ? cup.lines.win : cup.lines.lose)))}</p></div>` : '';
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
-  const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
+  const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p><p>O XP e os outros prêmios vêm ao vencer a final.</p>` : ''}` : won
     ? `<ul class="bf-prizes">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<b>${esc(G.itemById(rewards.item).name)}</b><span>+1</span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li class="is-card"><img src="./Assets/${esc(cardDef(id).image)}" alt=""><b>${esc(cardDef(id).name)}</b><span>Carta de efeito</span></li>`).join('')}</ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   // Quem já estava quase cheio recupera menos: a frase diz o que aconteceu de verdade.
