@@ -87,6 +87,7 @@ function showNews() {
   if (G.hasNewYear(state, context().today) && !shownNews.has('anonovo')) { shownNews.add('anonovo'); openSheet('anonovo'); return true; }
   if (!state.settings.theme && !shownNews.has('tema')) { shownNews.add('tema'); openSheet('tema'); return true; }
   if (state.coverGift.length && !shownNews.has('capas')) { shownNews.add('capas'); openSheet('capas', { covers: state.coverGift }); return true; }
+  if (state.cupGift && !shownNews.has('xptorneio')) { shownNews.add('xptorneio'); openSheet('xptorneio', state.cupGift); return true; }
   const news = freshNews();
   if (!news.length) return false;
   const freeze = news.find(item => item.freeze);
@@ -100,14 +101,24 @@ let clearing = 0;
 async function clearNews() {
   const ids = (App.state?.inbox || []).map(news => news.id).filter(id => shownNews.has(id));
   const covers = shownNews.has('capas') && App.state?.coverGift.length > 0;
-  if (!(ids.length || covers) || App.sheet || App.busy || ended.saved || Battle.stage || !navigator.onLine || Date.now() < clearing) return;
+  const cup = shownNews.has('xptorneio') && Boolean(App.state?.cupGift);
+  if (!(ids.length || covers || cup) || App.sheet || App.busy || ended.saved || Battle.stage || !navigator.onLine || Date.now() < clearing) return;
   clearing = Date.now() + 15000;
   try {
     if (covers) receive(await Net.act('covers.seen'));
+    if (cup) receive(await Net.act('cup.seen'));
     if (ids.length) receive(await Net.act('inbox.clear', { ids }));
   } catch { /* fica para a próxima */ }
 }
 setInterval(() => { if (!showNews()) clearNews(); }, 1200);
+
+// O XP das vitórias antigas do torneio, que já entrou na conta.
+function cupGiftSheet({ xp, levelUp }) {
+  return `<header class="sheet-head"><h2>XP do torneio</h2></header><p class="big-gain"><b>+${xp}</b><span>XP de jogador</span></p>
+    <p>Agora cada vitória no torneio dá XP. Você ganhou o das lutas que já tinha vencido.</p>
+    ${levelUp ? `<p>Você subiu para o nível ${levelUp.to}.</p>${levelUp.unlocks.length ? `<p>Você desbloqueou:</p><ul class="unlocks">${levelUp.unlocks.map(name => `<li>${UNLOCK_TEXT[name]}</li>`).join('')}</ul>` : ''}` : ''}
+    <div class="sheet-foot"><button class="btn gold big" type="button" data-act="close">Continuar</button></div>`;
+}
 
 function freezeSheet({ freeze, streak, day }) {
   const { freezes, gold } = App.state;

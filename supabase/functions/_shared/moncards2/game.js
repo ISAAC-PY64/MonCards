@@ -33,7 +33,7 @@
       monsters: [], team: [], cards: {}, items: { ...N.startKit }, kit: true, freeEggs: 0, specialEgg: null, levelGift: false, gold: 0, xp: 0, energyPoints: 0,
       day: { date: ctx.today, minutes: 0 }, streak: { count: 0, lastDate: null }, totalMinutes: 0,
       focus: null, lifeDay: ctx.today, stops: {}, week: { start: weekStart(ctx.today), minutes: 0 }, profile: null, timeZone: ctx.timeZone || 'UTC', timeZoneChangedAt: 0, settings: {}, talks: [],
-      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, coverGift: [], gifts: [], freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
+      brilhos: 0, winRest: 0, covers: { owned: [], open: [] }, coverGift: [], cupXp: true, cupGift: null, gifts: [], freezes: N.freeze.start, frames: [], stats: {}, badges: {}, missions: {}, inbox: [], fight: null, sanctuary: Sanctuary.create()
     };
   }
 
@@ -52,7 +52,21 @@
     next.gifts = state.gifts ? [...state.gifts] : [];
     if (!next.profile && next.monsters.length) next.profile = profileOf(next);
     next.coverGift = state.coverGift ? [...state.coverGift] : giveOldSurprises(next);
+    next.cupGift = state.cupGift || null;
+    if (!state.cupXp && data) giveOldCupXp(next, data);
     return Goals.award(next, data);
+  }
+  // Até 31/12/2026, as vitórias do torneio antes da final não davam XP. Quem já as tinha recebe a diferença, uma vez por conta
+  // (`cupXp`). `cupGift` fica até a pessoa ver a mensagem.
+  function giveOldCupXp(state, data) {
+    state.cupXp = true;
+    const stop = data.region.stops.find(item => item.kind === 'tournament');
+    const wins = stop ? Math.min(progressOf(state, stop.id).wins || 0, stop.fights.length - 1) : 0;
+    if (!wins) return;
+    const xp = wins * N.rewards.cupWin.xp;
+    // Subir de nível pode mudar a equipe: a lista recebida não é alterada.
+    state.team = [...state.team];
+    state.cupGift = { xp, levelUp: addPlayerXp(state, xp) };
   }
   // A pessoa ainda tem o presente de agradecimento para receber?
   const hasThanks = state => Boolean(state.demoDone && (state.createdAt || 0) < N.thanks.before && !(state.gifts || []).includes(N.thanks.id));
@@ -521,8 +535,8 @@
     if (won) {
       progress.wins++;
       progress.done = progress.wins >= fightsOf(stop).length;
-      // Chefe e torneio têm prêmio próprio, entregue de uma vez ao terminar.
-      rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { xp: 0, gold: 0 };
+      // Chefe e torneio têm prêmio próprio, entregue ao terminar; antes da final, cada vitória do torneio dá XP.
+      rewards = !stop.reward ? { ...N.rewards.fight, ...fightPrize(state, ctx) } : progress.done ? { ...stop.reward } : { ...N.rewards.cupWin, gold: 0 };
       if (progress.done && stop.reward?.card) rewards.cards = [giveCard(state, ctx, stop.reward.card)];
       // Lutas normais: 1 Brilho a cada duas vitórias.
       if (!stop.reward) {
@@ -716,6 +730,9 @@
 
     // A mensagem das capas recebidas (`giveOldSurprises`) já foi vista.
     'covers.seen'(state) { state.coverGift = []; return {}; },
+
+    // A mensagem do XP do torneio (`giveOldCupXp`) já foi vista.
+    'cup.seen'(state) { state.cupGift = null; return {}; },
 
     // O presente de agradecimento (`N.thanks`), uma vez por conta.
     'gift.thanks'(state) {
@@ -925,7 +942,7 @@
   };
 
   // O que pode acontecer com uma luta aberta, sem encerrá-la.
-  const DURING_FIGHT = new Set(['fight.finish', 'talk.seen', 'inbox.clear', 'covers.seen', 'settings.notifications', 'settings.theme']);
+  const DURING_FIGHT = new Set(['fight.finish', 'talk.seen', 'inbox.clear', 'covers.seen', 'cup.seen', 'settings.notifications', 'settings.theme']);
 
   // Devolve um estado novo; o recebido nunca é alterado (se a ação falhar, nada muda).
   function applyAction(state, action, payload, ctx) {

@@ -605,7 +605,7 @@ function drawSheet() {
   // A janela pode ter sido fechada enquanto a resposta do servidor não chegava.
   if (!App.sheet) return render();
   const sheet = $('#sheet');
-  const build = { obrigado: thanksSheet, anonovo: newYearSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, espera: waitSheet, desafio: challengeSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
+  const build = { xptorneio: cupGiftSheet, obrigado: thanksSheet, anonovo: newYearSheet, conversa: chatSheet, denunciar: reportSheet, tema: themeSheet, confirmar: confirmSheet, parada: stopSheet, hoje: todaySheet, foco: focusSheet, monstro: monsterSheet, premio: rewardSheet, nivel: levelSheet, meunivel: myLevelSheet, ajuda: helpSheet, ovo: eggSheet, encerrar: stopFocusSheet, testes: devSheet, conta: accountSheet, heroi: heroSheet, portal: portalSheet, construcao: buildingSheet, terreno: landSheet, paradas: placesSheet, treinado: trainedSheet, recomecar: restartSheet, fala: talkSheet, icone: profileSheet, torcer: cheerSheet, duelo: duelSheet, espera: waitSheet, desafio: challengeSheet, desfazer: unfriendSheet, campeao: championSheet, guardado: savedFocusSheet, sequencia: streakSheet, conquistas: badgesSheet, protetor: freezeSheet, ganhos: gainsSheet, capa: coverSheet, capas: coversGiftSheet, convite: inviteSheet, convidar: addFriendSheet, nome: renameSheet, senha: passwordSheet, excluir: deleteSheet }[App.sheet.kind];
   const key = sheet.contains(document.activeElement) ? focusKey() : null;
   sheet.dataset.kind = App.sheet.kind;
   draw(sheet, build(App.sheet));
@@ -897,7 +897,7 @@ function tournamentSheet(stop, progress) {
   const fight = stop.fights[index];
   const seen = progress.seen.includes(index);
   return `${head}${cupArt(npcOf(fight.npc))}<p class="cup-round"><b>${esc(fight.round)}</b> contra <b>${esc(npcOf(fight.npc).name)}</b></p>
-    <p>Ao vencer a final: ${stop.reward.xp} XP de jogador, ${stop.reward.gold} de ouro, ${stop.reward.brilhos} Brilhos e uma carta ${stop.reward.card}.</p>
+    <p>${index < stop.fights.length - 1 ? `<span>Esta vitória dá ${N.rewards.cupWin.xp} XP de jogador.</span> ` : ''}<span>Ao vencer a final: ${stop.reward.xp} XP de jogador, ${stop.reward.gold} de ouro, ${stop.reward.brilhos} Brilhos e uma carta ${stop.reward.card}.</span></p>
     <div class="foes">${fight.foes.map(foe => foeHtml(foe, seen)).join('')}</div>
     <h3>Sua equipe</h3>${teamOrderHtml()}${itemPickerHtml()}
     ${payButton('Lutar', stop.cost, 'fight', `data-id="${stop.id}"`)}`;
@@ -969,7 +969,7 @@ function myLevelSheet() {
   const coming = Object.entries(N.player.unlocks).filter(([, at]) => at > level).sort((a, b) => a[1] - b[1]);
   return `${closeButton}<header class="sheet-head"><h2>Nível ${level}</h2></header>
     <div class="xp"><span class="hud-bar"><i style="width:${next ? 100 * (xp - base) / (next - base) : 100}%"></i></span></div>
-    <p>${next ? `${xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}</p><p class="muted">Você ganha XP de jogador vencendo lutas. No torneio, ele vem ao vencer a final.</p>
+    <p>${next ? `${xp}/${next} XP para o nível ${level + 1}` : 'Nível máximo desta versão'}</p><p class="muted">Você ganha XP de jogador vencendo lutas.</p>
     ${coming.length ? `<h3>O que vem depois</h3><ul class="unlocks">${coming.map(([name, at]) => `<li><b>Nível ${at}</b><span>${UNLOCK_TEXT[name]}</span></li>`).join('')}</ul>` : ''}`;
 }
 
@@ -1150,12 +1150,12 @@ function fightResult(stop, cup, platinum, result) {
   if (rewards?.cover) App.pending.push(['capa', { cover: rewards.cover }]);
   const cupLine = cup ? `<div class="npc-line">${npcFace(npcOf(cup.npc))}<p><b>${esc(npcOf(cup.npc).name)}:</b> ${esc(fillText(pickText(won ? cup.lines.win : cup.lines.lose)))}</p></div>` : '';
   const again = G.energyOf(App.state) >= (platinum ? stop.platinum.cost : stop.cost);
-  const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p><p>O XP e os outros prêmios vêm ao vencer a final.</p>` : ''}` : won
+  const resultHtml = cup ? `${cupLine}${won && !done ? `<p>Você avançou! Próxima luta: ${esc(stop.fights[result.index + 1].round.toLowerCase())}.</p>` : ''}` : won
     ? `<ul class="bf-prizes">${rewards.gold ? `<li class="is-gold">${COIN}<b>+${rewards.gold}</b><span>de ouro</span></li>` : ''}${rewards.brilhos ? `<li class="is-gold">${BRILHO}<b>+${rewards.brilhos}</b><span>${rewards.brilhos === 1 ? 'Brilho' : 'Brilhos'}</span></li>` : ''}${rewards.item ? `<li>${itemIcon(rewards.item)}<b>${esc(G.itemById(rewards.item).name)}</b><span>+1</span></li>` : ''}${platinum ? '' : (rewards.cards || []).map(id => `<li class="is-card"><img src="./Assets/${esc(cardDef(id).image)}" alt=""><b>${esc(cardDef(id).name)}</b><span>Carta de efeito</span></li>`).join('')}</ul>`
     : draw ? '<p>Ninguém venceu a tempo. A luta não conta como vitória.</p>' : isWild(stop) && !platinum ? loseTip() : '<p>Os desmaiados voltam com Reviver ou descansando durante um foco.</p>';
   // Quem já estava quase cheio recupera menos: a frase diz o que aconteceu de verdade.
   const healed = !won ? '' : G.activeMonsters(App.state).every(monster => G.lifeOf(monster) >= 1) ? 'Sua equipe está com a vida cheia.' : 'Sua equipe recuperou metade da vida.';
-  const wonHtml = !won ? '' : `<p>${cup ? '' : `<span>+${rewards.xp} XP de jogador</span><br>`}<span>${healed}</span></p>`;
+  const wonHtml = !won ? '' : `<p>${cup && done ? '' : `<span>+${rewards.xp} XP de jogador</span><br>`}<span>${healed}</span></p>`;
   const actionsHtml = won
     ? (platinum || done ? '<button class="btn gold" type="button" data-act="leave">Voltar à Jornada</button>'
       : `<button class="btn gold" type="button" data-act="next" data-id="${id}">Próxima luta</button><button class="btn alt" type="button" data-act="leave">Jornada</button>`)
@@ -1343,7 +1343,7 @@ function passStop(state, stop) {
   const reward = stop.reward || N.rewards.fight;
   const times = stop.reward ? 1 : fights - (progress.wins || 0);
   state.stops[stop.id] = { platinum: false, platinumSeen: false, ...progress, wins: fights, seen: [...Array(fights).keys()], done: true };
-  state.xp += times * reward.xp;
+  state.xp += times * reward.xp + (stop.kind === 'tournament' ? Math.max(0, fights - 1 - (progress.wins || 0)) * N.rewards.cupWin.xp : 0);
   state.gold += times * (reward.gold ?? 6);
 }
 

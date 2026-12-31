@@ -26,7 +26,8 @@
       levels: Object.freeze([0, 30, 90, 140, 250, 350]),
       unlocks: Object.freeze({ effectCards: 2, secondSlot: 3, shop: 2, platinum: 4, thirdSlot: 5, freeEgg: 6 })
     }),
-    rewards: Object.freeze({ fight: Object.freeze({ xp: 10 }), platinum: Object.freeze({ xp: 20, gold: 30, brilhos: 3 }),
+    // `cupWin`: cada vitória do torneio antes da final, que tem o prêmio próprio.
+    rewards: Object.freeze({ fight: Object.freeze({ xp: 10 }), cupWin: Object.freeze({ xp: 10 }), platinum: Object.freeze({ xp: 20, gold: 30, brilhos: 3 }),
       // 1 Brilho a cada 2 lutas normais vencidas. Torneio e chefes: `reward.brilhos` em data/region-1.json.
       winsPerBrilho: 2 }),
     // Prêmio surpresa de cada luta normal vencida: sai um só (pesos em 100).

@@ -212,7 +212,30 @@ test('MonCards2: com dois monstros iguais na equipe, o resumo do foco diz qual d
   assert.match(app, /rested\.some\(item => item\.instanceId === monster\.instanceId\)/);
 });
 
-test('MonCards2: torneio tem cinco lutas contra cinco pessoas, e o prêmio sai só na final', () => {
+test('MonCards2: quem já venceu lutas do torneio recebe o XP delas uma vez só', () => {
+  const stop = data.region.stops.find(item => item.kind === 'tournament');
+  const old = (wins, done = false) => { const state = player().start().state; delete state.cupXp; delete state.cupGift; state.xp = N.player.levels[3] - 5; state.stops[stop.id] = { wins, seen: [], done }; return state; };
+  for (const [wins, done, xp] of [[0, false, 0], [2, false, 20], [4, false, 40], [5, true, 40]]) {
+    const before = old(wins, done);
+    const copy = JSON.stringify(before);
+    const next = G.upgradeState(before, data);
+    assert.equal(JSON.stringify(before), copy, 'o estado recebido não muda');
+    assert.equal(next.xp - before.xp, xp);
+    assert.equal(next.cupGift?.xp || 0, xp);
+    if (xp) assert.deepEqual(next.cupGift.levelUp.unlocks, ['platinum']);
+    assert.deepEqual(G.upgradeState(next, data), next, 'abrir de novo não dá outra vez');
+  }
+  const p = player().start();
+  p.state = old(3);
+  p.act('cup.seen');
+  assert.equal(p.state.cupGift, null);
+  assert.equal(p.state.xp, N.player.levels[3] + 25);
+  assert.equal(G.upgradeState(p.state, data).cupGift, null);
+  assert.equal(G.upgradeState(old(3)).cupXp, undefined, 'sem o mapa, a entrega espera');
+  assert.equal(G.upgradeState(player().start().state, data).cupGift, null, 'conta nova não recebe');
+});
+
+test('MonCards2: torneio tem cinco lutas contra cinco pessoas, cada vitória dá XP, e o prêmio sai só na final', () => {
   const { npcs } = read('npcs');
   const talk = read('torneio');
   const stop = data.region.stops.find(item => item.kind === 'tournament');
@@ -236,9 +259,10 @@ test('MonCards2: torneio tem cinco lutas contra cinco pessoas, e o prêmio sai s
     const result = p.act('stop.fight', { stop: stop.id });
     assert.ok(result.won);
     assert.equal(result.done, index === 4);
+    assert.equal(result.rewards.xp, index === 4 ? stop.reward.xp : N.rewards.cupWin.xp);
   });
   assert.equal(p.state.gold - gold, stop.reward.gold);
-  assert.equal(p.state.xp - xp, stop.reward.xp);
+  assert.equal(p.state.xp - xp, stop.reward.xp + 4 * N.rewards.cupWin.xp);
   assert.equal(data.cards.find(card => card.id === Object.keys(p.state.cards)[0]).rarity, 'Prata');
 });
 
