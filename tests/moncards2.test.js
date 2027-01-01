@@ -1602,6 +1602,21 @@ test('Santuário: humor, quem mora lá e contas antigas', () => {
   for (const { id } of Haven.LANDS.slice(1)) art(`terra-${id}`);
 });
 
+test('Santuário: o chão dos terrenos é plano, para nunca passar por cima do piso das construções', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const base = read('mundo/src/1base.js'), terra = read('mundo/src/s1terra.js');
+  const line = name => base.match(new RegExp(`^const ${name} = .*$`, 'm'))[0];
+  const body = (text, name) => text.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))[0];
+  const before = base.slice(0, base.indexOf('const fbm')).split('\n').filter(item => /^const (clamp|hash|noise)\b/.test(item) && !/^const (smooth|mix)/.test(item)).join('\n');
+  const H = new Function('S', `let PLANO = false; ${before}\n${line('smooth')}\n${line('mix')}\n${/^function noise/m.test(base) ? body(base, 'noise') : ''}\n${line('fbm')}
+    ${terra.match(/^const longeDe = .*$/m)[0]}\n${terra.match(/^const NIVEL = .*$/m)[0]}\n${body(terra, 'H')}\nreturn H;`)(Haven);
+  const open = { lands: Haven.LANDS.map(land => land.id), items: [] };
+  for (const { id, r } of Haven.BUILDINGS) for (let x = -38; x <= 38; x++) for (let z = -39; z <= 39; z++) {
+    if (Haven.blockedBy(open, id, x, z)) continue;
+    for (let k = 0; k < 12; k++) { const high = H(x + Math.cos(k * .5236) * r, z + Math.sin(k * .5236) * r); assert.ok(high < .01, `${id} em ${x}, ${z}: o chão sobe ${high}`); }
+  }
+});
+
 test('Luta dinâmica: só o desenho muda, e toda espécie tem um jeito de se mover', () => {
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.match(read('mundo/index.html'), /src\/9luta\.js[\s\S]*src\/9dinamica\.js[\s\S]*src\/9tela\.js/);

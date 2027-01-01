@@ -12,7 +12,7 @@ const isWorld = view => view === 'mapa' || view === 'santuario';
 const WORLD_NAMES = { mapa: 'Jornada', santuario: 'Santuário' };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const havenPic = (kind, look = null) => `../MonCards2/art/santuario/${kind}${look ? `-${look.level}-${look.style}` : Haven.isBuilding(kind) ? '-1-1' : ''}.webp?v=2`;
+const havenPic = (kind, look = null) => `../MonCards2/art/santuario/${kind}${look ? `-${look.level}-${look.style}` : Haven.isBuilding(kind) ? '-1-1' : ''}.webp?v=3`;
 const landPic = id => `../MonCards2/art/santuario/terra-${id}.webp?v=4`;
 const havenItem = id => App.state.sanctuary.items.find(item => item.id === id);
 const buildingItem = kind => App.state.sanctuary.items.find(item => item.kind === kind);

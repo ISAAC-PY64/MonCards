@@ -94,14 +94,16 @@ const PECAS = {
     q(M.pedra, cil(2.75, 3.1, 2.2, 18), 0, 1.1, 0, n > 1 ? K.pedra : '#d8cdbb'); q(M.reboco, cil(1.95, 2.7, 6.4, 18), 0, 5.3, 0, K.reb); for (const h of [2.2, 5.2, 8.4]) q(M.tabua, cil(mix(2.78, 1.98, (h - 2.2) / 6.2) + .06, mix(2.8, 2, (h - 2.2) / 6.2) + .06, .26, 18), 0, h, 0, madeira);
     if (n > 1) anel(9, k => q(M.tabua, caixa(.16, 6.4, .12), Math.sin(k) * 2.36, 5.3, Math.cos(k) * 2.36, madeira, [-.117 * Math.cos(k), 0, .117 * Math.sin(k)]));
     q(n > 1 ? M.telha : M.pano, new THREE.ConeGeometry(2.6, 2.9, 18), 0, 9.9, 0, n > 1 ? K.telha : '#d8b26a'); q(M.liso, bola(.2, 8), 0, 11.45, 0, K.ouro); porta(q, 0, 2.95, 1.3, 2.3, K.porta); janela(q, 0, 5.8, 2.28, 0, .8, 1, n > 1, null);
-    if (n === 3) { q(M.tabua, new THREE.RingGeometry(2.6, 3.75, 22), 0, 3.6, 0, K.tabua, [-Math.PI / 2, 0, 0]); q(M.tabua, new THREE.RingGeometry(2.6, 3.75, 22), 0, 3.52, 0, '#8a5733', [Math.PI / 2, 0, 0]); anel(16, a => q(M.tabua, caixa(.12, .8, .12), Math.cos(a) * 3.6, 4, Math.sin(a) * 3.6, madeira)); q(M.tabua, new THREE.TorusGeometry(3.6, .07, 6, 30), 0, 4.4, 0, madeira, [Math.PI / 2, 0, 0]); anel(6, a => q(M.tabua, caixa(.14, 1.6, .14), Math.cos(a) * 3.15, 2.95, Math.sin(a) * 3.15, madEsc)); }
+    if (n === 3) { q(M.tabua, new THREE.RingGeometry(2.6, 3.75, 22), 0, 2.95, 0, K.tabua, [-Math.PI / 2, 0, 0]); q(M.tabua, new THREE.RingGeometry(2.6, 3.75, 22), 0, 2.87, 0, '#8a5733', [Math.PI / 2, 0, 0]); anel(16, a => q(M.tabua, caixa(.12, .8, .12), Math.cos(a) * 3.6, 3.35, Math.sin(a) * 3.6, madeira)); q(M.tabua, new THREE.TorusGeometry(3.6, .07, 6, 30), 0, 3.75, 0, madeira, [Math.PI / 2, 0, 0]); anel(6, a => q(M.tabua, caixa(.14, 1.2, .14), Math.cos(a) * 3.15, 2.3, Math.sin(a) * 3.15, madEsc)); }
     const zc = 2.85 * s, saco = (x, z, k) => { p(M.liso, torno([[0, 0], [.28, 0], [.34, .25], [.26, .52], [.12, .62], [.2, .74], [0, .7]], 12), x, 0, z, '#e8d3a0', [0, x, 0], k); p(M.liso, new THREE.TorusGeometry(.13, .03, 5, 10), x, .62 * k, z, '#a5713c', [Math.PI / 2, 0, 0], k); };
     saco(1.45, zc + .35, .95); if (n > 1) { saco(1.95, zc + .05, 1); saco(1.72, zc + .62, .8); barril(p, -1.6, .02, zc + .25, .85); } if (n > 2) { moita(p, -2.5, zc - .4, 1, K.flor); moita(p, 2.75, zc - 1, .9, K.flor); lampada(p, 1.1, 1.9, zc + .25, 1.4); }
     /* pás */
     const pas = new THREE.Group(), l = new Lote(), w = l.em(null); l.semRegiao = 1; w(M.tabua, cil(.24, .24, 1.6, 10), 0, 0, -.6, madEsc, [Math.PI / 2, 0, 0]); w(M.liso, bola(.34, 10), 0, 0, .25, K.ouro); const pano = [K.pano2, '#fff6e2'][v === '1' ? 1 : 0]; for (let i = 0; i < 4; i++) { const k = i * Math.PI / 2, g = (mat, ge, x, y, z, c) => w(mat, ge, x * Math.cos(k) - y * Math.sin(k), x * Math.sin(k) + y * Math.cos(k), z, c, [0, 0, k]); g(M.tabua, caixa(.16, 5.2, .14), 0, 2.7, .1, madeira); g(M.pano, caixa(1.15, 4, .03), .6, 3.1, .08, n > 1 && i % 2 ? K.pano : pano); for (let j = 0; j < 6; j++) g(M.liso, caixa(1.25, .07, .07), .6, 1.15 + j * .79, .12, '#9a6539'); g(M.liso, caixa(.07, 4, .07), 1.2, 3.1, .12, '#9a6539'); }
-    l.fechar(pas, contMundo); pas.position.set(0, 8.7 * s, 2.95 * s + (n > 2 ? .15 : 0)); pas.scale.setScalar(s * .92); mundo.add(pas); animar.push(t => { pas.rotation.z = -t * .55; });
+    l.fechar(pas, contMundo); pas.position.set(0, 8.7 * s, 2.95 * s + (n > 2 ? .15 : 0)); pas.scale.setScalar(s * (n > 2 ? .88 : .92)); /* no nível 3, a ponta passa por cima da varanda, sem atravessar */ mundo.add(pas); animar.push(t => { pas.rotation.z = -t * .55; });
     toque(p, v, n > 2 ? [[-3, .6, .95], [3.05, .9, .95]] : [[-2.6 * s - .5, .5, .85]]);
   },
+  /* base de pedra para o pedaço que passa da beira do lago (raio 1; s3vida.js dá o tamanho). Com chão embaixo, fica escondida */
+  alicerce(p) { p(M.pedra, cil(1, 1.05, 1.5, 22), 0, -.77, 0, cinza); },
   /* enfeites (as árvores e o arbusto são plantados por S1) */
   flores(p) { p(M.liso, cil(.92, 1, .12, 18), 0, .05, 0, '#8d5a38'); anel(9, (a, i) => p(M.facetado, rocha(.19, i * 5, '#cfc8bb'), Math.cos(a) * .95, .08, Math.sin(a) * .95)); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * .8, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .3 + (i % 4) * .07, c = ['#ff5d6c', '#ffd34d', '#ff8fc0', '#fff4ef', '#8f9dff'][i % 5]; p(M.liso, cil(.018, .022, h, 5), x, h / 2 + .08, z, '#5ea52f'); p(M.liso, bola(.1, 7), x, h + .12, z, c, null, [1, .6, 1]); p(M.liso, bola(.045, 6), x, h + .18, z, '#f2bd45'); if (i % 2) p(M.liso, bola(.11, 6), x + .08, .16, z + .05, '#6fb63a', null, [1, .6, 1]); } },
   pedras(p) { for (const [x, z, r, k] of [[0, 0, .7, 1], [.62, .3, .4, 5], [-.55, .35, .34, 9]]) p(M.facetado, rocha(1, k * 7.7), x, r * .3, z, '#fff', [0, k, 0], [r * 1.15, r, r]); moita(p, -.35, .62, .35); },
@@ -123,6 +125,25 @@ function molde(i) {
   const k = chaveDe(i); if (MOLDES[k]) return MOLDES[k]; const antes = [mundo, animar, aguas, fumaca, BRILHO], sorteio = _s, g = new THREE.Group(), pele = new THREE.Group(); _s = 991; mundo = g; animar = []; aguas = []; fumaca = []; BRILHO = []; PLANO = true; L.semRegiao = 1;
   PECAS[i.kind](L.em(null), i.look?.level || 1, i.look?.style || '1', i.turn); L.fechar(pele, null); const m = MOLDES[k] = { partes: pele.children.map(o => ({ mat: o.material, geo: o.geometry })), vivo: g, animar, aguas, fumaca, brilho: BRILHO }; g.traverse(o => { if (o.geometry) o.geometry.userData.fixa = true; });
   PLANO = false; [mundo, animar, aguas, fumaca, BRILHO] = antes; _s = sorteio; return m;
+}
+/* os pisos baixos de cada construção (até 40 cm), numa malha de 20 cm: por ali se anda em cima deles, e nem capim nem estrada aparecem */
+const RASOS = {}, RC = .2, RN = 56;
+function rasoDe(i) {
+  const k = chaveDe(i); if (RASOS[k]) return RASOS[k]; const l = new Float32Array(RN * RN), pes = new Map();
+  for (const { mat, geo } of molde(i).partes) {
+    const P = geo.attributes.position.array; for (let q = 0; q < P.length; q += 3) if (P[q + 1] < .2) pes.set(Math.round(P[q] * 3) + ',' + Math.round(P[q + 2] * 3), [P[q], P[q + 2]]); if (mat === M.pano) continue;
+    for (let q = 0; q < P.length; q += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = P.subarray(q, q + 9), y = Math.max(ay, by, cy); if (y > .4 || y < .03 || y - Math.min(ay, by, cy) > .03) continue; const A = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(A) < .004) continue;
+      const de = (...v) => Math.max(0, Math.ceil(Math.min(...v) / RC + RN / 2 - .5)), ate = (...v) => Math.min(RN - 1, Math.floor(Math.max(...v) / RC + RN / 2 - .5));
+      for (let n = de(az, bz, cz); n <= ate(az, bz, cz); n++) for (let m = de(ax, bx, cx); m <= ate(ax, bx, cx); m++) { const x = (m + .5 - RN / 2) * RC, z = (n + .5 - RN / 2) * RC, u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / A, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / A; if (u > -.01 && w > -.01 && u + w < 1.01) l[n * RN + m] = Math.max(l[n * RN + m], y); }
+    }
+  }
+  return RASOS[k] = { l, pes: [...pes.values()] /* os pontos que tocam o chão */ };
+}
+/* a altura do piso da construção em (x, z), ou 0 onde é grama */
+function pisoDaObra(x, z) {
+  let y = 0; for (const i of san.items) { if (!i.placed || !i.look || i.id === mao?.id) continue; const dx = x - i.x, dz = z - i.z; if (dx * dx + dz * dz > 30) continue;
+    const a = i.turn * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), m = Math.floor((dx * c - dz * s) / RC + RN / 2), n = Math.floor((dx * s + dz * c) / RC + RN / 2); if (m >= 0 && n >= 0 && m < RN && n < RN) y = Math.max(y, rasoDe(i).l[n * RN + m]); } return y;
 }
 /* junta vários moldes, já no lugar, em uma malha por material */
 function juntar(lista, pai) {

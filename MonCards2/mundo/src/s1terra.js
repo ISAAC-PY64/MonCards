@@ -12,7 +12,8 @@ function lado(u, d) { return PLANO ? { x: 0, z: 0, frente: 0, n: 1 } : { x: d, z
 function perto(x, u) { return Math.max(0, -dentro(x, -u)); }
 function H(x, z) {
   if (PLANO) return 0;
-  const e = longeDe(x, z), sul = smooth(-14, 12, z); let h = (noise(x * .1 + 3, z * .1) - .45) * .55;
+  /* dentro dos terrenos o chão é plano: as construções têm piso reto, e qualquer ondulação passava por cima dele. Só ondula no mato */
+  const e = longeDe(x, z), sul = smooth(-14, 12, z); let h = (noise(x * .1 + 3, z * .1) - .45) * .55 * smooth(1.2, 6, e);
   h += smooth(1.5, 28, e) * (fbm(x * .03 + 5, z * .03) * 15 + 2) * (1 - .88 * sul) + smooth(30, 80, e) * 8 * (1 - sul);
   for (const w of S.WATERS) if (Math.abs(x - w.x) < 12 && Math.abs(z - w.z) < 12) { const k = aguaE(w, x, z); h = mix(-1.9, mix(Math.min(h, .02), h, smooth(1.1, 1.7, k)), smooth(.84, 1.14, k)); }
   return h;
@@ -119,7 +120,7 @@ let capins = [], floradas = [];
 const GEO_FLOR = florGeo(5, .085), GEO_CAPIM = tufo(7, .46, .045, .22); GEO_FLOR.userData.fixa = GEO_CAPIM.userData.fixa = true;
 /* capim e flores somem embaixo do que a pessoa coloca */
 function verde(pai) {
-  const solto = p => san.items.every(i => !i.placed || Math.hypot(p[0] - i.x, p[1] - i.z) > S.defOf(i.kind).r * .95) && [-.3, .3].every(a => [-.12, .3].every(b => !san.roads[Math.floor(p[0] + a) + ',' + Math.floor(p[1] + b)])), cc = new THREE.Color();
+  const solto = p => !pisoDaObra(p[0], p[1]) && san.items.every(i => !i.placed || Math.hypot(p[0] - i.x, p[1] - i.z) > S.defOf(i.kind).r * .95) && [-.3, .3].every(a => [-.12, .3].every(b => !san.roads[Math.floor(p[0] + a) + ',' + Math.floor(p[1] + b)])), cc = new THREE.Color();
   const por1 = (geo, l, tam, cor) => { l = l.filter(solto); if (!l.length) return; const m = new THREE.InstancedMesh(geo, mGrama, l.length); l.forEach((p, i) => { _o.position.set(p[0], H(p[0], p[1]) - .02, p[1]); _o.rotation.set(0, hash(i, 3) * 6.283, 0); const s = mix(tam[0], tam[1], hash(i, 9)); _o.scale.set(s, s, s); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); m.setColorAt(i, cor(p)); }); m.receiveShadow = true; m.frustumCulled = false; pai.add(m); };
   /* capim crescendo na beira das construções e no pé das árvores, menos na frente, onde fica a porta */ const beira = []; for (const i of san.items) { if (!i.placed || i.kind === 'cerca' || i.kind === 'flores') continue; const r = S.defOf(i.kind).r, n = Math.round(r * 5); for (let k = 0; k < n; k++) { const a = (k + hash(k, i.id)) / n * 6.283, f = Math.cos(a - i.turn * Math.PI / 4); if (i.look && f > .55) continue; const d = r * (.98 + hash(k, i.id + 5) * .22); const x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d; if (dentro(x, z) > .3 && !S.inWater(x, z, .7)) beira.push([x, z]); } }
   ['#fffaf2', '#ffd33d', '#ff7fae', '#8f9dff'].forEach((c, i) => por1(GEO_FLOR, floradas[i] || [], [.95, 1.5], () => cc.set(c))); por1(GEO_CAPIM, [...capins, ...beira], [.7, 1.45], p => corChao(p[0], p[1], cc).multiplyScalar(.82 + .3 * hash(Math.round(p[0] * 9), Math.round(p[1] * 9))));

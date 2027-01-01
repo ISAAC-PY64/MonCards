@@ -3,7 +3,14 @@
    em pedaços de 8 × 8, para só o pedaço em que a pessoa está mexendo ser refeito enquanto ela arrasta o dedo. */
 const PEDACO = 8, estradas = new THREE.Group(), pedacos = new Map(); cena.add(estradas);
 const COR_ESTRADA = { terra: ['#dcb57c', '#c89c62', '#a97b48'], pedra: ['#e9dfcd', '#d3c7b2', '#a39783'], tabua: ['#c58f55', '#a97445', '#7b4a2c'] };
-const temEstrada = (x, z) => san.roads?.[x + ',' + z];
+/* o bloco que fica inteiro no piso de uma construção não é desenhado: furaria o piso. Ele continua lá, e volta se ela sair */
+let cobertas = new Set();
+const temEstrada = (x, z) => { const k = x + ',' + z; return cobertas.has(k) ? null : san.roads?.[k]; };
+function cobrirEstradas() {
+  const antes = cobertas, l = []; cobertas = new Set();
+  for (const k in san.roads) { const [x, z] = k.split(',').map(Number); if ([[.5, .5], [.04, .04], [.96, .04], [.04, .96], [.96, .96]].every(([a, b]) => pisoDaObra(x + a, z + b))) cobertas.add(k); }
+  for (const k of new Set([...antes, ...cobertas])) if (antes.has(k) !== cobertas.has(k)) l.push(k.split(',').map(Number)); if (l.length) refazerEstradas(l);
+}
 const estradaEm = (x, z) => temEstrada(Math.floor(x), Math.floor(z));
 function pedacoDe(px, pz) {
   const chave = px + ',' + pz, velho = pedacos.get(chave); if (velho) { descarta(velho); pedacos.delete(chave); }

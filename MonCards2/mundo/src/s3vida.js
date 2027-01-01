@@ -11,15 +11,17 @@ function luzes(brilhos, fumos, pai, lista) {
   for (const [p, s, quente] of brilhos) { const m = new THREE.Sprite(quente ? matBrilho.quente : matBrilho.frio); m.position.copy(p); m.scale.setScalar(s); m.renderOrder = 20; pai.add(m); lista.push(t => m.scale.setScalar(s * (1 + .1 * Math.sin(t * 2 + p.x)))); }
   for (const f of fumos) for (let i = 0; i < 4; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: txFumo, transparent: true, depthWrite: false, opacity: 0 })), k = i / 4; m.renderOrder = 20; pai.add(m); lista.push(t => { const q = (t * (f.nevoa ? .3 : .15) + k) % 1; if (f.nevoa) { m.position.set(f.x + Math.sin(k * 9 + q * 3) * 1.6, f.y + q * 1.8, f.z + q * 2.2); m.scale.setScalar(2 + q * 3); m.material.opacity = .5 * Math.sin(q * 3.14); } else { m.position.set(f.x + q * 1.2 + Math.sin(t + k * 9) * .1, f.y + q * 2.8, f.z + q * .4); m.scale.setScalar(.35 + q * 1.2); m.material.opacity = .55 * Math.sin(Math.min(1, q * 1.25 + .06) * 3.14); } }); }
 }
+/* onde a peça passa da beira do lago e ficaria no ar: círculos para a base de pedra. Na cerca, um em cada estaca */
+const basesDe = i => { if (!S.WATERS.some(w => Math.hypot(w.x - i.x, w.z - i.z) < 11)) return []; const l = rasoDe(i).pes.map(([x, z]) => girado(i, x, z)).filter(([x, z]) => H(x, z) < -.04); return i.kind === 'cerca' ? l.map(([x, z]) => [x, z, .17]) : l.length ? [[i.x, i.z, Math.max(...l.map(([x, z]) => Math.hypot(x - i.x, z - i.z))) + .06]] : []; };
 /* refaz tudo o que a pessoa colocou, menos o que está na mão dela */
 function dispor() {
   if (comodo) return disporComodo();
   if (arranjo) descarta(arranjo); arranjo = new THREE.Group(); cena.add(arranjo); animaA = []; aguasA = []; obst = [...troncos]; const lotes = [], plantas = nova();
   for (const i of san.items) {
     if (!i.placed || i.id === mao?.id) continue; obst.push(...pisoDe(i)); if (ARVORES.includes(i.kind)) { plantas[i.kind].push([i.x, H(i.x, i.z) - .08, i.z, i.kind === 'arbusto' ? 1.05 : .98, i.id * 1.7, ESP[i.kind].c[i.id % ESP[i.kind].c.length]]); continue; }
-    const m = molde(i), mx = matrizDe(i); lotes.push([m, mx]); const g = m.vivo; if (g.children.length) { g.matrixAutoUpdate = false; g.matrix.copy(mx); arranjo.add(g); animaA.push(...m.animar); aguasA.push(...m.aguas); } luzes(m.brilho.map(([p, s, q]) => [p.clone().applyMatrix4(mx), s, q]), m.fumaca.map(p => p.clone().applyMatrix4(mx)), arranjo, animaA);
+    const m = molde(i), mx = matrizDe(i); lotes.push([m, mx]); for (const [x, z, r] of basesDe(i)) lotes.push([molde({ kind: 'alicerce' }), base(x, 0, z, 0).scale(_w.set(r, 1, r))]); const g = m.vivo; if (g.children.length) { g.matrixAutoUpdate = false; g.matrix.copy(mx); arranjo.add(g); animaA.push(...m.animar); aguasA.push(...m.aguas); } luzes(m.brilho.map(([p, s, q]) => [p.clone().applyMatrix4(mx), s, q]), m.fumaca.map(p => p.clone().applyMatrix4(mx)), arranjo, animaA);
   }
-  juntar(lotes, arranjo); podasPostas = []; plantarTudo(plantas, arranjo, undefined, podasPostas); verde(arranjo); arranjo.updateMatrixWorld(true); refazerMalha(); if (!arrumando) soltar(estado, .5, false, true); replanejar(); for (const b of bichos) if (b.g) { soltar(b, b.raio, b.nada); b.alvo = b.rota = null; b.espera = Math.min(b.espera, 1.5); }
+  juntar(lotes, arranjo); if (typeof cobrirEstradas === 'function') cobrirEstradas(); /* a cena do foco não tem estradas */ podasPostas = []; plantarTudo(plantas, arranjo, undefined, podasPostas); verde(arranjo); arranjo.updateMatrixWorld(true); refazerMalha(); if (!arrumando) soltar(estado, .5, false, true); replanejar(); for (const b of bichos) if (b.g) { soltar(b, b.raio, b.nada); b.alvo = b.rota = null; b.espera = Math.min(b.espera, 1.5); }
 }
 /* monta o terreno inteiro: ao abrir e quando um terreno novo é liberado */
 function montar() {
@@ -50,10 +52,10 @@ function andar(dt) {
   heroi.position.set(e.x, chaoEm(e.x, e.z) + .03, e.z); heroPos.value.copy(heroi.position); const va = clamp(e.v / 3.3), f = passada(heroi, dt, e.t, e.v), pe = Math.floor(f / Math.PI);
   if (va > .4 && pe !== ultPasso) { ultPasso = pe; avisar('passo', pisoEm(e.x, e.z)); const q = pos[iPo++ % pos.length]; q.v = 0; q.s.position.copy(heroi.position).add(_v.set(rr(-.1, .1), .06, 0)); } for (const q of pos) { q.v = Math.min(1, q.v + dt * 1.7); q.s.visible = q.v < 1; q.s.material.opacity = .4 * (1 - q.v); q.s.scale.setScalar(.18 + q.v * .55); q.s.position.y += dt * .22; }
 }
-/* o piso de pedra do portal e do centro de treinamento é mais alto que a grama */
+/* o piso do portal, das construções e das estradas é mais alto que a grama */
 /* o que o herói pisa, para o som do passo */
 function pisoEm(x, z) { return comodo ? 'madeira' : san.roads[Math.floor(x) + ',' + Math.floor(z)] || Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z) < 3.3 ? 'pedra' : 'grama'; }
-function chaoEm(x, z) { if (comodo) return 0; let y = H(x, z); const d = Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z); if (d < 3.3) y += d < 2.7 ? .42 : .25; else if (san.roads[Math.floor(x) + ',' + Math.floor(z)]) y += .1; for (const i of san.items) if (i.placed && i.kind === 'treino' && i.id !== mao?.id) { const k = Math.hypot(x - i.x, z - i.z); if (k < 3.6) y = H(i.x, i.z) + (i.look.level > 2 ? .36 : .05); } return y; }
+function chaoEm(x, z) { if (comodo) return 0; let y = H(x, z); const d = Math.hypot(x - S.PORTAL.x, z - S.PORTAL.z); if (d < 3.3) y += d < 2.7 ? .42 : .25; else { const o = pisoDaObra(x, z); y += Math.max(o && o - .02, san.roads[Math.floor(x) + ',' + Math.floor(z)] ? .1 : 0); } return y; }
 
 /* --- monstros: passeiam, visitam as construções, chegam perto de quem gostam --- */
 let bichos = [], aves = null /* os passarinhos, de s8passaros.js */; const PASSEIO = { radiante: [2.7, 3.2], feliz: [2.2, 4], tranquilo: [1.7, 5.5], saudade: [1.4, 6] };
